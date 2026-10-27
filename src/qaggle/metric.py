@@ -1,0 +1,51 @@
+"""PnL metric for memecoins-pump-or-dump.
+
+Payoff per token (from Evaluation page):
+  tp == 0 -> 0.0
+  3 <= tp <= 100:
+    pnl = tp - 1 - 0.3              if max_x >= tp (sustained max already trimmed)
+    pnl = max(final_x - 1 - 0.3, -1) otherwise
+Score = sum(pnl). Higher is better.
+"""
+
+from __future__ import annotations
+
+FEE = 0.3
+LOSS_FLOOR = -1.0
+TP_MIN = 3.0
+TP_MAX = 100.0
+
+
+def pnl_single(tp: float, max_x: float, final_x: float) -> float:
+    if tp == 0:
+        return 0.0
+    if not (TP_MIN <= tp <= TP_MAX):
+        raise ValueError(f"tp must be 0 or in [{TP_MIN},{TP_MAX}], got {tp}")
+    if max_x >= tp:
+        return float(tp - 1.0 - FEE)
+    return float(max(final_x - 1.0 - FEE, LOSS_FLOOR))
+
+
+def pnl_sum(tps: list[float] | tuple, max_xs: list[float] | tuple, final_xs: list[float] | tuple) -> float:
+    total = 0.0
+    for tp, mx, fx in zip(tps, max_xs, final_xs):
+        total += pnl_single(float(tp), float(mx), float(fx))
+    return total
+
+
+def selftest() -> bool:
+    # Worked example from Evaluation: sustained max 10x, final 0.5x
+    assert pnl_single(0, 10.0, 0.5) == 0.0
+    assert abs(pnl_single(5, 10.0, 0.5) - 3.7) < 1e-9
+    assert abs(pnl_single(10, 10.0, 0.5) - 8.7) < 1e-9
+    assert abs(pnl_single(20, 10.0, 0.5) - (-0.8)) < 1e-9
+    # Floor: cannot lose more than position
+    assert pnl_single(5, 1.0, 0.0) == -1.0
+    # Sum
+    assert abs(pnl_sum([0, 5], [10.0, 10.0], [0.5, 0.5]) - 3.7) < 1e-9
+    return True
+
+
+if __name__ == "__main__":
+    if selftest():
+        print("metric self-test passed")

@@ -1,0 +1,31 @@
+# Python & environment
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+*.egg-info/
+dist/
+build/
+.pytest_cache/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Workspace data & scratch (large tape lives outside git)
+data/competition/*.parquet
+data/competition/*.csv
+!data/competition/.gitkeep
+data/processed/
+data/external/
+scratch/
+artifacts/
+logs/
+submissions/
+*.log
+
+# Secrets & local IDE
+.env
+*.env
+.idea/
+.vscode/

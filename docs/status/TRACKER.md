@@ -1,0 +1,45 @@
+# Leaderboard Tracker & Watch
+
+**Created:** 2026-10-27
+**Last updated:** 2026-10-27
+**Metric:** sum PnL (higher is better; skip = 0)
+**Competition:** `memecoins-pump-or-dump`
+
+Visible score = one 455-token test day (2026-10-05 window). Final score =
+sum of 14 unseen daily windows (2026-12-01 → 12-14). Visible rank ≠ final;
+a policy with a positive median daily PnL beats a board-gamer.
+
+## Live Standings Snapshot (2026-10-27)
+
+| Tier | Team | Public Score | Notes |
+|---|---|---|---|
+| Rank 1 (Leader) | hft fund hire me @voropaew | **199.27** | submitted 10-19 |
+| Rank 2 | Misha Shikhov | 117.20 | 10-25 |
+| Rank 3 | Roman Pakhomov | 80.16 | 10-14 |
+| Rank 4 | Simon marc | 78.80 | |
+| Rank 5 | Quant | 63.61 | |
+| Rank 6 | Tip_Krut | 62.69 | 10-27 (still climbing) |
+| Rank 7 | alchnost' @ slopus labs | 60.19 | |
+| Rank 8 | ikapeykin | 34.62 | |
+| Rank 9 | anon676767 | 31.62 | |
+| Rank 10 (cutoff) | M Devian R R Zackary | **31.38** | top-10 target line |
+| Ours | baseline_all_zero | 0.00 | not yet on the board |
+
+Refresh with: `uv run python tools/kaggle/kaggle_ops.py leaderboard`.
+
+## Champion Progression
+
+| EXP | Policy | Walk-fwd sum PnL | Per-day min | LB | Status |
+|---|---|---:|---:|---:|---|
+| EXP-000 | all-zero skip | 0.0 | 0.0 | — | champion |
+| EXP-001 | fixed-tp frontier on resolved labels (prior work) | TBD | TBD | — | planned |
+
+Sum over ~14 day-folds; column "Per-day min" = worst fold (robustness).
+
+## Target arithmetic for top-10 (~31 visible)
+
+Visible day 455 tokens. Ways writers reached 30–200: 30–80 targeted takes
+at tp 3–10 with sustained-hit precision 25–40% (break-even per take at
+tp=5 ≈ 17.6%, at tp=10 ≈ 13.4%), *or* a wider net with margin > 0.
+Public notebooks cap at ~6.7–8 — the leaders' edge is selection volume
+with kept precision, not exotic tp choices.

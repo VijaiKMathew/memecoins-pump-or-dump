@@ -1,0 +1,8 @@
+{
+  "label": "initial_lgbm_creation_P5_thr018",
+  "source": "submissions/submission_initial_tp5_thr018.csv",
+  "cv_score": 14.69,
+  "lb_score": 2.7,
+  "lb_ref": 57709532,
+  "files": []
+}

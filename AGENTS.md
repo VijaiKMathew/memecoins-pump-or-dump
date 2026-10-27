@@ -1,0 +1,91 @@
+# Agent rules for this repository
+
+**Created:** 2026-10-27
+**Competition:** Memecoins Pump or Dump (`memecoins-pump-or-dump`)
+**Version:** 0.1
+
+Binding rules for this competition repository. Facts that can go stale live in `configs/competition.json`.
+
+## Competition
+
+| item | value |
+|---|---|
+| slug | `memecoins-pump-or-dump` |
+| title | Memecoins Pump or Dump |
+| metric | sum PnL (higher is better, skip=0) |
+| submission | `mint,tp` where `tp=0` skip else `[3,100]` |
+| deadline / freeze | 2026-11-30 23:59 UTC |
+| final scoring | 2026-12-01 to 2026-12-14, sum of 14 daily PnLs (unseen at freeze) |
+| window | 30d train + 1d test, last 2h before test excluded |
+| sandbox | CPU only, 4 cores / 31GB / 1h (bot) ~3.5-4h Kaggle CPU |
+| team size | 10, scored on leader notebook, `/link` required for prizes |
+| data | 145 files / 18.53GB, `train.csv` 17.9k / `test.csv` 455 rows / `train_archive.csv` 20.5k |
+
+Payoff per token: `tp=0 -> 0`, else `tp-1-0.3` if sustained `max_x >= tp`, else `max(final_x-1-0.3, -1)`. Entry = last trade at or before migration+60s. Sustained max trims top `max(1%,1)` trades. See Evaluation page.
+
+## Local Commands
+
+Use `uv`. Do not pip-install into system interpreter. Always run via `uv run python` (never bare `python3`).
+
+```bash
+uv sync
+uv run python tools/datasets/prepare_data.py
+uv run python tools/eval/baseline.py
+uv run python tools/eval/metric.py --selftest
+uv run python tools/checks/check_submission.py --file scratch/submission_baseline.csv
+uv run python tools/checks/check_pitfalls.py --file scratch/submission_baseline.csv
+uv run python main.py
+uv run pytest
+```
+
+## Data Strategy (do not download all 18GB)
+
+- Committed / small: `train.csv`, `test.csv`, `sample_submission.csv`, `train_archive.csv`, `ranking_history.csv`, `00_*`–`03_*` samples, `pumpfun_token_creation.csv` (28MB), `pfamm_migrations.csv` (28MB) live in `data/competition/`.
+- Large tape: `day_*_pumpfun_all_swaps.parquet` + `day_*_pumpswap_all_swaps.parquet` (~46–240MB each) — download on demand, one day at a time for smoke tests. Never commit parquets.
+- Never modify raw files under `data/competition/`. Verify via `tools/datasets/data_guard.py`.
+- Processed features go to `data/processed/*.parquet` (Polars, `float32`, downcast ints).
+
+## Notebook Constraints (binding, from Rules page)
+
+1. Train inside the run from attached data. No embedded weights / pickles / base64 / literal coefficients. Hyperparams OK.
+2. Internet disabled. No on-chain outcome lookup (explorer / RPC / indexer / API).
+3. No future: resolution time = 1h after own snapshot; no whole-file stats (cumulative only); one token one decision — `tp` for X must not change if later-migrating tokens removed. No best-N-per-day, no test quantiles/ranks, no test-fitted scaling. Thresholds fixed from training before touching test.
+4. CPU only. Must finish in bot budget.
+5. Published Kaggle notebook. All versions become public. Prize review window.
+
+## Validation
+
+- `tools/eval/metric.py`: PnL math + selftest.
+- `tools/eval/walkforward.py`: embargoed daily folds (train on resolved tokens only, thresholds from train).
+- `tools/checks/check_submission.py`: schema, `mint` set = `sample_submission.csv`, `tp` in `{0} U [3,100]`, row count, NaNs.
+- `tools/checks/check_pitfalls.py`: no rank-in-test, no test scaling, no internet/pre-trained patterns.
+- Champion updates require improved walk-forward sum-PnL (not single-day luck). Seed spread reported.
+
+## Directory Layout
+
+| path | role |
+|---|---|
+| `main.py` | validate champion CSV + write manifest |
+| `src/qaggle/` | shared lib (repo, metric, champion, package, progress, cv) |
+| `configs/competition.json` | competition metadata |
+| `data/competition/` | raw small files + on-demand day parquets |
+| `data/processed/` | feature parquets |
+| `tools/checks/` | submission + pitfalls gates |
+| `tools/eval/` | metric, baseline (all-zero + fixed-tp), walk-forward |
+| `tools/datasets/` | data_guard + prepare_data |
+| `tools/kaggle/` | leaderboard / submissions via CLI, upload helpers |
+| `scratch/` | temp outputs, champion manifest |
+| `submissions/` | promoted submissions |
+| `notebooks/` | league notebook drafts (must train inside run) |
+
+## Failure Log / Learned Rules
+
+- Never use scale_pos_weight=auto (or P3-target EV tp bundles) on this PnL task: takes explode 50->1200+, precision collapses below breakeven, wf sum-PnL goes deeply negative.
+- Power-law P(reach L)=p^(log L/log tl) EV tp selection fails: precision drops to 0-7%; keep single fixed tp=5 until calibrated multi-level heads exist.
+- When seed spread (here ~13 PnL points across seeds 42/7/123) exceeds gaps between configs, do not promote; the creation-only plateau is wf sum ≈ +6.3/7 folds.
+- tools/loop scripts run as files need sys.path root insert for `tools.*` imports (script dir shadows repo root).
+
+## What Worked
+
+- Frozen embargoed 7-fold wf evaluator (train on mt<day-2h, threshold from trailing-3d cal) gives honest daily-variance picture (-9 to +18.6/day); single 80/20 split thresholds are unstable across round counts.
+- Selectivity wins at tp=5: ~7 takes/day at 22% precision beats every higher-recall variant tried (96 loop evals).
