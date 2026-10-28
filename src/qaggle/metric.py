@@ -10,6 +10,8 @@ Score = sum(pnl). Higher is better.
 
 from __future__ import annotations
 
+import numpy as np
+
 FEE = 0.3
 LOSS_FLOOR = -1.0
 TP_MIN = 3.0
@@ -31,6 +33,20 @@ def pnl_sum(tps: list[float] | tuple, max_xs: list[float] | tuple, final_xs: lis
     for tp, mx, fx in zip(tps, max_xs, final_xs):
         total += pnl_single(float(tp), float(mx), float(fx))
     return total
+
+
+def pnl_vectorized(
+    tp: np.ndarray | list[float],
+    max_x: np.ndarray | list[float],
+    final_x: np.ndarray | list[float],
+    cost: float = FEE,
+) -> np.ndarray:
+    tp_arr = np.asarray(tp, dtype=np.float64)
+    mx_arr = np.asarray(max_x, dtype=np.float64)
+    fx_arr = np.asarray(final_x, dtype=np.float64)
+    hit = (mx_arr >= tp_arr) & (tp_arr > 0)
+    held = np.maximum(fx_arr - 1.0 - cost, LOSS_FLOOR)
+    return np.where(tp_arr <= 0, 0.0, np.where(hit, tp_arr - 1.0 - cost, held))
 
 
 def selftest() -> bool:
