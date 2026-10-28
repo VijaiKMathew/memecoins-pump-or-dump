@@ -47,3 +47,23 @@
 - [ ] 14-day tape history: the WF harness needs more than 8 days to separate
       margins; today the margin sweep is flat-negative.
 - [ ] Re-run EXP-003 with `--margin` chosen by trailing-3-fold OOF only.
+
+## After EXP-004 (2026-10-28) — the measured bottleneck
+
+**Fact:** tp=5 break-even precision ≈19.6% vs 5.1% base rate → need ~4x lift.
+Best feature today: `rep_best_buyer_rate5` AUC 0.630; best tape feature
+`a_late_share` 0.598. Creator history ≈0.516 (82% of mints have no prior).
+Conclusion: **no threshold/margin tuning can fix this**; coverage must grow.
+
+- [ ] Reputation breadth: all entry-window wallets (not top-8), known = n≥1,
+      prior_n 3–5, SOL-weighted; add elite-share features (share of buyers in
+      the wallet's top decile of rate5) and repeat-buyer overlap features.
+- [ ] Microstructure depth: per-15s buckets (n/sol/buys/wallets/ret per
+      bucket), OFI, Kyle λ, flow acceleration, entropy/HHI, intra-minute
+      drawdown, failed-trade ratio, depth turnover — the avikdas567 block.
+- [ ] Market/regime: prior-3d resolved hit rates by hour bucket; token supply
+      of migrations in last 1h/6h.
+- [ ] Re-run the AUC gate (`tools/eval/feature_auc.py --level 5`) and only
+      then the 14-day WF. Target: best AUC ≥0.72 before expecting positive EV.
+- [ ] Keep champion = all-zero until a policy has positive WF; the +2.70
+      (ref 57709532, other session, 2 takes) is day-luck, not a champion.

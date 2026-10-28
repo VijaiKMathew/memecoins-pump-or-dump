@@ -15,6 +15,7 @@ import pyarrow.parquet as pq
 from qaggle.repo import data_root, repo_root
 
 LOG = Path("/tmp/dl_full.log")
+FILE_TIMEOUT = 600
 
 
 def valid_parquet(path: Path) -> bool:
@@ -54,12 +55,26 @@ def main() -> int:
                     continue
             log.write(f"[{i}/{len(order)}] GET {name}\n")
             log.flush()
-            subprocess.run(
-                ["kaggle", "competitions", "download", "-f", name, "-p", str(dest), "-q"],
-                check=False,
-                capture_output=True,
-            )
-            ok = target.exists() and (not name.endswith(".parquet") or valid_parquet(target))
+            ok = False
+            for attempt in (1, 2):
+                try:
+                    subprocess.run(
+                        ["kaggle", "competitions", "download", "-f", name, "-p", str(dest), "-q"],
+                        check=False,
+                        capture_output=True,
+                        timeout=FILE_TIMEOUT,
+                    )
+                except subprocess.TimeoutExpired:
+                    log.write(f"[{i}/{len(order)}] TIMEOUT {name} attempt {attempt}\n")
+                    log.flush()
+                    if name.endswith(".parquet") and target.exists() and not valid_parquet(target):
+                        target.unlink()
+                    continue
+                ok = target.exists() and (not name.endswith(".parquet") or valid_parquet(target))
+                if ok:
+                    break
+                if name.endswith(".parquet") and target.exists():
+                    target.unlink()
             log.write(f"[{i}/{len(order)}] {'DONE' if ok else 'FAIL'} {name}\n")
             log.flush()
         log.write("ALL DONE\n")

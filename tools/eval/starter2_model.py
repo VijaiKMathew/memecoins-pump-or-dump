@@ -100,12 +100,14 @@ def main(argv: list[str] | None = None) -> int:
         report(walk(binary(ALL), TR, days, START), "+ reputation")
         report(walk(cascade(ALL), TR, days, START), "+ reputation, cascade")
 
-    Q = 1.0
+    q_arg = next((a.split("=")[1] for a in (argv or sys.argv[1:]) if a.startswith("--q=")), None)
+    Q = float(q_arg) if q_arg else 1.0
     model = cascade(ALL)
     thr = thresholds(model, TR, (Q,))[Q]
     p_te = np.asarray(model(TR, TE))
     tp = np.where(p_te >= thr, K, 0.0)
-    out = root / "scratch" / "submission_starter2.csv"
+    suffix = "" if Q == 1.0 else f"_q{Q:g}"
+    out = root / "scratch" / f"submission_starter2{suffix}.csv"
     pd.DataFrame({"mint": TE.mint, "tp": tp}).to_csv(out, index=False)
     print(f"\n{out.name}: {len(tp)} rows, buying {int((tp > 0).sum())} at tp={K} (thr={thr:.4f})", flush=True)
     return 0

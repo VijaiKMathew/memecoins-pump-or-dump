@@ -84,11 +84,17 @@ uv run pytest
 - Power-law P(reach L)=p^(log L/log tl) EV tp selection fails: precision drops to 0-7%; keep single fixed tp=5 until calibrated multi-level heads exist.
 - When seed spread (here ~13 PnL points across seeds 42/7/123) exceeds gaps between configs, do not promote; the creation-only plateau is wf sum ≈ +6.3/7 folds.
 - tools/loop scripts run as files need sys.path root insert for `tools.*` imports (script dir shadows repo root).
+- The competition data rotates daily: `test.csv`/`sample_submission.csv` go stale within a day (454 rows on 10-26, 427 on 10-27), and submitting a stale row count returns `SubmissionStatus.ERROR` ("N rows but M expected"). Always re-download the five small CSVs and the new day's two parquets before building a submission.
+- At tp=5 the breakeven precision is 21.3% on a cold day (misses floored at -1.0: p*3.7=(1-p)*1.0) and 14.7% only when misses average -0.64. Quote 21.3% as the bar, not 17.7%.
+- Never call `subprocess.run` for a download without `timeout=`: a hung kaggle connection sat for 2h and blocked a 145-file loop with no error.
+- Do not sweep tp x depth by re-fitting the cascade per tp: stage-1 (`alive`) is tp-independent, so compute it once per fold or the sweep costs >1h and prints nothing.
 
 ## What Worked
 
 - Frozen embargoed 7-fold wf evaluator (train on mt<day-2h, threshold from trailing-3d cal) gives honest daily-variance picture (-9 to +18.6/day); single 80/20 split thresholds are unstable across round counts.
 - Selectivity wins at tp=5: ~7 takes/day at 22% precision beats every higher-recall variant tried (96 loop evals).
+- Port the organisers' kernels into the harness before tuning: `tools/eval/starter1.py` (6 count features) and `tools/eval/starter2_features.py` + `starter2_model.py` (23 tape + 14 launch + 6 reputation features, 5-seed cascade) reproduce the published pipeline; the reputation block is the only component the docs call a clear gain.
+- Cache expensive feature builds to `data/processed/` with a day-set key file so a partially downloaded tape cannot silently poison later runs.
 
 - Never symlink the real `data/` directory into a git worktree (or any temp dir) and then run `git worktree remove --force`: the cleanup can destroy the shared data tree; use absolute paths/env vars or a separate copy instead.
 - Before deleting or re-creating `data/` or `scratch/`, check `ps` for other agent sessions running `download_all.py`, `day_tapes.py`, or `daily_automation.py` in the same repo; another session may be downloading or editing concurrently.

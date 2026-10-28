@@ -36,6 +36,8 @@ Refresh with: `uv run python tools/kaggle/kaggle_ops.py leaderboard`.
 | EXP-000 | all-zero skip | 0.0 | 0.0 | — | champion |
 | EXP-001 | fixed-tp frontier (no info) | −21025.8 | −523.1 | — | rejected |
 | EXP-003 | tape features + per-level EV, margin .25 | −8.91 | −8.90 | −3.65 | reverted |
+| EXP-004 | + creator/wallet reputation, margin .25 | −23.70 | −9.30 | — | reverted |
+| EXP-004b | same, quantile top-1% | −30.69 | −10.00 | — | reverted |
 
 Sum over ~14 day-folds; column "Per-day min" = worst fold (robustness).
 

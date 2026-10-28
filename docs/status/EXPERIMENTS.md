@@ -37,3 +37,21 @@
 - folds: sum −8.91, worst −8.90, 6 folds (margins 0.25/0.4/0.6/0.8/1.0 → −8.9/−15.1/−15.1/−11.5/−16.5). LB on visible day: −3.647 (ref 57723411).
 - verdict: **reverted** (champion unchanged: all-zero). Infrastructure promoted.
 - mechanism: token-local features alone rank too weakly vs the ~17% break-even at tp=3..8 with only 8 days of history; EV argmax with weak p still takes 11–32/day. Direction matches WF (−8.9 vs −3.6), so the fold harness is honest.
+
+## EXP-005 · 2026-10-28 · starter-2 port (tape + reputation + cascade)
+- hypothesis: the organisers' full-feature kernel (tape microstructure + launch metadata + legal wallet reputation, two-stage cascade) clears break-even on 16 embargoed daily folds where creation-only plateaus at +6.3/7.
+- change: `tools/eval/starter2_features.py` (23 tape feats, 14 launch feats, 6 reputation feats with 1h resolution lag, tape+rep cached to `data/processed/` with day-set cache keys); `tools/eval/starter2_model.py` (5-seed binary + cascade(kill=1.5), threshold = top-Q% of last 5 training days scored by a model fitted before them); `tools/eval/starter1.py` (minimal-kernel port, 6 count features). Full 18.53GB competition download via `tools/datasets/download_all.py` (validates existing parquet before skipping).
+- data: 42 tape days available at run time (2026-09-26..10-26 complete, archive partial), train 17,911 / test 454, test tape + reputation coverage 1.000.
+- folds: 16 daily folds (2026-10-10..10-25). binary(tape+launch): n/a captured; +reputation: depth1% +(-3.5), depth2% +12.2; **+reputation+cascade: depth1% +19.0 (10/16 green, 19.77% prec, 5.4 takes/day), depth2% +16.6, depth0.5% +1.9, depth5% −11.8**.
+- visible day: 6 takes at tp=5, 1 hit → **LB −1.300** (ref 57725383).
+- verdict: **reverted** for champion purposes (LB < +2.70 incumbent); infrastructure promoted. WF sign and LB sign disagreed at n=6 takes.
+- mechanism: wallet reputation is the gain the kernel reports (tightest-depth precision lift); cascade adds shape, not magnitude. At 5–6 takes/day a single miss ≈ −1.0, so one day cannot separate 20% from 14% precision — the 16-fold total is the only usable signal.
+
+## EXP-004 · 2026-10-28 · + creator/wallet resolved reputation
+- hypothesis: wallet/creator reputations (the "multiplies everything" family) lift precision above break-even.
+- change: `tools/eval/exp004_rep.py`; roster = top-8 AMM buyers + top-3 curve wallets + creator per mint; per-day as-of reputation (labels day < D only), Beta shrinkage prior_n=10 at n>=3 "known"; 14-day walk-forward (2026-10-13..10-26), 42 tape days of history.
+- folds: margin 0.25 → **−23.70** (worst −9.30); quantile top-1% → **−30.69**; top-2% → −37.86; top-5% → −108.72.
+- leak incident: first run scored +2560.92 (63% hits) because `_maxx`/`_fx` label helpers slipped into the feature list. Fixed (added to NON_FEATURES); recorded as F-13.
+- diagnostics (`tools/eval/feature_auc.py`): base rates P(≥3)=.134, P(≥5)=.051, P(≥8)=.021; best rep AUC `rep_best_buyer_rate5`=0.630, buyer/amm rate5≈0.596, creator rep≈0.516 (82% of mints have no creator history), market regime≈0.53. Best tape feature `a_late_share`=0.598.
+- verdict: **reverted**. Champion unchanged.
+- mechanism: at tp=5 break-even precision is ~19.6% vs 5.1% base — a ~4x lift. AUC≈0.63 cannot deliver that at top-1%; the reputation direction is right but the coverage (top-8 buyers, n≥3, prior_n=10) is too thin. Creator history is near-useless at 42 days.

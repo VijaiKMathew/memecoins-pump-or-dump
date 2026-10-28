@@ -89,11 +89,19 @@ def tape_features(c: pd.DataFrame, a: pd.DataFrame) -> pd.DataFrame:
 
 
 def day_list() -> list[tuple[str, Path, Path]]:
+    import pyarrow.parquet as pq
+
+    def ok(p: Path) -> bool:
+        try:
+            return pq.ParquetFile(p).metadata.num_rows > 0
+        except Exception:
+            return False
+
     days = []
     for p in sorted(DATA.glob("day_*_pumpfun_all_swaps.parquet")):
         day = p.name[4:14]
         ap = p.with_name(p.name.replace("pumpfun_all_swaps", "pumpswap_all_swaps"))
-        if ap.exists():
+        if ap.exists() and ok(p) and ok(ap):
             days.append((day, p, ap))
     return days
 
