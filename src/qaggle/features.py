@@ -213,7 +213,7 @@ def hawkes_feats(pumpfun: pl.DataFrame, pumpswap: pl.DataFrame) -> pl.DataFrame:
     if ev.height == 0:
         return pl.DataFrame({"mint": pl.Series([], dtype=pl.String)})
 
-    ev = ev.sort(["mint", "ts_rel"])
+    ev = ev.sort(["mint", "ts_rel"], maintain_order=True)
     ev = ev.with_columns(
         (pl.col("ts_rel") - DECISION_TS_REL).alias("_lag"),
         pl.col("ts_rel").diff().over("mint").alias("_dt"),
@@ -311,7 +311,7 @@ def position_and_physics_feats(pumpfun: pl.DataFrame, pumpswap: pl.DataFrame) ->
     q_res = "pool_quote_token_reserves_after"
     b_res = "pool_base_token_reserves_after"
     if {q_res, b_res} <= set(amm.columns):
-        amm_p = amm.with_columns(a_is_buy.alias("is_buy")).sort(["mint", "ts_rel"])
+        amm_p = amm.with_columns(a_is_buy.alias("is_buy")).sort(["mint", "ts_rel"], maintain_order=True)
         aggs = [
             (pl.col(q_res).last() / 1e9).alias("_pool_sol"),
             (
