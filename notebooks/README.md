@@ -11,12 +11,12 @@ All league notebooks must:
 
 | File | Role |
 |---|---|
-| `tp10_abs035_published.ipynb` | Published Kaggle kernel source: `vijaikm/memecoins-tp10-cascade` |
-| `starter2_cascade.ipynb` | Self-contained local cascade notebook, `tp=10` absolute cut |
-| `starter2_kernel.py` | Plain-Python source for the cascade and atomic submission path |
-| `submission_pipeline.py` | Self-contained submission pipeline used by the dry-run tests |
-| `eda_top50_deep_analysis.ipynb` | Deep EDA and roadblock analysis |
-| `starter1/`, `starter2/`, `starter3/` | Organiser reference notebooks retained for provenance |
+| `published/tp10_abs035_published.ipynb` | Published Kaggle kernel source: `vijaikm/memecoins-tp10-cascade` |
+| `kernels/starter2_cascade.ipynb` | Self-contained local cascade notebook, `tp=10` absolute cut |
+| `kernels/starter2_kernel.py` | Plain-Python source for the cascade and atomic submission path |
+| `pipelines/submission_pipeline.py` | Self-contained submission pipeline used by the dry-run tests |
+| `analysis/eda_top50_deep_analysis.ipynb` | Deep EDA and roadblock analysis |
+| `reference/starter1/`, `reference/starter2/`, `reference/starter3/` | Organiser reference notebooks retained for provenance |
 
 ## Contract
 

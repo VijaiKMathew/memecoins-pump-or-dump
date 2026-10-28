@@ -6,8 +6,8 @@ training row carries its own as-of history and eval rows never see the
 current day.
 
 Usage:
-  uv run python tools/eval/exp004_rep.py --margin 0.25
-  uv run python tools/eval/exp004_rep.py --margin 0.25 --submit
+  uv run python tools/eval/experiments/exp004_rep.py --margin 0.25
+  uv run python tools/eval/experiments/exp004_rep.py --margin 0.25 --submit
 """
 
 from __future__ import annotations
@@ -20,7 +20,14 @@ from pathlib import Path
 import numpy as np
 import polars as pl
 
-REPO = Path(__file__).resolve().parents[2]
+def _find_repo() -> Path:
+    for cand in Path(__file__).resolve().parents:
+        if (cand / "pyproject.toml").is_file():
+            return cand
+    return Path(__file__).resolve().parents[2]
+
+
+REPO = _find_repo()
 sys.path.insert(0, str(REPO))
 
 from qaggle.features import WSOL, build_day  # noqa: E402
@@ -34,6 +41,11 @@ EVAL_DAYS = 14
 
 
 def data_root() -> Path:
+    import os
+
+    override = os.environ.get("QAGGLE_DATA_ROOT")
+    if override:
+        return Path(override).expanduser().resolve() / "competition"
     return REPO / "data" / "competition"
 
 

@@ -13,7 +13,7 @@ import numpy as np
 import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[1]
-SCRIPT = ROOT / "notebooks" / "submission_pipeline.py"
+SCRIPT = ROOT / "notebooks" / "pipelines" / "submission_pipeline.py"
 
 _spec = importlib.util.spec_from_file_location("submission_pipeline", SCRIPT)
 pipeline = importlib.util.module_from_spec(_spec)

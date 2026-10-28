@@ -1,7 +1,7 @@
 # Task 04: Build Self-Contained Kaggle Submission Pipeline & Notebook (Small/Medium Model Spec)
 
 ## Target Files
-1. `notebooks/submission_pipeline.py` (Self-contained standalone script)
+1. `notebooks/pipelines/submission_pipeline.py` (Self-contained standalone script)
 2. `notebooks/championship_submission.ipynb` (Exported Kaggle kernel)
 
 ---
@@ -30,9 +30,9 @@ flowchart TB
 
 ## 2. Surgical Instructions for Small/Medium Model
 
-### Step 1: Implement `notebooks/submission_pipeline.py`
+### Step 1: Implement `notebooks/pipelines/submission_pipeline.py`
 
-Write `notebooks/submission_pipeline.py` as a 100% self-contained script (zero imports from local-only helper packages so it can be pasted directly into a single Kaggle notebook cell):
+Write `notebooks/pipelines/submission_pipeline.py` as a 100% self-contained script (zero imports from local-only helper packages so it can be pasted directly into a single Kaggle notebook cell):
 
 ```python
 """Self-contained Kaggle championship pipeline for memecoins-pump-or-dump.
@@ -138,7 +138,7 @@ And in `main()`:
 Run the standalone pipeline and both gatekeepers:
 
 ```bash
-uv run python notebooks/submission_pipeline.py
+uv run python notebooks/pipelines/submission_pipeline.py
 uv run python tools/checks/check_submission.py --file scratch/submission.csv
 uv run python tools/checks/check_pitfalls.py --file scratch/submission.csv
 ```

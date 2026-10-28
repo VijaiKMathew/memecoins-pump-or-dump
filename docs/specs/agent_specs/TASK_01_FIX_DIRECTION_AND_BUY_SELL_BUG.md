@@ -2,7 +2,7 @@
 
 ## Target Files
 1. `src/qaggle/features.py`
-2. `tools/eval/exp004_rep.py`
+2. `tools/eval/experiments/exp004_rep.py`
 
 ---
 
@@ -13,7 +13,7 @@ In our raw trade files (`day_*_pumpfun_all_swaps.parquet` and `day_*_pumpswap_al
 - **Bug 2 (WSOL orientation inversion on PumpSwap):** In PumpSwap AMM swaps, the column `direction` (`"B"` or `"S"`) is relative to `base_token`. Usually `base_token` is the memecoin, so `"B"` = Buy memecoin. **However**, when `base_token == "So11111111111111111111111111111111111111112"` (Wrapped SOL), `"B"` means buying WSOL—which is **selling (dumping) the memecoin**!
 - **Bug 3 (Failed transactions polluting curve volume):** In `pumpfun_all_swaps.parquet`, rows with `failed == 1` are reverted transactions that never executed. Counting them inside `c_n`, `c_sol_vol`, or `c_p_last` corrupts the curve features.
 - **Bug 4 (`build_day()` missing columns & leaking `_curve_last_ts`):** `build_day()` in `src/qaggle/features.py` currently omits `"direction"` and `"base_token"` from `pl.read_parquet(..., columns=[...])` and leaves a raw Unix timestamp column `_curve_last_ts` in the output.
-- **Bug 5 (`exp004_rep.py` broken `is_test` flag & seller roster bug):** In `tools/eval/exp004_rep.py`, line 185 sets `pl.lit(0).alias("is_test")` on the combined train+test rows (so `is_test == 1` is empty during `--submit`), and `build_roster` filters `sol > 0` without checking `direction`, mixing AMM dumpers into `TOP_AMM_BUYERS`.
+- **Bug 5 (`exp004_rep.py` broken `is_test` flag & seller roster bug):** In `tools/eval/experiments/exp004_rep.py`, line 185 sets `pl.lit(0).alias("is_test")` on the combined train+test rows (so `is_test == 1` is empty during `--submit`), and `build_roster` filters `sol > 0` without checking `direction`, mixing AMM dumpers into `TOP_AMM_BUYERS`.
 
 ```mermaid
 flowchart LR
@@ -205,9 +205,9 @@ def build_day(mint_mt: pl.DataFrame, curve_path: Path, swap_path: Path, creation
     ...
 ```
 
-### Step 2: Fix `tools/eval/exp004_rep.py`
+### Step 2: Fix `tools/eval/experiments/exp004_rep.py`
 
-In `tools/eval/exp004_rep.py`:
+In `tools/eval/experiments/exp004_rep.py`:
 1. In `build_roster(days)`:
    - Read `"direction"` and `"base_token"` from `day_{d}_pumpswap_all_swaps.parquet`, compute `is_buy` with WSOL inversion, and filter `.filter((pl.col("ts_rel") >= 0) & (pl.col("ts_rel") <= 60) & pl.col("is_buy"))`.
    - Read `"direction"` and `"failed"` from `day_{d}_pumpfun_all_swaps.parquet`, and filter `.filter((pl.col("ts_rel") < 0) & (pl.col("failed") == 0) & pl.col("direction").cast(pl.String).str.to_lowercase().str.starts_with("b"))`.

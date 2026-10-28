@@ -49,7 +49,7 @@
 
 ## EXP-004 · 2026-10-28 · + creator/wallet resolved reputation
 - hypothesis: wallet/creator reputations (the "multiplies everything" family) lift precision above break-even.
-- change: `tools/eval/exp004_rep.py`; roster = top-8 AMM buyers + top-3 curve wallets + creator per mint; per-day as-of reputation (labels day < D only), Beta shrinkage prior_n=10 at n>=3 "known"; 14-day walk-forward (2026-10-13..10-26), 42 tape days of history.
+- change: `tools/eval/experiments/exp004_rep.py`; roster = top-8 AMM buyers + top-3 curve wallets + creator per mint; per-day as-of reputation (labels day < D only), Beta shrinkage prior_n=10 at n>=3 "known"; 14-day walk-forward (2026-10-13..10-26), 42 tape days of history.
 - folds: margin 0.25 → **−23.70** (worst −9.30); quantile top-1% → **−30.69**; top-2% → −37.86; top-5% → −108.72.
 - leak incident: first run scored +2560.92 (63% hits) because `_maxx`/`_fx` label helpers slipped into the feature list. Fixed (added to NON_FEATURES); recorded as F-13.
 - diagnostics (`tools/eval/feature_auc.py`): base rates P(≥3)=.134, P(≥5)=.051, P(≥8)=.021; best rep AUC `rep_best_buyer_rate5`=0.630, buyer/amm rate5≈0.596, creator rep≈0.516 (82% of mints have no creator history), market regime≈0.53. Best tape feature `a_late_share`=0.598.
@@ -85,7 +85,7 @@
   - TASK_01 direction/WSOL/failed/`is_test` fixes — `features.py`, `exp004_rep.py`
   - TASK_02 `src/qaggle/reputation.py` (1h resolution lag + 2h day embargo, EB shrinkage) — 10 tests
   - TASK_03 `pnl_vectorized` + `tools/eval/cascade_model.py` (5-seed cascade, tau from trailing resolved days) — vector==scalar on 10k triples
-  - TASK_04 `notebooks/submission_pipeline.py` (self-contained, atomic, all-zero fallback) — dry run 427 rows, checks pass
+  - TASK_04 `notebooks/pipelines/submission_pipeline.py` (self-contained, atomic, all-zero fallback) — dry run 427 rows, checks pass
   - TASK_05 `hawkes_feats` (3 betas + obi + burstiness), cabal PPMI+SVD student, `src/qaggle/ev_engine.py` dual-critic SCRC-I
 - features rebuilt from the fixed tape: 87 columns, 67 days, 38,828 labelled rows.
 - measurements after fixes:

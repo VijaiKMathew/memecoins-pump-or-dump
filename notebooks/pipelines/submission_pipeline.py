@@ -11,7 +11,7 @@ Complies with the binding competition rules:
 The script is deliberately standalone (only numpy/pandas/lightgbm/pyarrow) so
 it can be pasted into a single Kaggle notebook cell or run locally:
 
-    python notebooks/submission_pipeline.py --dry-run --max-days 2 --out scratch/submission_pipeline_dry.csv
+    python notebooks/pipelines/submission_pipeline.py --dry-run --max-days 2 --out scratch/submission_pipeline_dry.csv
 
 Data location resolution order (first directory containing train.csv,
 test.csv and sample_submission.csv wins):

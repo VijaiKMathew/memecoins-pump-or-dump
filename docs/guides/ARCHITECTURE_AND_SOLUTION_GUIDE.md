@@ -113,10 +113,10 @@ graph TD
 
 Before implementing advanced models, **five concrete bugs** discovered in our codebase audit must be repaired:
 
-1. **Unsigned `sol` Bug in [src/qaggle/features.py](file:///Users/vijaikm/Documents/Other-AI-stuff/kaggle/memecoins-pump-or-dump/src/qaggle/features.py) (lines 34–35, 70) and [tools/eval/exp004_rep.py](file:///Users/vijaikm/Documents/Other-AI-stuff/kaggle/memecoins-pump-or-dump/tools/eval/exp004_rep.py) (lines 63, 72):**
+1. **Unsigned `sol` Bug in [src/qaggle/features.py](file:///Users/vijaikm/Documents/Other-AI-stuff/kaggle/memecoins-pump-or-dump/src/qaggle/features.py) (lines 34–35, 70) and [tools/eval/experiments/exp004_rep.py](file:///Users/vijaikm/Documents/Other-AI-stuff/kaggle/memecoins-pump-or-dump/tools/eval/experiments/exp004_rep.py) (lines 63, 72):**
    - `sol` in the swap parquets is always non-negative (`sol >= 0`). Checking `sol > 0` for buys and `sol < 0` for sells makes `c_buy_share = 1.0`, `c_n_sell = 0`, and `a_buy_share = 1.0` across all tokens, and causes `exp004_rep.py` to include AMM dumpers in `TOP_AMM_BUYERS`.
    - **Fix:** Use `direction` (`"buy"` vs `"sell"`) and flip when `base_token == "So11111111111111111111111111111111111111112"` (WSOL) on PumpSwap.
-2. **Broken `is_test` Flag & Leaked `_curve_last_ts` in [tools/eval/exp004_rep.py](file:///Users/vijaikm/Documents/Other-AI-stuff/kaggle/memecoins-pump-or-dump/tools/eval/exp004_rep.py) (line 185) and [src/qaggle/features.py](file:///Users/vijaikm/Documents/Other-AI-stuff/kaggle/memecoins-pump-or-dump/src/qaggle/features.py) (line 48):**
+2. **Broken `is_test` Flag & Leaked `_curve_last_ts` in [tools/eval/experiments/exp004_rep.py](file:///Users/vijaikm/Documents/Other-AI-stuff/kaggle/memecoins-pump-or-dump/tools/eval/experiments/exp004_rep.py) (line 185) and [src/qaggle/features.py](file:///Users/vijaikm/Documents/Other-AI-stuff/kaggle/memecoins-pump-or-dump/src/qaggle/features.py) (line 48):**
    - Setting `pl.lit(0).alias("is_test")` on the concatenated `tr + te` frame leaves zero rows with `is_test == 1` when `--submit` runs, and keeping `_curve_last_ts` lets trees split on raw Unix timestamps.
 3. **Missing `train_archive.csv` and Creator Reputation in [tools/eval/starter2_features.py](file:///Users/vijaikm/Documents/Other-AI-stuff/kaggle/memecoins-pump-or-dump/tools/eval/starter2_features.py) (line 163):**
    - Only `train.csv` (17.9k rows) is loaded, omitting `train_archive.csv` (20.5k rows) and ignoring `creator` historical hit rates.

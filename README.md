@@ -24,9 +24,15 @@ Kaggle competition workspace for the 2026 *Memecoins Pump or Dump* league.
 |---|---|
 | `src/qaggle/` | Shared library: metrics, features, reputation, EV engine, submission packaging |
 | `tools/eval/` | Baselines, walk-forward evaluators, calibration and experiment runners |
+| `tools/eval/experiments/` | Snapshot, reputation, and benchmark experiment runners |
 | `tools/checks/` | Submission, pitfall, and batch-invariance gates |
 | `tools/datasets/` | Data download, validation, and feature preparation |
-| `notebooks/` | League notebook drafts and the published Kaggle kernel source |
+| `notebooks/` | Notebook policy and categorised league notebooks |
+| `notebooks/analysis/` | EDA and forensic analysis notebooks |
+| `notebooks/kernels/` | Self-contained cascade and kernel sources |
+| `notebooks/pipelines/` | Reusable submission pipeline scripts |
+| `notebooks/published/` | Published Kaggle kernel source of truth |
+| `notebooks/reference/` | Original organiser notebooks retained for provenance |
 | `docs/` | Plans, guides, research, status ledgers, and agent specifications |
 | `tests/` | Unit and integration tests |
 | `data/` | Local competition data and processed features; ignored by git |

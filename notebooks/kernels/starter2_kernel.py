@@ -22,9 +22,12 @@ import lightgbm as lgb
 import numpy as np
 import pandas as pd
 
-COST, WIN, EMBARGO, K = 0.3, 3600, 3600, 5
+COST, WIN, EMBARGO = 0.3, 3600, 3600
+MODEL_LEVEL = 5.0   # stage-2 target: P(reach 5x | alive)
+TP_LEVEL = 10.0     # decision: sell target for a taken token
+REP_LEVEL = 5.0     # a wallet is credited a "hit" when its token reached 5x
+ABS_THR = 0.35      # fixed probability cut from training (~2 takes/day, worst fold -2.0)
 HOLD = 5
-Q = 1.0
 SEEDS = [0, 1, 2, 3, 4]
 WSOL = "So11111111111111111111111111111111111111112"
 LGB_PARAMS = dict(n_estimators=400, learning_rate=0.05, num_leaves=31, min_child_samples=40,
@@ -196,7 +199,7 @@ def build_reputation(days, train, test):
                 w = by_mint.get(mints[j])
                 if w is not None:
                     np.add.at(appear, w[0], 1)
-                    if mxs[j] >= K:
+                    if mxs[j] >= REP_LEVEL:
                         np.add.at(hit, w[0], 1)
             j += 1
         w = by_mint.get(mints[i])
@@ -226,7 +229,7 @@ def cascade(cols, kill=1.5):
                            .predict_proba(Xv)[:, 1] for s in SEEDS], axis=0)
         if alive.sum() < 500:
             return p_alive
-        y2 = (trn.max_x.values[alive] >= K).astype(int)
+        y2 = (trn.max_x.values[alive] >= MODEL_LEVEL).astype(int)
         p2 = np.mean([lgb.LGBMClassifier(random_state=s, **LGB_PARAMS).fit(X[alive], y2)
                       .predict_proba(Xv)[:, 1] for s in SEEDS], axis=0)
         return p_alive * p2
@@ -285,23 +288,21 @@ def main():
           f"w_known={TE['w_known'].notna().mean():.3f}", flush=True)
 
     model = cascade(ALL)
-    d = sorted(TR.day.unique())
-    cal = TR[TR.day >= d[-HOLD]].reset_index(drop=True)
-    old = TR[(TR.day < d[-HOLD]) & (TR.mt <= cal.mt.min() - WIN - EMBARGO)]
-    p_cal = np.asarray(model(old, cal))
-    thr = float(np.quantile(p_cal, 1 - Q / 100))
     p_te = np.asarray(model(TR, TE))
-    tp = np.where(p_te >= thr, K, 0.0)
+    tp = np.where(p_te >= ABS_THR, TP_LEVEL, 0.0)
 
+    # align to sample_submission.csv row order/set (row count changes daily)
     sub_path = os.path.join(DATA, "sample_submission.csv")
     sample = pd.read_csv(sub_path) if os.path.exists(sub_path) else TE[["mint"]].copy()
     tp_map = dict(zip(TE["mint"].values, tp))
     sample["tp"] = [float(tp_map.get(m, 0.0)) for m in sample["mint"].values]
     sample["tp"] = np.where((sample["tp"] >= 3.0) & (sample["tp"] <= 100.0), np.round(sample["tp"], 4), 0.0)
+    assert len(sample) == len(set(sample.mint)), "duplicate mint"
     tmp_path = "submission.csv.tmp"
     sample[["mint", "tp"]].to_csv(tmp_path, index=False)
     os.replace(tmp_path, "submission.csv")
-    print(f"submission.csv: {len(sample)} rows, buying {int((sample['tp'] > 0).sum())} at tp={K} (thr={thr:.4f})", flush=True)
+    print(f"submission.csv: {len(sample)} rows, buying {int((sample['tp'] > 0).sum())} at tp={TP_LEVEL:g} "
+          f"(absolute score cut {ABS_THR})", flush=True)
 
 
 if __name__ == "__main__":

@@ -313,7 +313,7 @@ Resolving those five issues is the path to a credible top-50 attempt. Adding ano
 - `src/qaggle/features.py`: token-local snapshot feature builder; curve rows are not uniformly filtered for failed transactions.
 - `tools/eval/starter2_features.py`: tape, launch, and reputation features; some curve aggregates filter failed rows, but the feature path needs a full audit.
 - `tools/eval/starter2_model.py`: 16-fold starter-2 walk-forward and `tp=5` threshold policy.
-- `tools/eval/exp004_rep.py`: reputation experiment that produced the implausible result.
+- `tools/eval/experiments/exp004_rep.py`: reputation experiment that produced the implausible result.
 - `docs/plans/TOP_50_LEADERBOARD_PLAN.md`: revised dual-track plan and gates.
 - Official evaluation: <https://www.kaggle.com/competitions/memecoins-pump-or-dump/overview/evaluation>
 - Official rules: <https://www.kaggle.com/competitions/memecoins-pump-or-dump/rules>

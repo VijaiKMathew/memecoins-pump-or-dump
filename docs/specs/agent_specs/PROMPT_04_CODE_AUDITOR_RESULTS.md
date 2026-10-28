@@ -2,7 +2,7 @@
 
 **Source Prompt:** [`agent_specs/FRONTIER_AGENT_PLAYBOOK.md`](file:///Users/vijaikm/Documents/Other-AI-stuff/kaggle/memecoins-pump-or-dump/docs/specs/agent_specs/FRONTIER_AGENT_PLAYBOOK.md) — *Master Prompt 4*  
 **Role:** Principal Security & Quantitative Code Auditor (`memecoins-pump-or-dump`)  
-**Audited Scope:** Working-tree `git diff` + Untracked Evaluation Scripts (`tools/eval/lift_analysis.py`, `tools/eval/honest_tp_sweep.py`) + Active Feature/Model Modules (`src/qaggle/features.py`, `tools/eval/exp004_rep.py`, `tools/eval/starter2_features.py`, `tools/eval/starter2_model.py`, `notebooks/starter2_kernel.py`) against [`AGENTS.md`](file:///Users/vijaikm/Documents/Other-AI-stuff/kaggle/memecoins-pump-or-dump/AGENTS.md)
+**Audited Scope:** Working-tree `git diff` + Untracked Evaluation Scripts (`tools/eval/lift_analysis.py`, `tools/eval/honest_tp_sweep.py`) + Active Feature/Model Modules (`src/qaggle/features.py`, `tools/eval/experiments/exp004_rep.py`, `tools/eval/starter2_features.py`, `tools/eval/starter2_model.py`, `notebooks/kernels/starter2_kernel.py`) against [`AGENTS.md`](file:///Users/vijaikm/Documents/Other-AI-stuff/kaggle/memecoins-pump-or-dump/AGENTS.md)
 
 ---
 
@@ -10,7 +10,7 @@
 
 **`VERDICT: FAIL`** (Conditional on fixing 7 concrete defects identified below before final league submission)
 
-While the modified 1-line path fallback in [`notebooks/starter2_kernel.py`](file:///Users/vijaikm/Documents/Other-AI-stuff/kaggle/memecoins-pump-or-dump/notebooks/starter2_kernel.py) (`DATA = os.environ.get("COMP_DATA") or find_data()`) is clean and legal, a full zero-tolerance audit of the active repository modules and untracked scripts against the 4 binding checklists in [`AGENTS.md`](file:///Users/vijaikm/Documents/Other-AI-stuff/kaggle/memecoins-pump-or-dump/AGENTS.md) exposes **7 critical defects** across leakage, microstructure sign inversion, missing archive history, and day-boundary embargo rules.
+While the modified 1-line path fallback in [`notebooks/kernels/starter2_kernel.py`](file:///Users/vijaikm/Documents/Other-AI-stuff/kaggle/memecoins-pump-or-dump/notebooks/kernels/starter2_kernel.py) (`DATA = os.environ.get("COMP_DATA") or find_data()`) is clean and legal, a full zero-tolerance audit of the active repository modules and untracked scripts against the 4 binding checklists in [`AGENTS.md`](file:///Users/vijaikm/Documents/Other-AI-stuff/kaggle/memecoins-pump-or-dump/AGENTS.md) exposes **7 critical defects** across leakage, microstructure sign inversion, missing archive history, and day-boundary embargo rules.
 
 ---
 
@@ -18,10 +18,10 @@ While the modified 1-line path fallback in [`notebooks/starter2_kernel.py`](file
 
 | Audit Gate (`AGENTS.md`) | Status | Audited Files & Findings Summary |
 |---|---|---|
-| **1. Future / Label Leakage Check** | **FAIL** | • [`src/qaggle/features.py:42`](file:///Users/vijaikm/Documents/Other-AI-stuff/kaggle/memecoins-pump-or-dump/src/qaggle/features.py) emits raw Unix timestamp `_curve_last_ts` (`pl.col("ts").max()`), which is not dropped in `curve_feats()` or `build_day()`.<br>• [`notebooks/starter2_kernel.py:149`](file:///Users/vijaikm/Documents/Other-AI-stuff/kaggle/memecoins-pump-or-dump/notebooks/starter2_kernel.py) and [`tools/eval/starter2_features.py:167`](file:///Users/vijaikm/Documents/Other-AI-stuff/kaggle/memecoins-pump-or-dump/tools/eval/starter2_features.py) advance wallet reputation pointer using only `mts[j] <= mts[i] - WIN` (`3600s`), omitting the mandatory **2-hour pre-day training embargo** (`mts[j] <= day_start(mts[i]) - 7200`, Failure Atlas `F-06`). |
-| **2. One-Token-One-Decision & Batch-Invariance Check** | **PASS (Prod) / WARN (Scratch)** | • Production inference in [`notebooks/starter2_kernel.py:203-209`](file:///Users/vijaikm/Documents/Other-AI-stuff/kaggle/memecoins-pump-or-dump/notebooks/starter2_kernel.py) and [`tools/eval/starter2_model.py:88-90`](file:///Users/vijaikm/Documents/Other-AI-stuff/kaggle/memecoins-pump-or-dump/tools/eval/starter2_model.py) computes `thr` strictly on `p_cal` (`old -> cal`) and applies `p_te >= thr` token-by-token (batch-invariant to `atol = 1e-12`).<br>• **Warning:** Untracked [`tools/eval/lift_analysis.py:73`](file:///Users/vijaikm/Documents/Other-AI-stuff/kaggle/memecoins-pump-or-dump/tools/eval/lift_analysis.py) computes `thr = float(O.p.quantile(cut))` on pooled out-of-fold predictions (`F-02` / `F-08` if ever copied into a submission script). |
-| **3. Domain & Microstructure Correctness Check** | **FAIL** | • **Unsigned `sol` Bug:** [`src/qaggle/features.py:31-32,74`](file:///Users/vijaikm/Documents/Other-AI-stuff/kaggle/memecoins-pump-or-dump/src/qaggle/features.py) uses `pl.col("sol") > 0` for buys and `pl.col("sol") < 0` for sells, and [`tools/eval/exp004_rep.py:73,83`](file:///Users/vijaikm/Documents/Other-AI-stuff/kaggle/memecoins-pump-or-dump/tools/eval/exp004_rep.py) uses `sol > 0` to identify buyers. Since `sol >= 0` always, every sell is misclassified as a buy.<br>• **Missing WSOL Base-Token Inversion:** [`notebooks/starter2_kernel.py:59,131`](file:///Users/vijaikm/Documents/Other-AI-stuff/kaggle/memecoins-pump-or-dump/notebooks/starter2_kernel.py) and [`tools/eval/starter2_features.py:41,149`](file:///Users/vijaikm/Documents/Other-AI-stuff/kaggle/memecoins-pump-or-dump/tools/eval/starter2_features.py) check `direction.str.startswith("B")` without reading `base_token` or inverting when `base_token == WSOL`.<br>• **Reverted Curve Swaps (`failed == 1`):** [`src/qaggle/features.py:28-43`](file:///Users/vijaikm/Documents/Other-AI-stuff/kaggle/memecoins-pump-or-dump/src/qaggle/features.py) and [`tools/eval/exp004_rep.py:80-83`](file:///Users/vijaikm/Documents/Other-AI-stuff/kaggle/memecoins-pump-or-dump/tools/eval/exp004_rep.py) include `failed == 1` curve swaps inside `c_n`, `c_sol_vol`, `c_p_last`, and curve wallet rosters.<br>• **Missing `train_archive.csv` Join:** [`notebooks/starter2_kernel.py:182`](file:///Users/vijaikm/Documents/Other-AI-stuff/kaggle/memecoins-pump-or-dump/notebooks/starter2_kernel.py) and [`tools/eval/starter2_features.py:194`](file:///Users/vijaikm/Documents/Other-AI-stuff/kaggle/memecoins-pump-or-dump/tools/eval/starter2_features.py) load only `train.csv` (17.9k rows), ignoring `train_archive.csv` (20.5k rows) for wallet reputation history. |
-| **4. Kaggle Bot Sandbox Check** | **WARN** | • [`notebooks/starter2_kernel.py:210`](file:///Users/vijaikm/Documents/Other-AI-stuff/kaggle/memecoins-pump-or-dump/notebooks/starter2_kernel.py) writes `TE.mint` from `test.csv` directly without re-indexing against `sample_submission.csv` or wrapping in an atomic temp-file rename.<br>• [`tools/eval/exp004_rep.py:185`](file:///Users/vijaikm/Documents/Other-AI-stuff/kaggle/memecoins-pump-or-dump/tools/eval/exp004_rep.py) hardcodes `pl.lit(0).alias("is_test")` on both train and test rows, causing `test_snap = ds.filter(pl.col("is_test") == 1)` at line 277 to be empty (`0` rows) when `--submit` is run. |
+| **1. Future / Label Leakage Check** | **FAIL** | • [`src/qaggle/features.py:42`](file:///Users/vijaikm/Documents/Other-AI-stuff/kaggle/memecoins-pump-or-dump/src/qaggle/features.py) emits raw Unix timestamp `_curve_last_ts` (`pl.col("ts").max()`), which is not dropped in `curve_feats()` or `build_day()`.<br>• [`notebooks/kernels/starter2_kernel.py:149`](file:///Users/vijaikm/Documents/Other-AI-stuff/kaggle/memecoins-pump-or-dump/notebooks/kernels/starter2_kernel.py) and [`tools/eval/starter2_features.py:167`](file:///Users/vijaikm/Documents/Other-AI-stuff/kaggle/memecoins-pump-or-dump/tools/eval/starter2_features.py) advance wallet reputation pointer using only `mts[j] <= mts[i] - WIN` (`3600s`), omitting the mandatory **2-hour pre-day training embargo** (`mts[j] <= day_start(mts[i]) - 7200`, Failure Atlas `F-06`). |
+| **2. One-Token-One-Decision & Batch-Invariance Check** | **PASS (Prod) / WARN (Scratch)** | • Production inference in [`notebooks/kernels/starter2_kernel.py:203-209`](file:///Users/vijaikm/Documents/Other-AI-stuff/kaggle/memecoins-pump-or-dump/notebooks/kernels/starter2_kernel.py) and [`tools/eval/starter2_model.py:88-90`](file:///Users/vijaikm/Documents/Other-AI-stuff/kaggle/memecoins-pump-or-dump/tools/eval/starter2_model.py) computes `thr` strictly on `p_cal` (`old -> cal`) and applies `p_te >= thr` token-by-token (batch-invariant to `atol = 1e-12`).<br>• **Warning:** Untracked [`tools/eval/lift_analysis.py:73`](file:///Users/vijaikm/Documents/Other-AI-stuff/kaggle/memecoins-pump-or-dump/tools/eval/lift_analysis.py) computes `thr = float(O.p.quantile(cut))` on pooled out-of-fold predictions (`F-02` / `F-08` if ever copied into a submission script). |
+| **3. Domain & Microstructure Correctness Check** | **FAIL** | • **Unsigned `sol` Bug:** [`src/qaggle/features.py:31-32,74`](file:///Users/vijaikm/Documents/Other-AI-stuff/kaggle/memecoins-pump-or-dump/src/qaggle/features.py) uses `pl.col("sol") > 0` for buys and `pl.col("sol") < 0` for sells, and [`tools/eval/experiments/exp004_rep.py:73,83`](file:///Users/vijaikm/Documents/Other-AI-stuff/kaggle/memecoins-pump-or-dump/tools/eval/experiments/exp004_rep.py) uses `sol > 0` to identify buyers. Since `sol >= 0` always, every sell is misclassified as a buy.<br>• **Missing WSOL Base-Token Inversion:** [`notebooks/kernels/starter2_kernel.py:59,131`](file:///Users/vijaikm/Documents/Other-AI-stuff/kaggle/memecoins-pump-or-dump/notebooks/kernels/starter2_kernel.py) and [`tools/eval/starter2_features.py:41,149`](file:///Users/vijaikm/Documents/Other-AI-stuff/kaggle/memecoins-pump-or-dump/tools/eval/starter2_features.py) check `direction.str.startswith("B")` without reading `base_token` or inverting when `base_token == WSOL`.<br>• **Reverted Curve Swaps (`failed == 1`):** [`src/qaggle/features.py:28-43`](file:///Users/vijaikm/Documents/Other-AI-stuff/kaggle/memecoins-pump-or-dump/src/qaggle/features.py) and [`tools/eval/experiments/exp004_rep.py:80-83`](file:///Users/vijaikm/Documents/Other-AI-stuff/kaggle/memecoins-pump-or-dump/tools/eval/experiments/exp004_rep.py) include `failed == 1` curve swaps inside `c_n`, `c_sol_vol`, `c_p_last`, and curve wallet rosters.<br>• **Missing `train_archive.csv` Join:** [`notebooks/kernels/starter2_kernel.py:182`](file:///Users/vijaikm/Documents/Other-AI-stuff/kaggle/memecoins-pump-or-dump/notebooks/kernels/starter2_kernel.py) and [`tools/eval/starter2_features.py:194`](file:///Users/vijaikm/Documents/Other-AI-stuff/kaggle/memecoins-pump-or-dump/tools/eval/starter2_features.py) load only `train.csv` (17.9k rows), ignoring `train_archive.csv` (20.5k rows) for wallet reputation history. |
+| **4. Kaggle Bot Sandbox Check** | **WARN** | • [`notebooks/kernels/starter2_kernel.py:210`](file:///Users/vijaikm/Documents/Other-AI-stuff/kaggle/memecoins-pump-or-dump/notebooks/kernels/starter2_kernel.py) writes `TE.mint` from `test.csv` directly without re-indexing against `sample_submission.csv` or wrapping in an atomic temp-file rename.<br>• [`tools/eval/experiments/exp004_rep.py:185`](file:///Users/vijaikm/Documents/Other-AI-stuff/kaggle/memecoins-pump-or-dump/tools/eval/experiments/exp004_rep.py) hardcodes `pl.lit(0).alias("is_test")` on both train and test rows, causing `test_snap = ds.filter(pl.col("is_test") == 1)` at line 277 to be empty (`0` rows) when `--submit` is run. |
 
 ---
 
@@ -90,12 +90,12 @@ def curve_feats(pumpfun: pl.DataFrame) -> pl.DataFrame:
 
 ---
 
-### Defect 2: `notebooks/starter2_kernel.py` (Lines 27–28, 58–60, 127–133) & `tools/eval/starter2_features.py` (Lines 30, 40–42, 146–151) — Missing `base_token == WSOL` Inversion in AMM Swaps
+### Defect 2: `notebooks/kernels/starter2_kernel.py` (Lines 27–28, 58–60, 127–133) & `tools/eval/starter2_features.py` (Lines 30, 40–42, 146–151) — Missing `base_token == WSOL` Inversion in AMM Swaps
 
 - **Exact Lines:**
   - `AMM_COLS = ["mint", "ts_rel", "tx_idx", "direction", "sol", "new_price", "signing_wallet"]` omits `"base_token"`.
   - `df["is_buy"] = df.direction.astype(str).str.upper().str.startswith("B").astype(np.int8)` in `tape_features()` and `a.direction.astype(str).str.upper().str.startswith("B")` in `build_reputation()` treat `"B"` as buying the memecoin even when `base_token == WSOL` (which is actually selling the memecoin for WSOL).
-- **Exact Replacement Code for `notebooks/starter2_kernel.py` and `tools/eval/starter2_features.py`:**
+- **Exact Replacement Code for `notebooks/kernels/starter2_kernel.py` and `tools/eval/starter2_features.py`:**
 
 ```python
 WSOL = "So11111111111111111111111111111111111111112"
@@ -128,7 +128,7 @@ And inside `build_reputation(days, train, test)`:
 
 ---
 
-### Defect 3: `notebooks/starter2_kernel.py` (Lines 148–156) & `tools/eval/starter2_features.py` (Lines 166–174) — Missing 2-Hour Day-Boundary Embargo in Reputation Two-Pointer Loop (`F-06`)
+### Defect 3: `notebooks/kernels/starter2_kernel.py` (Lines 148–156) & `tools/eval/starter2_features.py` (Lines 166–174) — Missing 2-Hour Day-Boundary Embargo in Reputation Two-Pointer Loop (`F-06`)
 
 - **Exact Lines:**
   - `while j < len(tok) and mts[j] <= mts[i] - WIN:` only enforces the 1-hour resolution lag (`WIN = 3600`), allowing outcomes from `[day_start - 7200, day_start)` or earlier on the same UTC day to enter wallet reputation on test/eval days, violating the competition's 2-hour pre-day training cutoff (`day_start - 7200`, Failure Atlas `F-06`).
@@ -154,7 +154,7 @@ And inside `build_reputation(days, train, test)`:
 
 ---
 
-### Defect 4: `notebooks/starter2_kernel.py` (Line 182) & `tools/eval/starter2_features.py` (Line 194) — Missing `train_archive.csv` Join & Deduplication
+### Defect 4: `notebooks/kernels/starter2_kernel.py` (Line 182) & `tools/eval/starter2_features.py` (Line 194) — Missing `train_archive.csv` Join & Deduplication
 
 - **Exact Lines:**
   - `train = pd.read_csv(f"{DATA}/train.csv")` ignores `train_archive.csv` (20,537 historical tokens), cutting wallet and creator reputation coverage by more than half.
@@ -176,7 +176,7 @@ def load_full_train(data_dir: str) -> pd.DataFrame:
 
 ---
 
-### Defect 5: `tools/eval/exp004_rep.py` (Lines 70–88 & 183–187) — Broken `is_test = 0` Flag on Test Rows & Unsigned `sol > 0` Buyer Filter
+### Defect 5: `tools/eval/experiments/exp004_rep.py` (Lines 70–88 & 183–187) — Broken `is_test = 0` Flag on Test Rows & Unsigned `sol > 0` Buyer Filter
 
 - **Exact Lines:**
   - Lines 70–88 (`build_roster`): Filters `pl.col("sol") > 0` on both AMM and curve swaps without checking `direction`, `base_token`, or `failed == 0`.
@@ -187,7 +187,7 @@ def load_full_train(data_dir: str) -> pd.DataFrame:
     )
     ```
     sets `is_test = 0` for all rows including `te`, so `test_snap = ds.filter(pl.col("is_test") == 1)` at line 277 produces an empty DataFrame and writes an all-zero submission when `--submit` is passed!
-- **Exact Replacement Code for `tools/eval/exp004_rep.py` (Lines 183–187):**
+- **Exact Replacement Code for `tools/eval/experiments/exp004_rep.py` (Lines 183–187):**
 
 ```python
         tr = labels.filter(pl.col("day") == d).select(["mint", "mt", "max_x", "final_x"])
@@ -200,7 +200,7 @@ def load_full_train(data_dir: str) -> pd.DataFrame:
 
 ---
 
-### Defect 6: `notebooks/starter2_kernel.py` (Line 210) — Align `submission.csv` Dynamically to `sample_submission.csv` Mints
+### Defect 6: `notebooks/kernels/starter2_kernel.py` (Line 210) — Align `submission.csv` Dynamically to `sample_submission.csv` Mints
 
 - **Exact Line:**
   - `pd.DataFrame({"mint": TE.mint, "tp": tp}).to_csv("submission.csv", index=False)` writes in `TE` (`mt`-sorted) order rather than preserving the exact `sample_submission.csv` row order and schema guard.

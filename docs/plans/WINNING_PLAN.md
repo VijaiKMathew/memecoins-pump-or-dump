@@ -19,7 +19,7 @@ The competition is **not** won on the single-day visible Kaggle public leaderboa
 | **EXP-000** | `tools/eval/baseline.py` | None (`tp = 0` skip-all) | `0.00` (65d) | `0.000` | Legal safety floor. |
 | **Initial Champion** | `tools/eval/train_initial.py` | 12 static creation + migration features | `+6.35` (7d) | **`+2.700`** | Works because `tp = 5` at `thr = 0.18` is selective (~7 takes/day, 22% precision), but lacks tape & wallet reputation. |
 | **EXP-003** | `tools/eval/exp003_train_eval.py` + `src/qaggle/features.py` | 44 curve + AMM + launch features, per-level EV `{3,5,8}` | `-8.91` (6d) | `-3.647` | **Broken buy/sell sign bug** in `src/qaggle/features.py` (`sol > 0` is always true) + only 8 days of training data + uncalibrated EV probabilities. |
-| **EXP-004** | `tools/eval/exp004_rep.py` | EXP-003 + daily wallet/creator reputation | `+2560.9` (13d, **leaky**) | N/A (`is_test` bug) | **Critical bugs:** `is_test` hardcoded to `0` for test rows (writes all-zero submission), `sol > 0` mixes sellers into buyer roster, raw timestamp `_curve_last_ts` leaked into features. |
+| **EXP-004** | `tools/eval/experiments/exp004_rep.py` | EXP-003 + daily wallet/creator reputation | `+2560.9` (13d, **leaky**) | N/A (`is_test` bug) | **Critical bugs:** `is_test` hardcoded to `0` for test rows (writes all-zero submission), `sol > 0` mixes sellers into buyer roster, raw timestamp `_curve_last_ts` leaked into features. |
 | **EXP-005** | `tools/eval/starter2_features.py` + `starter2_model.py` | 23 tape + 14 launch + 6 wallet rep, 2-stage cascade (`tp = 5`, `Q = 1%`) | **`+19.00`** (16d, 10/16 green) | `-1.300` (6 takes, 1 hit) | Strongest honest WF signal so far (+19.0 over 16 folds, 19.77% precision), but **ignores `train_archive.csv`** (missing 20.5k resolved labels), ignores creator reputation, and uses fixed `tp = 5` instead of calibrated multi-level EV. |
 
 ---
@@ -28,10 +28,10 @@ The competition is **not** won on the single-day visible Kaggle public leaderboa
 
 Before adding new model complexity, the following **five concrete bugs** in the repository must be fixed:
 
-### Bug 1: Unsigned `sol` Treated as Signed in `src/qaggle/features.py` & `tools/eval/exp004_rep.py`
+### Bug 1: Unsigned `sol` Treated as Signed in `src/qaggle/features.py` & `tools/eval/experiments/exp004_rep.py`
 - **Where:**
   - `src/qaggle/features.py` lines 34–35 (`(pl.col("sol") > 0).sum().alias("c_n_buy")`, `(pl.col("sol") < 0).sum().alias("c_n_sell")`) and line 70 (`(pl.col("sol") > 0).sum().alias("a_n_buy")`).
-  - `tools/eval/exp004_rep.py` lines 63 & 72 (`.filter((pl.col("ts_rel") >= 0) & (pl.col("ts_rel") <= 60) & (pl.col("sol") > 0))`).
+  - `tools/eval/experiments/exp004_rep.py` lines 63 & 72 (`.filter((pl.col("ts_rel") >= 0) & (pl.col("ts_rel") <= 60) & (pl.col("sol") > 0))`).
 - **Why it breaks:** In both `day_*_pumpfun_all_swaps.parquet` and `day_*_pumpswap_all_swaps.parquet`, `sol` is **unsigned (`sol >= 0`)**. Trade direction is encoded in the `direction` column (`"buy"` vs `"sell"`), and in PumpSwap (`pumpswap_all_swaps.parquet`) when `base_token == "So11111111111111111111111111111111111111112"` (WSOL), `"B"` means buying WSOL (i.e., **selling** the memecoin).
 - **Impact:** In `src/qaggle/features.py`, `c_buy_share` and `a_buy_share` evaluate to `1.0` for every single token, `c_n_sell` is permanently `0`, and `exp004_rep.py` ranks **AMM dumpers/sellers** as "top AMM buyers" (`TOP_AMM_BUYERS = 8`).
 - **Fix:** Normalize trade direction exactly as in `references/kaggle/retrained_expected_profit/pump-or-dump-retrained-expected-profit.ipynb`:
@@ -45,8 +45,8 @@ Before adding new model complexity, the following **five concrete bugs** in the 
   is_buy_amm = pl.when(sol_is_base).then(~raw_b).otherwise(raw_b)
   ```
 
-### Bug 2: Broken `is_test` Flag & Leaked `_curve_last_ts` in `tools/eval/exp004_rep.py`
-- **Where:** `tools/eval/exp004_rep.py` lines 183–187 and `src/qaggle/features.py` line 48.
+### Bug 2: Broken `is_test` Flag & Leaked `_curve_last_ts` in `tools/eval/experiments/exp004_rep.py`
+- **Where:** `tools/eval/experiments/exp004_rep.py` lines 183–187 and `src/qaggle/features.py` line 48.
 - **Why it breaks:**
   1. Line 185 sets `mt_rows = pl.concat([tr.select(["mint", "mt"]), te]).with_columns(pl.lit(0).alias("is_test"))`. Every test token gets `is_test = 0`, so `ds.filter(pl.col("is_test") == 1)` is empty (`0` rows) during `--submit`.
   2. `src/qaggle/features.py` line 48 creates `_curve_last_ts` (`pl.col("ts").max()`) and never drops it, while `NON_FEATURES` in `exp004_rep.py` does not filter out `_curve_last_ts`, allowing trees to split on raw Unix epoch timestamps.
@@ -64,7 +64,7 @@ Before adding new model complexity, the following **five concrete bugs** in the 
 - **Fix:** Always include `pre_total`, `pre_failed`, `entry`, `pfamm_migrations.csv` reserves, and `entry / migration_price` in the base feature table.
 
 ### Bug 5: Uncalibrated Multi-Level Probabilities & Non-Monotone EV Selection
-- **Where:** `tools/eval/exp003_train_eval.py` lines 106–134 and `tools/eval/exp004_rep.py` lines 206–227.
+- **Where:** `tools/eval/exp003_train_eval.py` lines 106–134 and `tools/eval/experiments/exp004_rep.py` lines 206–227.
 - **Why it breaks:** Independent `LGBMClassifier` models for levels `{3, 5, 8}` are uncalibrated and can violate survival monotonicity ($P(\max_x \ge 3) < P(\max_x \ge 5)$). Because `L - 1.3` grows linearly with `L`, an uncalibrated `0.04` probability overestimate at `L = 10` inflates EV by `+0.35`, causing the argmax to pick high `tp` levels with sub-break-even precision.
 - **Fix:** Enforce cumulative minimum monotonicity (`p = np.minimum.accumulate(p, axis=1)`) across sorted levels `L = [3, 4, 5, 7, 10]`, apply **regularized out-of-time Platt calibration** (shared slope + L2-penalized per-level intercepts fitted strictly on prior OOF predictions, as in `retrained_expected_profit`), and clip predicted conditional miss recovery to `[-1.0, -0.50]`.
 
@@ -266,7 +266,7 @@ The final competition standings are produced by the organizer's automated Telegr
    - Fix the unsigned `sol` bug by parsing `direction` and `base_token == WSOL` properly.
    - Drop `_curve_last_ts` so raw timestamps never enter model features.
    - Add `pre_total`, `pre_failed`, `entry`, and `pfamm_migrations.csv` join features (`migration_sol`, `migration_price`, `entry_vs_migration`).
-2. **Fix `tools/eval/starter2_features.py` & `tools/eval/exp004_rep.py`:**
+2. **Fix `tools/eval/starter2_features.py` & `tools/eval/experiments/exp004_rep.py`:**
    - Merge `train_archive.csv` + `train.csv` (38,448 rows) into the streaming reputation builder.
    - Implement the exact two-pointer streaming reputation engine (`mts[j] + 3600 <= mts[i]` and `mts[j] <= day_start - 7200`) covering **creators**, **top-15 AMM first-minute buyers**, **curve whales**, and **causal market regime** (`6h`, `24h`, `3d`).
    - Fix `is_test = 1` for test rows in `exp004_rep.py` and purge all stale `data/processed/exp004_base_*.parquet` caches.
@@ -312,7 +312,7 @@ The final competition standings are produced by the organizer's automated Telegr
 
 Run these steps in order to transition from the current `+2.70` LB creation-only champion to the full tape + reputation EV champion:
 
-1. **Fix `src/qaggle/features.py` & `tools/eval/exp004_rep.py`:** Repair the `direction` / `WSOL` buy-sell sign calculation, remove `_curve_last_ts`, and fix `is_test = 1` for test rows.
+1. **Fix `src/qaggle/features.py` & `tools/eval/experiments/exp004_rep.py`:** Repair the `direction` / `WSOL` buy-sell sign calculation, remove `_curve_last_ts`, and fix `is_test = 1` for test rows.
 2. **Upgrade `tools/eval/starter2_features.py`:** Add `train_archive.csv` (doubling history to 38.4k tokens), add creator reputation (`creator_reach5_shrunk`, `creator_resolved_n`), add `pre_total` / `pre_failed` / `entry` / `pfamm_migrations.csv`, and add `curve_inventory_exit_share`.
 3. **Run 16-Fold Walk-Forward Verification:**
    ```bash

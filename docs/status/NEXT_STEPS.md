@@ -78,15 +78,15 @@ Conclusion: **no threshold/margin tuning can fix this**; coverage must grow.
 ## 2026-10-28 · starter-kernel ports + league notebook
 
 - [x] Ported the organisers' three starter notebooks into the harness:
-      `notebooks/starter1|2|3/*.ipynb` (sources), `tools/eval/starter1.py` (6 count features),
+      `notebooks/reference/starter1|2|3/*.ipynb` (sources), `tools/eval/starter1.py` (6 count features),
       `tools/eval/starter2_features.py` + `tools/eval/starter2_model.py` (tape + launch +
       wallet reputation + 5-seed cascade).
 - [x] Full 18.53GB backfill via `tools/datasets/download_all.py` (validates existing parquet
       before skipping, per-file 600s timeout + one retry). ~99/145 files at time of writing.
-- [x] **League notebook delivered:** `notebooks/starter2_cascade.ipynb` — self-contained, no repo
+- [x] **League notebook delivered:** `notebooks/kernels/starter2_cascade.ipynb` — self-contained, no repo
       imports, no caches, trains inside the run. Verified end-to-end on the live 10-27 window:
       74s wall, 427 rows, 14 takes, `check_submission` + `check_pitfalls` pass.
-      `notebooks/starter2_kernel.py` is the same logic as a plain script.
+      `notebooks/kernels/starter2_kernel.py` is the same logic as a plain script.
 - [ ] Send `starter2_cascade.ipynb` to @pumpfun_competition_bot and `/link` the Kaggle account
       (required for prizes, must happen before the 2026-11-30 freeze).
 - [ ] Precision is the open question: live takes are 16.7% (4/24) vs the 21.3% cold-day bar at
@@ -99,7 +99,7 @@ Conclusion: **no threshold/margin tuning can fix this**; coverage must grow.
       league `ranking_history` analysis. Conclusion: tp=5 cannot pay (top decile 13.0% vs 21.3%
       bar); absolute cut 0.35 + tp=10 is the best risk-adjusted point (+12.5, worst day −2.0).
 - [x] Notebook updated to that config; re-verified end-to-end (427 rows, 1 take, gates pass).
-- [ ] **User action:** send `notebooks/starter2_cascade.ipynb` to @pumpfun_competition_bot and
+- [ ] **User action:** send `notebooks/kernels/starter2_cascade.ipynb` to @pumpfun_competition_bot and
       `/link` the Kaggle account before the 2026-11-30 freeze — the final score comes from the bot,
       not from Kaggle submissions.
 - [ ] Next honest lever: raise precision above ~15% at 3–8 takes/day. Candidates in order:
@@ -115,15 +115,15 @@ Conclusion: **no threshold/margin tuning can fix this**; coverage must grow.
 - [x] Feature fixes raised best AUC 0.598 → 0.602 (a_sol_sell). Cascade tp=5 = −14.90, tp=8 = −1.88 over 14 folds.
 - [ ] **Open:** wallet-graph breadth — score *all* entry-minute participants (not top-15), 1-day/3-day reputation windows, co-buy cabal score as a first-class feature (module exists, not wired into the model).
 - [ ] Wire `ev_engine.decide` + SCRC-I gate into a 14-fold evaluation; it currently has no end-to-end run.
-- [ ] Evaluate `notebooks/submission_pipeline.py` as the deployment path once a positive policy exists.
+- [ ] Evaluate `notebooks/pipelines/submission_pipeline.py` as the deployment path once a positive policy exists.
 - [ ] Target before any promotion: best AUC ≥0.72 on `feature_auc.py`, then WF sum > 0 with worst-day > −3.
 - [x] **Published to Kaggle:** `vijaikm/memecoins-tp10-cascade`
       (https://www.kaggle.com/code/vijaikm/memecoins-tp10-cascade). Source of truth:
-      `notebooks/tp10_abs035_published.ipynb` (same logic as `starter2_cascade.ipynb`, with atomic
+      `notebooks/published/tp10_abs035_published.ipynb` (same logic as `starter2_cascade.ipynb`, with atomic
       validated write + all-zero fallback so a bot run never leaves an invalid file).
       Kaggle run v1: COMPLETE in 251s, output `submission.csv` 427 rows / 1 take at tp=10 —
       identical to the local run, so the data-path and layout logic is confirmed in the real image.
 - [ ] **Only the account owner can do this:** open Telegram, message
       [@pumpfun_competition_bot](https://t.me/pumpfun_competition_bot), send
-      `notebooks/tp10_abs035_published.ipynb`, then `/link` and make one Kaggle submission with the
+      `notebooks/published/tp10_abs035_published.ipynb`, then `/link` and make one Kaggle submission with the
       code it returns. Without the `/link` handshake the entry is scored but cannot be paid.

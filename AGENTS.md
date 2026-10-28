@@ -75,11 +75,17 @@ uv run pytest
 | `data/processed/` | feature parquets |
 | `tools/checks/` | submission + pitfalls gates |
 | `tools/eval/` | metric, baseline (all-zero + fixed-tp), walk-forward |
+| `tools/eval/experiments/` | snapshot, reputation, and benchmark experiment runners |
+| `tools/bench/` | speed and throughput benchmarks |
 | `tools/datasets/` | data_guard + prepare_data |
 | `tools/kaggle/` | leaderboard / submissions via CLI, upload helpers |
 | `scratch/` | temp outputs, champion manifest |
 | `submissions/` | promoted submissions |
-| `notebooks/` | league notebook drafts (must train inside run) |
+| `notebooks/published/` | published Kaggle kernel source of truth |
+| `notebooks/kernels/` | self-contained cascade and kernel sources |
+| `notebooks/pipelines/` | reusable submission pipelines |
+| `notebooks/analysis/` | EDA and analysis notebooks |
+| `notebooks/reference/` | original organiser notebooks retained for provenance |
 | `tests/` | unit, metric, reputation, and submission-pipeline tests |
 | `docs/guides/` | onboarding, harness, architecture, and operating guides |
 | `docs/plans/` | canonical execution plans and supplementary strategy drafts |

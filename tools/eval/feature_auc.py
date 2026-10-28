@@ -29,7 +29,7 @@ def main(argv: list[str] | None = None) -> int:
 
     files = sorted(PROC.glob("exp004_base_*.parquet"))
     if not files:
-        raise SystemExit("no exp004_base_*.parquet caches; run tools/eval/exp004_rep.py first")
+        raise SystemExit("no exp004_base_*.parquet caches; run tools/eval/experiments/exp004_rep.py first")
     ds = pl.concat([pl.read_parquet(f) for f in files])
     ds = ds.filter((pl.col("is_test") == 0) & pl.col("max_x").is_not_null())
     print(f"rows={ds.height} days={ds['day'].n_unique()}")
