@@ -34,6 +34,7 @@ uv run python tools/eval/baseline.py
 uv run python tools/eval/metric.py --selftest
 uv run python tools/checks/check_submission.py --file scratch/submission_baseline.csv
 uv run python tools/checks/check_pitfalls.py --file scratch/submission_baseline.csv
+uv run python tools/checks/check_batch_invariance.py
 uv run python main.py
 uv run pytest
 ```
@@ -59,6 +60,8 @@ uv run pytest
 - `tools/eval/walkforward.py`: embargoed daily folds (train on resolved tokens only, thresholds from train).
 - `tools/checks/check_submission.py`: schema, `mint` set = `sample_submission.csv`, `tp` in `{0} U [3,100]`, row count, NaNs.
 - `tools/checks/check_pitfalls.py`: no rank-in-test, no test scaling, no internet/pre-trained patterns.
+- `tools/checks/check_batch_invariance.py`: refits on train, scores the test set twice (full vs 20 rows removed) and requires identical `tp` for surviving tokens — the mechanical one-token-one-decision audit (failure atlas F-08).
+- `tools/eval/lift_analysis.py` + `tools/eval/honest_tp_sweep.py`: calibration research; the latter uses per-fold thresholds from calibration days only, so it is the honest cut x tp sweep.
 - Champion updates require improved walk-forward sum-PnL (not single-day luck). Seed spread reported.
 
 ## Directory Layout
@@ -88,6 +91,8 @@ uv run pytest
 - At tp=5 the breakeven precision is 21.3% on a cold day (misses floored at -1.0: p*3.7=(1-p)*1.0) and 14.7% only when misses average -0.64. Quote 21.3% as the bar, not 17.7%.
 - Never call `subprocess.run` for a download without `timeout=`: a hung kaggle connection sat for 2h and blocked a 145-file loop with no error.
 - Do not sweep tp x depth by re-fitting the cascade per tp: stage-1 (`alive`) is tp-independent, so compute it once per fold or the sweep costs >1h and prints nothing.
+- Never pick the buy cut as a quantile of calibration-day scores: the score distribution drifts and a 2% cut bought 7.5% of the next day's tokens. Use an absolute probability cut (0.35 here) so the number of takes cannot silently triple.
+- At tp=5 even the top score decile only reaches P(reach)=13.0% against a 21.3% cold-day bar, so tp=5 selection is structurally unable to pay; evaluate tp=7/10 before tuning features further.
 
 ## What Worked
 
@@ -95,6 +100,9 @@ uv run pytest
 - Selectivity wins at tp=5: ~7 takes/day at 22% precision beats every higher-recall variant tried (96 loop evals).
 - Port the organisers' kernels into the harness before tuning: `tools/eval/starter1.py` (6 count features) and `tools/eval/starter2_features.py` + `starter2_model.py` (23 tape + 14 launch + 6 reputation features, 5-seed cascade) reproduce the published pipeline; the reputation block is the only component the docs call a clear gain.
 - Cache expensive feature builds to `data/processed/` with a day-set key file so a partially downloaded tape cannot silently poison later runs.
+- Read `ranking_history.csv` weekly: takes vs PnL is monotonically negative beyond ~10/day (1-2 takes -0.38, 21-40 takes -6.43, 40+ -20.7), and the best 14-day cumulative in the whole league is +16.3, so any policy taking >10/day is fighting the observed distribution.
+- An absolute probability cut at tp=10 (1.9 takes/day, 10.0% precision, worst fold -2.0) dominated every quantile cut on risk-adjusted walk-forward; the same config at a quantile cut had a -10.7 worst day.
+- The 16-fold walk-forward total swung from +19.0 to -7.4 for the identical config after the window rolled one day, so never promote on a single wf comparison: re-run after a window shift or quote the worst fold.
 
 - Never symlink the real `data/` directory into a git worktree (or any temp dir) and then run `git worktree remove --force`: the cleanup can destroy the shared data tree; use absolute paths/env vars or a separate copy instead.
 - Before deleting or re-creating `data/` or `scratch/`, check `ps` for other agent sessions running `download_all.py`, `day_tapes.py`, or `daily_automation.py` in the same repo; another session may be downloading or editing concurrently.

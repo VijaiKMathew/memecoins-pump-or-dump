@@ -1,17 +1,21 @@
-"""Starter-2 port: tape features + launch features + wallet reputation + cascade.
+"""Starter-2 port: tape features + launch features + wallet & creator reputation + cascade.
 
 Ported from parrotexplorator/pump-or-dump-2-full-feature-model, adapted to repo paths and
 cached to data/processed/ so the walk-forward and submission runs do not re-read 18GB.
 
-Legal invariants kept from the kernel:
+Legal invariants enforced:
 - identity/`new_price` comes from pool reserves, never from a trade's own amounts
-- wallet reputation commits a token's outcome only once it is >=1h old (WIN)
+- WSOL base_token orientation inversion (`base_token == WSOL` -> `'B'` is selling the memecoin)
+- Full 38,828-token history (`train_archive.csv + train.csv`) deduplicated on `mint`
+- Wallet & creator reputation commits a token's outcome only once BOTH `mt_j <= mt_i - 3600` (1h lag)
+  AND `mt_j <= day_start(mt_i) - 7200` (2h day-boundary embargo, Failure Atlas F-06)
 - per-token decision against a threshold fixed from training days only
 """
 
 from __future__ import annotations
 
 import gc
+import os
 import re
 import sys
 import time
@@ -26,9 +30,10 @@ from qaggle.repo import data_root, processed_root, repo_root
 
 COST, WIN, EMBARGO, K = 0.3, 3600, 3600, 5
 DATA = data_root()
+WSOL = "So11111111111111111111111111111111111111112"
 
 CURVE_COLS = ["failed", "mint", "ts_rel", "tx_idx", "direction", "sol", "new_price", "wallet"]
-AMM_COLS = ["mint", "ts_rel", "tx_idx", "direction", "sol", "new_price", "signing_wallet"]
+AMM_COLS = ["mint", "ts_rel", "tx_idx", "direction", "base_token", "sol", "new_price", "signing_wallet"]
 
 
 def pnl(tp, max_x, final_x, cost=COST):
@@ -38,10 +43,19 @@ def pnl(tp, max_x, final_x, cost=COST):
     return np.where(tp <= 0, 0.0, np.where(hit, tp - 1 - cost, held))
 
 
+def _amm_is_buy(a: pd.DataFrame) -> pd.Series:
+    raw_b = a["direction"].astype(str).str.upper().str.startswith("B")
+    if "base_token" in a.columns:
+        sol_base = a["base_token"].astype(str).str.strip("\x00").eq(WSOL)
+        return pd.Series(np.where(sol_base, ~raw_b, raw_b).astype(np.int8), index=a.index)
+    return raw_b.astype(np.int8)
+
+
 def tape_features(c: pd.DataFrame, a: pd.DataFrame) -> pd.DataFrame:
-    for df in (c, a):
-        df["is_buy"] = df.direction.astype(str).str.upper().str.startswith("B").astype(np.int8)
-        df["price"] = df.new_price
+    c["is_buy"] = c.direction.astype(str).str.upper().str.startswith("B").astype(np.int8)
+    c["price"] = c.new_price
+    a["is_buy"] = _amm_is_buy(a)
+    a["price"] = a.new_price
     a = a.sort_values("mint", kind="stable")
     g = a.groupby("mint")
     F = pd.DataFrame(index=g.size().index)
@@ -107,7 +121,7 @@ def day_list() -> list[tuple[str, Path, Path]]:
 
 
 def _cache_key(days: list[tuple[str, Path, Path]]) -> str:
-    return ",".join(d for d, _, _ in days)
+    return "v2_wsol_embargo:" + ",".join(d for d, _, _ in days)
 
 
 def _cache_valid(cache: Path, key: str) -> bool:
@@ -143,7 +157,7 @@ def build_tape(days: list[tuple[str, Path, Path]]) -> pd.DataFrame:
     return TAPE
 
 
-def launch_features() -> tuple[pd.DataFrame, list[str]]:
+def launch_features() -> pd.DataFrame:
     cre = pd.read_csv(DATA / "pumpfun_token_creation.csv").drop_duplicates("mint")
     name = cre.name.fillna("").astype(str)
     sym = cre.symbol.fillna("").astype(str)
@@ -172,18 +186,19 @@ def launch_features() -> tuple[pd.DataFrame, list[str]]:
 REPF = ["w_known", "w_hit_max", "w_hit_mean", "w_hit_top3", "w_elite_n", "w_elite_share"]
 
 
-def build_reputation(days: list[tuple[str, Path, Path]], train, test) -> pd.DataFrame:
+def build_reputation(days: list[tuple[str, Path, Path]], train: pd.DataFrame, test: pd.DataFrame) -> pd.DataFrame:
     cache = processed_root() / "starter2_rep.parquet"
     key = _cache_key(days)
     if _cache_valid(cache, key):
         print(f"rep cache hit: {cache} ({len(days)} days)", flush=True)
         return pd.read_parquet(cache)
-    AMM_MIN = ["mint", "ts_rel", "direction", "sol", "signing_wallet"]
+    AMM_MIN = ["mint", "ts_rel", "direction", "base_token", "sol", "signing_wallet"]
     t0 = time.time()
     edges = []
     for _, _, ap in days:
         a = pd.read_parquet(ap, columns=AMM_MIN).rename(columns={"signing_wallet": "wallet"})
-        a = a[a.direction.astype(str).str.upper().str.startswith("B") & (a.ts_rel <= 60)]
+        is_buy = _amm_is_buy(a) == 1
+        a = a[is_buy & (a.ts_rel >= 0) & (a.ts_rel <= 60)]
         edges.append(a.groupby(["mint", "wallet"], as_index=False).sol.sum())
         del a
         gc.collect()
@@ -199,10 +214,13 @@ def build_reputation(days: list[tuple[str, Path, Path]], train, test) -> pd.Data
     appear = np.zeros(nW, np.int32)
     hit = np.zeros(nW, np.int32)
     mts, mxs, mints = tok.mt.values, tok.max_x.values, tok.mint.values
+    # Enforce BOTH 1h outcome lag (mts - WIN) AND 2h pre-day embargo (day_starts - 7200)
+    day_starts = (mts // 86400) * 86400
+    cutoff_ts = np.minimum(mts - WIN, day_starts - 7200)
     out = np.full((len(tok), len(REPF)), np.nan)
     j = 0
     for i in range(len(tok)):
-        while j < len(tok) and mts[j] <= mts[i] - WIN:
+        while j < len(tok) and mts[j] <= cutoff_ts[i]:
             if not np.isnan(mxs[j]):
                 w = by_mint.get(mints[j])
                 if w is not None:
@@ -231,12 +249,22 @@ def build_reputation(days: list[tuple[str, Path, Path]], train, test) -> pd.Data
     return REP
 
 
+def _load_full_train() -> pd.DataFrame:
+    parts = []
+    for fname in ("train_archive.csv", "train.csv"):
+        fpath = DATA / fname
+        if fpath.exists():
+            df = pd.read_csv(fpath)
+            if "finalx" in df.columns:
+                df = df.rename(columns={"finalx": "final_x"})
+            parts.append(df)
+    full = pd.concat(parts, ignore_index=True)
+    return full.drop_duplicates(subset=["mint"], keep="last").sort_values("mt", kind="stable").reset_index(drop=True)
+
+
 def build_frames(days: list[tuple[str, Path, Path]], tape: pd.DataFrame | None = None):
-    root = repo_root()
-    train = pd.read_csv(DATA / "train.csv")
+    train = _load_full_train()
     test = pd.read_csv(DATA / "test.csv")
-    if "finalx" in train.columns:
-        train = train.rename(columns={"finalx": "final_x"})
     for d in (train, test):
         d["day"] = pd.to_datetime(d.mt, unit="s").dt.strftime("%Y-%m-%d")
     TAPE = tape if tape is not None else build_tape(days)

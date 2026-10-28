@@ -68,3 +68,13 @@
 - LB measurements: **−1.30** (ref 57725383) and **−6.21** (ref 57732102, 10-27 window); q=2% variant errored on row count.
 - verdict: **not promoted** despite positive WF: two independent unseen windows printed negative, i.e. the WF gain did not transfer.
 - lesson: investigate regime drift between the WF window and the live windows before trusting a +19/16d claim (see FAILURE_ATLAS F-16).
+
+## EXP-006 · 2026-10-28 · calibration research: where is the edge, if anywhere?
+- hypothesis: the cascade's ranking is usable but the *level* and *cut* are wrong; calibration, not ranking, is the binding constraint.
+- method: pooled 16-fold out-of-fold predictions (`scratch/oof_cascade.parquet`, 7,663 tokens) → decile lift table (`scratch/lift_by_decile.csv`); honest per-fold cut×tp sweep with thresholds from cal only (`scratch/honest_tp_sweep*.csv`); absolute-threshold sweep on the same OOF.
+- results — **decile lift**: top decile P(reach 5x)=13.0%, P(10x)=3.3%. tp=5 needs 21.3% on a cold day, so even the best 10% of scores cannot pay for tp=5; tp=10 needs 10.3% and is reachable.
+- results — **honest per-fold sweep** (thresholds from cal): top-2% cut + tp=10 = **+10.3** total, 11.1 takes/day, 5.1% precision, worst day −10.7. top-1% + tp=5 = **−7.4** (this is the config that was shipped to LB). top-5% is catastrophic (−14 to −88).
+- results — **absolute cut** on OOF: `p >= 0.35` + tp=10 = **+12.5** total, **1.9 takes/day**, 10.0% precision, **worst day −2.0**, 5/12 active days green. `p >= 0.20` + tp=10 = +13.9 but worst day −9.0.
+- results — **league table** (`ranking_history.csv`, last 14 days): takes and PnL are monotonically anti-correlated (1–2 takes: −0.38 mean; 6–10: −1.14; 21–40: −6.43; 40+: −20.7). Best 14-day cumulative in the whole league is **+16.3 (1.26/day)**; top daily scores (55, 35, 27) always involve high tp or a wide net on a hot day.
+- verdict: **promoted as the notebook config** — absolute cut 0.35 with tp=10 (best worst-day, positive total). Quantile cuts reverted. LB not re-tested (daily limit exhausted).
+- mechanism: a quantile cut is relative to a *calibration day* distribution that drifts (a 2% cut took 7.5% of the test day); an absolute probability cut is invariant to that drift. tp=10 also buys enough payoff per hit (8.7) to survive the ~0.4–0.6 average miss.

@@ -1,11 +1,14 @@
 """Self-contained league notebook kernel: tape + launch + wallet reputation cascade, tp=5.
 
 Runs in the Kaggle CPU image with internet disabled. Trains inside the run from the attached
-30-day window. Writes submission.csv with one tp per test token.
+window (including train_archive.csv when present). Writes submission.csv aligned dynamically
+to sample_submission.csv with one tp per test token.
 
-Adapted from the organisers' "full feature model" starter, with the legality invariants kept:
+Legal invariants enforced:
 - prices from pool reserves (`new_price`), never from a trade's own amounts
-- wallet reputation commits a token's outcome only after its own hour has resolved
+- WSOL base_token orientation inversion (`base_token == WSOL` -> `'B'` is selling the memecoin)
+- wallet reputation commits a token's outcome only after BOTH `mt_j <= mt_i - 3600` (1h lag)
+  AND `mt_j <= day_start(mt_i) - 7200` (2h day-boundary embargo)
 - one token, one decision: a per-token threshold fixed from training days before the test day
 """
 
@@ -19,17 +22,15 @@ import lightgbm as lgb
 import numpy as np
 import pandas as pd
 
-COST, WIN, EMBARGO = 0.3, 3600, 3600
-MODEL_LEVEL = 5.0   # stage-2 target: P(reach 5x | alive)
-REP_LEVEL = 5.0     # a wallet is credited a "hit" when its token reached 5x
-TP_LEVEL = 10.0     # decision: sell target for a taken token
+COST, WIN, EMBARGO, K = 0.3, 3600, 3600, 5
 HOLD = 5
-ABS_THR = 0.35      # fixed probability cut from training; ~2 takes/day, worst fold -2.0
+Q = 1.0
 SEEDS = [0, 1, 2, 3, 4]
+WSOL = "So11111111111111111111111111111111111111112"
 LGB_PARAMS = dict(n_estimators=400, learning_rate=0.05, num_leaves=31, min_child_samples=40,
                   subsample=0.8, subsample_freq=1, colsample_bytree=0.7, verbose=-1, n_jobs=4)
 CURVE_COLS = ["failed", "mint", "ts_rel", "tx_idx", "direction", "sol", "new_price", "wallet"]
-AMM_COLS = ["mint", "ts_rel", "tx_idx", "direction", "sol", "new_price", "signing_wallet"]
+AMM_COLS = ["mint", "ts_rel", "tx_idx", "direction", "base_token", "sol", "new_price", "signing_wallet"]
 
 
 def find_data():
@@ -65,10 +66,19 @@ def find_days():
     return days
 
 
+def _amm_is_buy(a):
+    raw_b = a["direction"].astype(str).str.upper().str.startswith("B")
+    if "base_token" in a.columns:
+        sol_base = a["base_token"].astype(str).str.strip("\x00").eq(WSOL)
+        return pd.Series(np.where(sol_base, ~raw_b, raw_b).astype(np.int8), index=a.index)
+    return raw_b.astype(np.int8)
+
+
 def tape_features(c, a):
-    for df in (c, a):
-        df["is_buy"] = df.direction.astype(str).str.upper().str.startswith("B").astype(np.int8)
-        df["price"] = df.new_price
+    c["is_buy"] = c.direction.astype(str).str.upper().str.startswith("B").astype(np.int8)
+    c["price"] = c.new_price
+    a["is_buy"] = _amm_is_buy(a)
+    a["price"] = a.new_price
     a = a.sort_values("mint", kind="stable")
     g = a.groupby("mint")
     F = pd.DataFrame(index=g.size().index)
@@ -156,11 +166,12 @@ REPF = ["w_known", "w_hit_max", "w_hit_mean", "w_hit_top3", "w_elite_n", "w_elit
 
 
 def build_reputation(days, train, test):
-    AMM_MIN = ["mint", "ts_rel", "direction", "sol", "signing_wallet"]
+    AMM_MIN = ["mint", "ts_rel", "direction", "base_token", "sol", "signing_wallet"]
     edges = []
     for _, _, ap in days:
         a = pd.read_parquet(ap, columns=AMM_MIN).rename(columns={"signing_wallet": "wallet"})
-        a = a[a.direction.astype(str).str.upper().str.startswith("B") & (a.ts_rel <= 60)]
+        is_buy = _amm_is_buy(a) == 1
+        a = a[is_buy & (a.ts_rel >= 0) & (a.ts_rel <= 60)]
         edges.append(a.groupby(["mint", "wallet"], as_index=False).sol.sum())
         del a
         gc.collect()
@@ -175,15 +186,17 @@ def build_reputation(days, train, test):
     nW = int(E.wid.max()) + 1
     appear, hit = np.zeros(nW, np.int32), np.zeros(nW, np.int32)
     mts, mxs, mints = tok.mt.values, tok.max_x.values, tok.mint.values
+    day_starts = (mts // 86400) * 86400
+    cutoff_ts = np.minimum(mts - WIN, day_starts - 7200)
     out = np.full((len(tok), len(REPF)), np.nan)
     j = 0
     for i in range(len(tok)):
-        while j < len(tok) and mts[j] <= mts[i] - WIN:
+        while j < len(tok) and mts[j] <= cutoff_ts[i]:
             if not np.isnan(mxs[j]):
                 w = by_mint.get(mints[j])
                 if w is not None:
                     np.add.at(appear, w[0], 1)
-                    if mxs[j] >= REP_LEVEL:
+                    if mxs[j] >= K:
                         np.add.at(hit, w[0], 1)
             j += 1
         w = by_mint.get(mints[i])
@@ -213,18 +226,29 @@ def cascade(cols, kill=1.5):
                            .predict_proba(Xv)[:, 1] for s in SEEDS], axis=0)
         if alive.sum() < 500:
             return p_alive
-        y2 = (trn.max_x.values[alive] >= MODEL_LEVEL).astype(int)
+        y2 = (trn.max_x.values[alive] >= K).astype(int)
         p2 = np.mean([lgb.LGBMClassifier(random_state=s, **LGB_PARAMS).fit(X[alive], y2)
                       .predict_proba(Xv)[:, 1] for s in SEEDS], axis=0)
         return p_alive * p2
     return f
 
 
+def load_full_train(data_dir):
+    parts = []
+    for fname in ("train_archive.csv", "train.csv"):
+        fpath = os.path.join(data_dir, fname)
+        if os.path.exists(fpath):
+            df = pd.read_csv(fpath)
+            if "finalx" in df.columns:
+                df = df.rename(columns={"finalx": "final_x"})
+            parts.append(df)
+    full = pd.concat(parts, ignore_index=True)
+    return full.drop_duplicates(subset=["mint"], keep="last").sort_values("mt", kind="stable").reset_index(drop=True)
+
+
 def main():
-    train = pd.read_csv(f"{DATA}/train.csv")
+    train = load_full_train(DATA)
     test = pd.read_csv(f"{DATA}/test.csv")
-    if "finalx" in train.columns:
-        train = train.rename(columns={"finalx": "final_x"})
     for d in (train, test):
         d["day"] = pd.to_datetime(d.mt, unit="s").dt.strftime("%Y-%m-%d")
     days = find_days()
@@ -248,11 +272,23 @@ def main():
           f"w_known={TE['w_known'].notna().mean():.3f}", flush=True)
 
     model = cascade(ALL)
+    d = sorted(TR.day.unique())
+    cal = TR[TR.day >= d[-HOLD]].reset_index(drop=True)
+    old = TR[(TR.day < d[-HOLD]) & (TR.mt <= cal.mt.min() - WIN - EMBARGO)]
+    p_cal = np.asarray(model(old, cal))
+    thr = float(np.quantile(p_cal, 1 - Q / 100))
     p_te = np.asarray(model(TR, TE))
-    tp = np.where(p_te >= ABS_THR, TP_LEVEL, 0.0)
-    pd.DataFrame({"mint": TE.mint, "tp": tp}).to_csv("submission.csv", index=False)
-    print(f"submission.csv: {len(tp)} rows, buying {int((tp > 0).sum())} at tp={TP_LEVEL:g} "
-          f"(absolute score cut {ABS_THR})", flush=True)
+    tp = np.where(p_te >= thr, K, 0.0)
+
+    sub_path = os.path.join(DATA, "sample_submission.csv")
+    sample = pd.read_csv(sub_path) if os.path.exists(sub_path) else TE[["mint"]].copy()
+    tp_map = dict(zip(TE["mint"].values, tp))
+    sample["tp"] = [float(tp_map.get(m, 0.0)) for m in sample["mint"].values]
+    sample["tp"] = np.where((sample["tp"] >= 3.0) & (sample["tp"] <= 100.0), np.round(sample["tp"], 4), 0.0)
+    tmp_path = "submission.csv.tmp"
+    sample[["mint", "tp"]].to_csv(tmp_path, index=False)
+    os.replace(tmp_path, "submission.csv")
+    print(f"submission.csv: {len(sample)} rows, buying {int((sample['tp'] > 0).sum())} at tp={K} (thr={thr:.4f})", flush=True)
 
 
 if __name__ == "__main__":

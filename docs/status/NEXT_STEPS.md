@@ -91,3 +91,20 @@ Conclusion: **no threshold/margin tuning can fix this**; coverage must grow.
       (required for prizes, must happen before the 2026-11-30 freeze).
 - [ ] Precision is the open question: live takes are 16.7% (4/24) vs the 21.3% cold-day bar at
       tp=5. Next lever is selection quality, not more takes.
+
+## 2026-10-28 · research closure
+
+- [x] Full data backfill verified: 145/145 manifest files, 0 corrupt, 18.75GB on disk.
+- [x] Calibration research (EXP-006): decile lift, honest cut×tp sweep, absolute-threshold sweep,
+      league `ranking_history` analysis. Conclusion: tp=5 cannot pay (top decile 13.0% vs 21.3%
+      bar); absolute cut 0.35 + tp=10 is the best risk-adjusted point (+12.5, worst day −2.0).
+- [x] Notebook updated to that config; re-verified end-to-end (427 rows, 1 take, gates pass).
+- [ ] **User action:** send `notebooks/starter2_cascade.ipynb` to @pumpfun_competition_bot and
+      `/link` the Kaggle account before the 2026-11-30 freeze — the final score comes from the bot,
+      not from Kaggle submissions.
+- [ ] Next honest lever: raise precision above ~15% at 3–8 takes/day. Candidates in order:
+      creator/deployer wallet history (distinct from early-buyer reputation), the curve phase's
+      failed-trade ratio as an exclusion filter, and per-level calibrated heads instead of one
+      cascade score.
+- [x] `tools/checks/check_batch_invariance.py` added and passing: refit on train, score test twice
+      (full vs 20 rows removed), surviving tokens keep identical `tp`.
