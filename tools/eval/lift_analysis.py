@@ -93,7 +93,7 @@ def main() -> int:
     piv = S.pivot(index="cut", columns="tp", values="pnl")
     print(piv.to_string())
     print("\nbest combos by total pnl:")
-    print(S.nlargest(8, "pnl").to_string(index=False))
+    print(S.sort_values("pnl", ascending=False).head(8).to_string(index=False))
     return 0
 
 

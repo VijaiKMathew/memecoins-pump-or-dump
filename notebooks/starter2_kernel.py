@@ -24,7 +24,7 @@ MODEL_LEVEL = 5.0   # stage-2 target: P(reach 5x | alive)
 REP_LEVEL = 5.0     # a wallet is credited a "hit" when its token reached 5x
 TP_LEVEL = 10.0     # decision: sell target for a taken token
 HOLD = 5
-Q = 2.0             # buy when the score clears the top Q% of the calibration days
+ABS_THR = 0.35      # fixed probability cut from training; ~2 takes/day, worst fold -2.0
 SEEDS = [0, 1, 2, 3, 4]
 LGB_PARAMS = dict(n_estimators=400, learning_rate=0.05, num_leaves=31, min_child_samples=40,
                   subsample=0.8, subsample_freq=1, colsample_bytree=0.7, verbose=-1, n_jobs=4)
@@ -248,16 +248,11 @@ def main():
           f"w_known={TE['w_known'].notna().mean():.3f}", flush=True)
 
     model = cascade(ALL)
-    d = sorted(TR.day.unique())
-    cal = TR[TR.day >= d[-HOLD]].reset_index(drop=True)
-    old = TR[(TR.day < d[-HOLD]) & (TR.mt <= cal.mt.min() - WIN - EMBARGO)]
-    p_cal = np.asarray(model(old, cal))
-    thr = float(np.quantile(p_cal, 1 - Q / 100))
     p_te = np.asarray(model(TR, TE))
-    tp = np.where(p_te >= thr, TP_LEVEL, 0.0)
+    tp = np.where(p_te >= ABS_THR, TP_LEVEL, 0.0)
     pd.DataFrame({"mint": TE.mint, "tp": tp}).to_csv("submission.csv", index=False)
     print(f"submission.csv: {len(tp)} rows, buying {int((tp > 0).sum())} at tp={TP_LEVEL:g} "
-          f"(score cut top {Q}% of cal, thr={thr:.4f})", flush=True)
+          f"(absolute score cut {ABS_THR})", flush=True)
 
 
 if __name__ == "__main__":

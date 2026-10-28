@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 
 
@@ -23,6 +24,11 @@ def competition() -> dict:
 
 
 def data_root() -> Path:
+    """Competition data dir. Honors QAGGLE_DATA_ROOT so worktrees can share
+    the real data without symlinking it (symlinks + worktree cleanup wiped it once)."""
+    override = os.environ.get("QAGGLE_DATA_ROOT")
+    if override:
+        return Path(override).expanduser().resolve() / "competition"
     return repo_root() / "data" / "competition"
 
 
