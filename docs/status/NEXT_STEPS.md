@@ -48,6 +48,13 @@
       margins; today the margin sweep is flat-negative.
 - [ ] Re-run EXP-003 with `--margin` chosen by trailing-3-fold OOF only.
 
+## Champion status (2026-10-28, end of session)
+
+- Champion = **all-zero** (ref 57736128, LB 0.00, WF 0). Everything else fails.
+- Nothing qualifies for promotion: exp003 −8.91, exp004 −23.70, starter1 −4.40.
+- starter2 (other session) is the only positive-WF candidate (+19.0/16d) but printed
+  −1.30 and −6.21 on two live windows → **F-16**, do not promote without a live delta.
+
 ## After EXP-004 (2026-10-28) — the measured bottleneck
 
 **Fact:** tp=5 break-even precision ≈19.6% vs 5.1% base rate → need ~4x lift.
@@ -67,3 +74,20 @@ Conclusion: **no threshold/margin tuning can fix this**; coverage must grow.
       then the 14-day WF. Target: best AUC ≥0.72 before expecting positive EV.
 - [ ] Keep champion = all-zero until a policy has positive WF; the +2.70
       (ref 57709532, other session, 2 takes) is day-luck, not a champion.
+
+## 2026-10-28 · starter-kernel ports + league notebook
+
+- [x] Ported the organisers' three starter notebooks into the harness:
+      `notebooks/starter1|2|3/*.ipynb` (sources), `tools/eval/starter1.py` (6 count features),
+      `tools/eval/starter2_features.py` + `tools/eval/starter2_model.py` (tape + launch +
+      wallet reputation + 5-seed cascade).
+- [x] Full 18.53GB backfill via `tools/datasets/download_all.py` (validates existing parquet
+      before skipping, per-file 600s timeout + one retry). ~99/145 files at time of writing.
+- [x] **League notebook delivered:** `notebooks/starter2_cascade.ipynb` — self-contained, no repo
+      imports, no caches, trains inside the run. Verified end-to-end on the live 10-27 window:
+      74s wall, 427 rows, 14 takes, `check_submission` + `check_pitfalls` pass.
+      `notebooks/starter2_kernel.py` is the same logic as a plain script.
+- [ ] Send `starter2_cascade.ipynb` to @pumpfun_competition_bot and `/link` the Kaggle account
+      (required for prizes, must happen before the 2026-11-30 freeze).
+- [ ] Precision is the open question: live takes are 16.7% (4/24) vs the 21.3% cold-day bar at
+      tp=5. Next lever is selection quality, not more takes.

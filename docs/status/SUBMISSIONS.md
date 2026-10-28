@@ -14,3 +14,7 @@ is the enforced limit (discussion 743975). Log every CSV promoted to
 | 2026-10-28 | `scratch/submission_starter2.csv` | starter2 port: tape+launch+wallet-reputation cascade, tp=5, Q=1% | check_submission + check_pitfalls pass | +19.0 (16 folds, 10/16 green, 19.8% prec) | **57725383 LB −1.300** | 6 takes, 1 hit; reverted (champion unchanged) |
 | 2026-10-28 | `scratch/submission_starter2_q2.csv` | starter2 q=2% (stale 454-row window) | pass locally | +16.6 (16 folds) | **57731855 ERROR** | 454 rows vs 427 expected — data rotated; invalid |
 | 2026-10-28 | `scratch/submission_starter2.csv` | starter2 cascade q=1% tp=5, fresh 10-27 window (427 rows) | pass | +19.0 (16 folds) | **57732102 LB −6.211** | 18 takes, ~3 hits (16.7% prec, below 21.3% cold-day bar) |
+
+| 2026-10-28 | `scratch/submission_baseline.csv` | all-zero (re-promoted after WF demotion) | pass | 0.0 | **57736128 LB 0.000** | champion |
+| 2026-10-28 | `submissions/submission_starter2*.csv` | starter2 cascade q=1% (other session) | pass | +19.0/16d (claimed) | 57725383 LB −1.300 / 57732102 LB −6.211 | not promoted: WF≠live |
+| 2026-10-28 | `scratch/submission_starter1.csv` | starter1 counts tp=5 | pass | −4.40/7d | — | not submitted |

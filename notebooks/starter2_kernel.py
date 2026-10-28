@@ -19,9 +19,12 @@ import lightgbm as lgb
 import numpy as np
 import pandas as pd
 
-COST, WIN, EMBARGO, K = 0.3, 3600, 3600, 5
+COST, WIN, EMBARGO = 0.3, 3600, 3600
+MODEL_LEVEL = 5.0   # stage-2 target: P(reach 5x | alive)
+REP_LEVEL = 5.0     # a wallet is credited a "hit" when its token reached 5x
+TP_LEVEL = 10.0     # decision: sell target for a taken token
 HOLD = 5
-Q = 1.0
+Q = 2.0             # buy when the score clears the top Q% of the calibration days
 SEEDS = [0, 1, 2, 3, 4]
 LGB_PARAMS = dict(n_estimators=400, learning_rate=0.05, num_leaves=31, min_child_samples=40,
                   subsample=0.8, subsample_freq=1, colsample_bytree=0.7, verbose=-1, n_jobs=4)
@@ -37,7 +40,7 @@ def find_data():
     raise FileNotFoundError("competition data not found")
 
 
-DATA = find_data()
+DATA = os.environ.get("COMP_DATA") or find_data()
 
 
 def pnl(tp, max_x, final_x, cost=COST):
@@ -180,7 +183,7 @@ def build_reputation(days, train, test):
                 w = by_mint.get(mints[j])
                 if w is not None:
                     np.add.at(appear, w[0], 1)
-                    if mxs[j] >= K:
+                    if mxs[j] >= REP_LEVEL:
                         np.add.at(hit, w[0], 1)
             j += 1
         w = by_mint.get(mints[i])
@@ -210,7 +213,7 @@ def cascade(cols, kill=1.5):
                            .predict_proba(Xv)[:, 1] for s in SEEDS], axis=0)
         if alive.sum() < 500:
             return p_alive
-        y2 = (trn.max_x.values[alive] >= K).astype(int)
+        y2 = (trn.max_x.values[alive] >= MODEL_LEVEL).astype(int)
         p2 = np.mean([lgb.LGBMClassifier(random_state=s, **LGB_PARAMS).fit(X[alive], y2)
                       .predict_proba(Xv)[:, 1] for s in SEEDS], axis=0)
         return p_alive * p2
@@ -251,9 +254,10 @@ def main():
     p_cal = np.asarray(model(old, cal))
     thr = float(np.quantile(p_cal, 1 - Q / 100))
     p_te = np.asarray(model(TR, TE))
-    tp = np.where(p_te >= thr, K, 0.0)
+    tp = np.where(p_te >= thr, TP_LEVEL, 0.0)
     pd.DataFrame({"mint": TE.mint, "tp": tp}).to_csv("submission.csv", index=False)
-    print(f"submission.csv: {len(tp)} rows, buying {int((tp > 0).sum())} at tp={K} (thr={thr:.4f})", flush=True)
+    print(f"submission.csv: {len(tp)} rows, buying {int((tp > 0).sum())} at tp={TP_LEVEL:g} "
+          f"(score cut top {Q}% of cal, thr={thr:.4f})", flush=True)
 
 
 if __name__ == "__main__":

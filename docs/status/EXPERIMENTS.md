@@ -55,3 +55,16 @@
 - diagnostics (`tools/eval/feature_auc.py`): base rates P(≥3)=.134, P(≥5)=.051, P(≥8)=.021; best rep AUC `rep_best_buyer_rate5`=0.630, buyer/amm rate5≈0.596, creator rep≈0.516 (82% of mints have no creator history), market regime≈0.53. Best tape feature `a_late_share`=0.598.
 - verdict: **reverted**. Champion unchanged.
 - mechanism: at tp=5 break-even precision is ~19.6% vs 5.1% base — a ~4x lift. AUC≈0.63 cannot deliver that at top-1%; the reputation direction is right but the coverage (top-8 buyers, n≥3, prior_n=10) is too thin. Creator history is near-useless at 42 days.
+
+## EXP-005 · 2026-10-28 · starter1 port (creation/tape counts, tp=5, top-1%)
+- hypothesis: the minimal 6-count starter is a promotable floor.
+- change: ran `tools/eval/starter1.py` (LGBM P(max_x≥5), threshold = top-1% of last-5 train days, embargo 7200s).
+- folds: **−4.40 over 7 days** (green 4/7, hit rate 8.3%, takes 0–12/day). LB of the same family on an earlier window: +2.70 (ref 57709532, 2 takes).
+- verdict: **not promoted**; demoted the champion it had been given (2-take day luck, no WF support).
+- mechanism: at 8.3% hit rate vs 19.6% break-even, the policy is a coin-flip with negative drift; a 2-take day can print anything.
+
+## EXP-006 · 2026-10-28 · starter2 cascade (other session) — claimed WF +19.0/16d
+- claim: tape+launch+wallet-reputation cascade, tp=5, Q=1%, walk-forward +19.0 over 16 days.
+- LB measurements: **−1.30** (ref 57725383) and **−6.21** (ref 57732102, 10-27 window); q=2% variant errored on row count.
+- verdict: **not promoted** despite positive WF: two independent unseen windows printed negative, i.e. the WF gain did not transfer.
+- lesson: investigate regime drift between the WF window and the live windows before trusting a +19/16d claim (see FAILURE_ATLAS F-16).

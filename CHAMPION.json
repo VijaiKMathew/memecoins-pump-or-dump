@@ -1,8 +1,15 @@
 {
-  "label": "initial_lgbm_creation_P5_thr018",
-  "source": "submissions/submission_initial_tp5_thr018.csv",
-  "cv_score": 14.69,
-  "lb_score": 2.7,
-  "lb_ref": 57709532,
-  "files": []
+  "label": "baseline_all_zero",
+  "source": "scratch/submission_baseline.csv",
+  "cv_score": 0.0,
+  "lb_score": 0.0,
+  "lb_ref": 57723410,
+  "files": [],
+  "demoted_from": {
+    "label": "initial_lgbm_creation_P5_thr018",
+    "source": "submissions/submission_initial_tp5_thr018.csv",
+    "lb_score": 2.7,
+    "lb_ref": 57709532,
+    "reason": "walk-forward -4.40 over 7 folds, 8.3% hit rate; +2.70 was 2-take day luck"
+  }
 }

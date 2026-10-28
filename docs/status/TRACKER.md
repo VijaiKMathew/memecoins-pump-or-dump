@@ -25,7 +25,9 @@ a policy with a positive median daily PnL beats a board-gamer.
 | Rank 10 (cutoff) | M Devian R R Zackary | **31.38** | top-10 target line |
 | Ours | baseline_all_zero (champion) | 0.00 | ref 57723410 |
 | Ours | EXP-003 EV policy | −3.65 | ref 57723411 (WF −8.91) |
-| Ours | creation-only LGBM P5 thr0.18 | **+2.70** | ref 57709532 (other session; best so far) |
+| Ours | creation-only LGBM P5 thr0.18 | +2.70 | ref 57709532 — **demoted**: WF −4.40/7d |
+| Ours | starter2 cascade q=1% (other session) | −1.30 / −6.21 | claimed WF +19.0/16d; WF≠live |
+| Ours | all-zero champion | **0.00** | ref 57736128 (current champion) |
 
 Refresh with: `uv run python tools/kaggle/kaggle_ops.py leaderboard`.
 
