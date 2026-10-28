@@ -11,7 +11,7 @@ was running downloads/training concurrently, so absolute times vary ±60%).
 | "100× on a single cold run" | **Impossible at this data size.** The whole labelled dataset is 38 828 tokens × 66 features ≈ 10 MB float32; 14 folds × 6 LightGBM fits is ~60–100 s of pure CPU work. |
 | "100× on repeated experimentation" | **Yes, achievable and delivered.** Dataset assembly + reputation join: 38.3 s cold → **0.12 s** on cache hit (**328×**). |
 | "3–4× end-to-end wall clock" | **Delivered and measured** (3.6× worst-case-run, 6× on the clean run). |
-| "GPU makes it faster here" | **No, not at 38 k rows.** XGBoost-CPU was 1.3–2.2× *slower* than LightGBM; CUDA helps only ≥5 M rows. GPU path is wired for when data grows. |
+| "GPU makes it faster here" | **No, not at 38 k rows.** XGBoost-CPU was 1.3–2.2× *slower* than LightGBM; CUDA helps only ≥5 M rows. GPU path is wired for when data grows, and `--backend xgb-gpu` **auto-falls back to LightGBM/CPU** when no CUDA build is present, so the same command works locally, on Kaggle and on Colab. |
 
 ## 2. Measured results
 

@@ -139,6 +139,22 @@ def design_matrix(df: pl.DataFrame):
 THREADS = 4
 
 
+def cuda_available() -> bool:
+    try:
+        import xgboost as xgb
+
+        return bool(xgb.build_info().get("USE_CUDA"))
+    except Exception:
+        return False
+
+
+def resolve_backend(backend: str) -> str:
+    if backend == "xgb-gpu" and not cuda_available():
+        print("backend: no CUDA XGBoost found -> falling back to lgbm (CPU)")
+        return "lgbm"
+    return backend
+
+
 def make_models(backend: str):
     if backend in ("xgb-gpu", "xgb-cpu"):
         from xgboost import XGBClassifier, XGBRegressor
@@ -193,11 +209,13 @@ def _fold_task(args_tuple):
     cache_path, day_code, margin, quantile, backend, threads = args_tuple
     global THREADS
     THREADS = threads
+    backend = resolve_backend(backend)
     df = pl.read_parquet(cache_path)
     feats, X, y, final, day_codes, is_test = design_matrix(df)
     train_mask_all = (~is_test) & np.isfinite(y)
     tr = train_mask_all & (day_codes < day_code)
     ev = day_codes == day_code
+    backend = resolve_backend(backend)
     cls, reg = make_models(backend)
     t0 = time.time()
     tp = fit_predict(cls, reg, X[tr], y[tr], final[tr], X[ev], margin, quantile)
@@ -217,6 +235,7 @@ def walk_forward(backend: str, days: int, margin: float, quantile: float | None,
     cache_path = max(proc_dir().glob("fast_dataset_*.parquet"), key=lambda p: p.stat().st_mtime)
     todo = [d for d in eval_days if len(uniq[uniq < d]) >= 5]
     if workers <= 1:
+        backend = resolve_backend(backend)
         cls, reg = make_models(backend)
         rows = []
         for d in todo:
