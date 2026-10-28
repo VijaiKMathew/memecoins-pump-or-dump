@@ -506,3 +506,501 @@ def first_minute_buyer_edges(
         .head(top_k)
         .select(["mint", "wallet", "sol"])
     )
+
+
+BREADTH_AMM_WINDOW_S = 60
+CORE_WALLET_MIN_PRIOR = 5
+ELITE_TOP_FRACTION = 0.10
+GLOBAL_PRIOR_ALPHA = 15.0
+
+
+def _as_frame(frame: pl.DataFrame | pl.LazyFrame) -> pl.DataFrame:
+    return frame.collect() if isinstance(frame, pl.LazyFrame) else frame
+
+
+def _amm_buy_expr(frame: pl.DataFrame) -> pl.Expr:
+    """Buy mask for PumpSwap rows, including the WSOL base-token inversion."""
+    raw_b = pl.col("direction").cast(pl.String).str.to_uppercase().str.starts_with("B")
+    if "base_token" in frame.columns:
+        sol_base = pl.col("base_token").cast(pl.String).str.strip_chars("\x00") == WSOL
+        return pl.when(sol_base).then(~raw_b).otherwise(raw_b)
+    return raw_b
+
+
+def full_breadth_participants(
+    pumpswap_df: pl.DataFrame | pl.LazyFrame,
+    pumpfun_df: pl.DataFrame | pl.LazyFrame | None = None,
+    max_ts_rel: int = BREADTH_AMM_WINDOW_S,
+) -> pl.DataFrame:
+    """All entry-window buyers, without a top-k cap, deduplicated per (mint, wallet).
+
+    AMM (PumpSwap) buyers are kept when ``0 <= ts_rel <= max_ts_rel`` (the first
+    ``max_ts_rel`` seconds after migration). Curve (Pump.fun) buyers are kept when
+    ``ts_rel < 0`` and the trade did not fail. Both venues are reduced to a
+    per-(mint, wallet) SOL notional and merged, so the returned ``sol`` is the
+    total entry-window SOL weight across venues.
+
+    Returns ``[mint, wallet, sol, sol_amm, sol_curve]``.
+    """
+    amm = _as_frame(pumpswap_df)
+    required = {"mint", "ts_rel", "sol", "signing_wallet", "direction"}
+    missing = required - set(amm.columns)
+    if missing:
+        raise ValueError(f"pumpswap_df missing columns: {sorted(missing)}")
+
+    amm_buys = (
+        amm.filter(pl.col("ts_rel").is_between(0, max_ts_rel))
+        .filter(pl.col("signing_wallet").is_not_null() & (pl.col("signing_wallet") != ""))
+        .filter(pl.col("sol") > 0)
+        .filter(_amm_buy_expr(amm))
+        .select([
+            pl.col("mint").cast(pl.String),
+            pl.col("signing_wallet").cast(pl.String).alias("wallet"),
+            pl.col("sol").cast(pl.Float64),
+        ])
+        .group_by(["mint", "wallet"])
+        .agg(pl.col("sol").sum().alias("sol_amm"))
+    )
+
+    if pumpfun_df is None:
+        return (
+            amm_buys.with_columns(pl.lit(0.0, dtype=pl.Float64).alias("sol_curve"))
+            .with_columns((pl.col("sol_amm") + pl.col("sol_curve")).alias("sol"))
+            .select(["mint", "wallet", "sol", "sol_amm", "sol_curve"])
+        )
+
+    curve = pumpfun_df.collect() if isinstance(pumpfun_df, pl.LazyFrame) else pumpfun_df
+    required_c = {"mint", "ts_rel", "sol", "wallet", "direction"}
+    missing_c = required_c - set(curve.columns)
+    if missing_c:
+        raise ValueError(f"pumpfun_df missing columns: {sorted(missing_c)}")
+
+    curve_buys = (
+        curve.filter(pl.col("ts_rel") < 0)
+        .filter(pl.col("wallet").is_not_null() & (pl.col("wallet") != ""))
+        .filter(pl.col("sol") > 0)
+        .filter(pl.col("direction").cast(pl.String).str.to_lowercase().str.starts_with("buy"))
+    )
+    if "failed" in curve_buys.columns:
+        curve_buys = curve_buys.filter(pl.col("failed") == 0)
+    curve_buys = (
+        curve_buys.select([
+            pl.col("mint").cast(pl.String),
+            pl.col("wallet").cast(pl.String),
+            pl.col("sol").cast(pl.Float64),
+        ])
+        .group_by(["mint", "wallet"])
+        .agg(pl.col("sol").sum().alias("sol_curve"))
+    )
+
+    return (
+        amm_buys.join(curve_buys, on=["mint", "wallet"], how="full", coalesce=True)
+        .with_columns(
+            pl.col("sol_amm").fill_null(0.0),
+            pl.col("sol_curve").fill_null(0.0),
+        )
+        .with_columns((pl.col("sol_amm") + pl.col("sol_curve")).alias("sol"))
+        .select(["mint", "wallet", "sol", "sol_amm", "sol_curve"])
+    )
+
+
+def _cutoff_frame(
+    roster: pl.DataFrame,
+    cutoff_mt: int | pl.DataFrame | dict[str, int],
+) -> pl.DataFrame:
+    """Resolve per-mint decision times for ``breadth_reputation_features``."""
+    mints = roster.select("mint").unique()
+    if isinstance(cutoff_mt, (int, np.integer)):
+        return mints.with_columns(pl.lit(int(cutoff_mt), dtype=pl.Int64).alias("cutoff_mt"))
+    if isinstance(cutoff_mt, pl.DataFrame):
+        if "cutoff_mt" not in cutoff_mt.columns:
+            raise ValueError("cutoff_mt frame must provide ['mint', 'cutoff_mt']")
+        cut = cutoff_mt.select([
+            pl.col("mint").cast(pl.String),
+            pl.col("cutoff_mt").cast(pl.Int64),
+        ])
+        return mints.join(cut, on="mint", how="inner")
+    if isinstance(cutoff_mt, dict):
+        cut = pl.DataFrame({
+            "mint": pl.Series(list(cutoff_mt.keys()), dtype=pl.String),
+            "cutoff_mt": pl.Series(list(cutoff_mt.values()), dtype=pl.Int64),
+        })
+        return mints.join(cut, on="mint", how="inner")
+    raise TypeError("cutoff_mt must be an int, a [mint, cutoff_mt] DataFrame, or a dict")
+
+
+def _label_cutoffs(cutoff_mts: np.ndarray, enforce_day_embargo: bool) -> np.ndarray:
+    res_cut = cutoff_mts - WIN_LAG_S
+    if not enforce_day_embargo:
+        return res_cut
+    day_starts = (cutoff_mts // DAY_S) * DAY_S
+    return np.minimum(res_cut, day_starts - DAY_EMBARGO_S)
+
+
+def _prepare_labels(labels: pl.DataFrame) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    lab = (
+        labels.select([
+            pl.col("mint").cast(pl.String),
+            pl.col("mt").cast(pl.Int64),
+            pl.col("max_x").cast(pl.Float64),
+        ])
+        .filter(pl.col("max_x").is_not_null() & pl.col("max_x").is_not_nan())
+        .sort(["mt", "mint"])
+        .unique(subset=["mint"], keep="first")
+        .sort(["mt", "mint"])
+    )
+    return lab["mint"].to_numpy(), lab["mt"].to_numpy(), lab["max_x"].to_numpy()
+
+
+def _prepare_roster(roster: pl.DataFrame) -> pl.DataFrame:
+    required = {"mint", "wallet", "sol"}
+    missing = required - set(roster.columns)
+    if missing:
+        raise ValueError(f"roster missing columns: {sorted(missing)}")
+    return (
+        roster.select([
+            pl.col("mint").cast(pl.String),
+            pl.col("wallet").cast(pl.String),
+            pl.col("sol").cast(pl.Float64),
+        ])
+        .filter(pl.col("wallet").is_not_null() & (pl.col("wallet") != "") & (pl.col("sol") > 0))
+        .group_by(["mint", "wallet"])
+        .agg(pl.col("sol").sum())
+    )
+
+
+BREADTH_COLS = [
+    "rep_participants_n",
+    "rep_known_share",
+    "rep_cold_start_share",
+    "rep_hit3_wmean",
+    "rep_hit5_wmean",
+    "rep_hit8_wmean",
+    "rep_hit3_max",
+    "rep_hit5_max",
+    "rep_hit8_max",
+    "rep_hit3_min",
+    "rep_hit5_min",
+    "rep_hit8_min",
+    "rep_elite_share",
+    "rep_repeat_buyer_share",
+    "rep_core_wallet_share",
+    "rep_cont5_given3",
+    "rep_cont8_given3",
+]
+
+
+def breadth_reputation_features(
+    roster: pl.DataFrame,
+    labels: pl.DataFrame,
+    cutoff_mt: int | pl.DataFrame | dict[str, int],
+    enforce_day_embargo: bool = True,
+) -> pl.DataFrame:
+    """SOL-weighted wallet-reputation aggregates over the full participant set.
+
+    ``roster`` is the long ``[mint, wallet, sol]`` table from
+    :func:`full_breadth_participants`. ``labels`` is resolved history
+    ``[mint, mt, max_x]``. ``cutoff_mt`` is the decision time per mint (int,
+    ``[mint, cutoff_mt]`` DataFrame, or ``{mint: cutoff_mt}`` dict); a historical
+    label enters only when ``mt <= cutoff_mt - 3600`` and, when
+    ``enforce_day_embargo``, only when ``mt <= day_start(cutoff_mt) - 7200``.
+
+    Cold-start contract (never NaN):
+    - an unseen wallet contributes a neutral hit/continuation rate equal to the
+      causal global prior (Beta-shrunk with ``WALLET_PRIOR_N``);
+    - ``rep_cold_start_share`` is the SOL share of wallets with zero resolved
+      history, ``rep_known_share`` its complement;
+    - a token with no roster rows yields ``rep_participants_n = 0`` and zero
+      shares, with the neutral prior rates.
+
+    Quality means and continuation rates use ``sqrt(sol)`` weights (the existing
+    wallet-reputation convention); ``max``/``min`` are unweighted extremes across
+    participants. ``rep_elite_share`` is the SOL share of the top decile (at least
+    one wallet) of shrunk hit-5 rates among the token's known participants.
+    ``rep_core_wallet_share`` counts wallets seen in at least
+    ``CORE_WALLET_MIN_PRIOR`` prior tokens.
+    """
+    roster_df = _prepare_roster(roster)
+    targets = _cutoff_frame(roster_df, cutoff_mt)
+    if targets.height == 0:
+        return pl.DataFrame({
+            "mint": pl.Series([], dtype=pl.String),
+            **{c: pl.Series([], dtype=pl.Float64) for c in BREADTH_COLS},
+        })
+
+    wkeys = (
+        roster_df.select("wallet").unique().sort("wallet")
+        .with_row_index("wid").with_columns(pl.col("wid").cast(pl.Int64))
+    )
+    roster_df = roster_df.join(wkeys, on="wallet", how="left")
+    n_w = wkeys.height
+    by_mint = {
+        part["mint"][0]: (part["wid"].to_numpy(), part["sol"].to_numpy())
+        for part in roster_df.partition_by("mint", as_dict=False)
+    }
+
+    lab_mints, lab_mts, lab_mxs = _prepare_labels(labels)
+    targets = targets.sort(["cutoff_mt", "mint"])
+    t_mints = targets["mint"].to_numpy()
+    t_cuts = _label_cutoffs(targets["cutoff_mt"].to_numpy(), enforce_day_embargo)
+
+    appear = np.zeros(n_w, dtype=np.int64)
+    hit3 = np.zeros(n_w, dtype=np.int64)
+    hit5 = np.zeros(n_w, dtype=np.int64)
+    hit8 = np.zeros(n_w, dtype=np.int64)
+
+    gn = gh3 = gh5 = gh8 = 0
+    j = 0
+    n_lab = len(lab_mints)
+    out = np.zeros((len(t_mints), len(BREADTH_COLS)), dtype=np.float64)
+    prior_alpha = GLOBAL_PRIOR_ALPHA
+
+    for i in range(len(t_mints)):
+        cut = t_cuts[i]
+        while j < n_lab and lab_mts[j] <= cut:
+            mx = lab_mxs[j]
+            w = by_mint.get(lab_mints[j])
+            if w is not None:
+                np.add.at(appear, w[0], 1)
+                if mx >= 3.0:
+                    np.add.at(hit3, w[0], 1)
+                if mx >= 5.0:
+                    np.add.at(hit5, w[0], 1)
+                if mx >= 8.0:
+                    np.add.at(hit8, w[0], 1)
+            gn += 1
+            if mx >= 3.0:
+                gh3 += 1
+            if mx >= 5.0:
+                gh5 += 1
+            if mx >= 8.0:
+                gh8 += 1
+            j += 1
+
+        p3 = (gh3 + 1.0) / (gn + prior_alpha)
+        p5 = (gh5 + 1.0) / (gn + prior_alpha)
+        p8 = (gh8 + 1.0) / (gn + prior_alpha)
+        pc5 = (gh5 + 1.0) / (gh3 + prior_alpha)
+        pc8 = (gh8 + 1.0) / (gh3 + prior_alpha)
+
+        w = by_mint.get(t_mints[i])
+        if w is None or len(w[0]) == 0:
+            out[i] = [
+                0.0, 0.0, 0.0,
+                p3, p5, p8,
+                p3, p5, p8,
+                p3, p5, p8,
+                0.0, 0.0, 0.0, pc5, pc8,
+            ]
+            continue
+
+        wid, sol = w
+        ap = appear[wid]
+        r3 = _shrink_rate(hit3[wid], ap, p3, WALLET_PRIOR_N)
+        r5 = _shrink_rate(hit5[wid], ap, p5, WALLET_PRIOR_N)
+        r8 = _shrink_rate(hit8[wid], ap, p8, WALLET_PRIOR_N)
+        c5 = _shrink_rate(hit5[wid], hit3[wid], pc5, WALLET_PRIOR_N)
+        c8 = _shrink_rate(hit8[wid], hit3[wid], pc8, WALLET_PRIOR_N)
+
+        total_sol = float(sol.sum())
+        if total_sol <= 0:
+            total_sol = 1e-9
+        weights = np.sqrt(np.maximum(sol, 0.0))
+        w_sum = max(float(weights.sum()), 1e-9)
+        known = ap >= 1
+        known_sol = float(sol[known].sum())
+        known_share = known_sol / total_sol
+        repeat_share = float(sol[ap >= 2].sum()) / total_sol
+        core_share = float(sol[ap >= CORE_WALLET_MIN_PRIOR].sum()) / total_sol
+
+        known_rates = r5[known]
+        if known_rates.size == 0:
+            elite_share = 0.0
+        else:
+            k = max(1, int(np.ceil(ELITE_TOP_FRACTION * known_rates.size)))
+            thr = np.partition(known_rates, -k)[-k]
+            elite_share = float(sol[known & (r5 >= thr)].sum()) / total_sol
+
+        out[i] = [
+            float(len(wid)),
+            known_share,
+            1.0 - known_share,
+            float(np.dot(r3, weights) / w_sum),
+            float(np.dot(r5, weights) / w_sum),
+            float(np.dot(r8, weights) / w_sum),
+            float(r3.max()),
+            float(r5.max()),
+            float(r8.max()),
+            float(r3.min()),
+            float(r5.min()),
+            float(r8.min()),
+            elite_share,
+            repeat_share,
+            core_share,
+            float(np.dot(c5, weights) / w_sum),
+            float(np.dot(c8, weights) / w_sum),
+        ]
+
+    schema = [pl.Float64] * len(BREADTH_COLS)
+    res = pl.DataFrame(out, schema=BREADTH_COLS, orient="row")
+    res = res.select([pl.col(c).cast(pl.Float64) for c in BREADTH_COLS])
+    return res.with_columns(pl.Series("mint", t_mints)).select(["mint", *BREADTH_COLS])
+
+
+CREATOR_CAREER_COLS = [
+    "cre_n_prior_launches",
+    "cre_launches_per_day",
+    "cre_secs_since_prev_launch",
+    "cre_is_repeat_launcher",
+    "cre_hit3_rate",
+    "cre_hit5_rate",
+    "cre_cont5_given3",
+    "cre_cont8_given3",
+]
+
+
+def creator_career_features(
+    tokens_df: pl.DataFrame,
+    labels_df: pl.DataFrame,
+    cutoff_mt: int | pl.DataFrame | dict[str, int] | None = None,
+    enforce_day_embargo: bool = True,
+) -> pl.DataFrame:
+    """Causal creator career history and continuation targets.
+
+    ``tokens_df`` is ``[mint, creator, mt]`` (mt is the default decision time;
+    override with ``cutoff_mt``). ``labels_df`` must be resolved history
+    ``[mint, creator, mt, max_x]``. A historical launch enters only under the
+    same 1h resolution lag and optional 2h day embargo as the wallet features.
+
+    Cold-start contract (never NaN): an unseen/blank creator gets
+    ``cre_n_prior_launches = 0``, ``cre_secs_since_prev_launch = -1``,
+    ``cre_is_repeat_launcher = 0``, and neutral prior hit/continuation rates.
+
+    ``cre_launches_per_day`` divides prior launches by elapsed days since the
+    creator's first resolved launch, floored at 1 day so a same-day burst does
+    not explode. Continuation rates are ``P(max_x>=5 | max_x>=3)`` and
+    ``P(max_x>=8 | max_x>=3)`` with Empirical-Bayes shrinkage.
+    """
+    required_t = {"mint", "creator", "mt"}
+    missing_t = required_t - set(tokens_df.columns)
+    if missing_t:
+        raise ValueError(f"tokens_df missing columns: {sorted(missing_t)}")
+    required_l = {"mint", "creator", "mt", "max_x"}
+    missing_l = required_l - set(labels_df.columns)
+    if missing_l:
+        raise ValueError(f"labels_df missing columns: {sorted(missing_l)}")
+
+    tok = tokens_df.select([
+        pl.col("mint").cast(pl.String),
+        pl.col("creator").cast(pl.String).fill_null(""),
+        pl.col("mt").cast(pl.Int64),
+    ]).unique(subset=["mint"], keep="first")
+
+    if cutoff_mt is not None:
+        cut = _cutoff_frame(tok.select("mint"), cutoff_mt)
+        tok = tok.select(["mint", "creator"]).join(cut, on="mint", how="inner")
+        cut_col = "cutoff_mt"
+    else:
+        cut_col = "mt"
+
+    tok = tok.sort([cut_col, "mint"])
+    t_mints = tok["mint"].to_numpy()
+    t_creators = tok["creator"].to_numpy()
+    t_cuts = _label_cutoffs(tok[cut_col].to_numpy(), enforce_day_embargo)
+
+    lab = (
+        labels_df.select([
+            pl.col("mint").cast(pl.String),
+            pl.col("creator").cast(pl.String).fill_null(""),
+            pl.col("mt").cast(pl.Int64),
+            pl.col("max_x").cast(pl.Float64),
+        ])
+        .filter((pl.col("creator") != "") & pl.col("max_x").is_not_null() & pl.col("max_x").is_not_nan())
+        .sort(["mt", "mint"])
+        .unique(subset=["mint"], keep="first")
+        .sort(["mt", "mint"])
+    )
+    lab_creators = lab["creator"].to_numpy()
+    lab_mts = lab["mt"].to_numpy()
+    lab_mxs = lab["max_x"].to_numpy()
+    n_lab = len(lab_creators)
+
+    ckeys = (
+        pl.DataFrame({"creator": pl.Series(np.unique(np.concatenate([t_creators, lab_creators])), dtype=pl.String)})
+        .sort("creator")
+        .with_row_index("cid")
+        .with_columns(pl.col("cid").cast(pl.Int64))
+    )
+    c_to_id = {c: i for c, i in zip(ckeys["creator"].to_list(), ckeys["cid"].to_list())}
+    n_c = ckeys.height
+
+    prior_n = np.zeros(n_c, dtype=np.int64)
+    hit3 = np.zeros(n_c, dtype=np.int64)
+    hit5 = np.zeros(n_c, dtype=np.int64)
+    hit8 = np.zeros(n_c, dtype=np.int64)
+    first_mt = np.full(n_c, -1, dtype=np.int64)
+    prev_mt = np.full(n_c, -1, dtype=np.int64)
+
+    gn = gh3 = gh5 = gh8 = 0
+    j = 0
+    out = np.zeros((len(t_mints), len(CREATOR_CAREER_COLS)), dtype=np.float64)
+
+    for i in range(len(t_mints)):
+        cut = t_cuts[i]
+        while j < n_lab and lab_mts[j] <= cut:
+            cid = c_to_id.get(lab_creators[j], -1)
+            if cid >= 0:
+                m = lab_mts[j]
+                mx = lab_mxs[j]
+                prior_n[cid] += 1
+                if first_mt[cid] < 0:
+                    first_mt[cid] = m
+                prev_mt[cid] = m
+                if mx >= 3.0:
+                    hit3[cid] += 1
+                if mx >= 5.0:
+                    hit5[cid] += 1
+                if mx >= 8.0:
+                    hit8[cid] += 1
+            mx = lab_mxs[j]
+            gn += 1
+            if mx >= 3.0:
+                gh3 += 1
+            if mx >= 5.0:
+                gh5 += 1
+            if mx >= 8.0:
+                gh8 += 1
+            j += 1
+
+        p3 = (gh3 + 1.0) / (gn + GLOBAL_PRIOR_ALPHA)
+        p5 = (gh5 + 1.0) / (gn + GLOBAL_PRIOR_ALPHA)
+        pc5 = (gh5 + 1.0) / (gh3 + GLOBAL_PRIOR_ALPHA)
+        pc8 = (gh8 + 1.0) / (gh3 + GLOBAL_PRIOR_ALPHA)
+
+        cid = c_to_id.get(t_creators[i], -1)
+        if cid < 0:
+            out[i] = [0.0, 0.0, -1.0, 0.0, p3, p5, pc5, pc8]
+            continue
+
+        n_prior = int(prior_n[cid])
+        if n_prior == 0:
+            out[i] = [0.0, 0.0, -1.0, 0.0, p3, p5, pc5, pc8]
+            continue
+
+        cutoff = float(tok[cut_col][i])
+        elapsed_days = max((cutoff - float(first_mt[cid])) / DAY_S, 1.0)
+        out[i] = [
+            float(n_prior),
+            float(n_prior) / elapsed_days,
+            cutoff - float(prev_mt[cid]),
+            1.0,
+            float(_shrink_rate(int(hit3[cid]), n_prior, p3, CREATOR_PRIOR_N)),
+            float(_shrink_rate(int(hit5[cid]), n_prior, p5, CREATOR_PRIOR_N)),
+            float(_shrink_rate(int(hit5[cid]), int(hit3[cid]), pc5, CREATOR_PRIOR_N)),
+            float(_shrink_rate(int(hit8[cid]), int(hit3[cid]), pc8, CREATOR_PRIOR_N)),
+        ]
+
+    res = pl.DataFrame(out, schema=CREATOR_CAREER_COLS, orient="row").select(
+        [pl.col(c).cast(pl.Float64) for c in CREATOR_CAREER_COLS]
+    )
+    return res.with_columns(pl.Series("mint", t_mints)).select(["mint", *CREATOR_CAREER_COLS])
