@@ -117,3 +117,13 @@ Conclusion: **no threshold/margin tuning can fix this**; coverage must grow.
 - [ ] Wire `ev_engine.decide` + SCRC-I gate into a 14-fold evaluation; it currently has no end-to-end run.
 - [ ] Evaluate `notebooks/submission_pipeline.py` as the deployment path once a positive policy exists.
 - [ ] Target before any promotion: best AUC ≥0.72 on `feature_auc.py`, then WF sum > 0 with worst-day > −3.
+- [x] **Published to Kaggle:** `vijaikm/memecoins-tp10-cascade`
+      (https://www.kaggle.com/code/vijaikm/memecoins-tp10-cascade). Source of truth:
+      `notebooks/tp10_abs035_published.ipynb` (same logic as `starter2_cascade.ipynb`, with atomic
+      validated write + all-zero fallback so a bot run never leaves an invalid file).
+      Kaggle run v1: COMPLETE in 251s, output `submission.csv` 427 rows / 1 take at tp=10 —
+      identical to the local run, so the data-path and layout logic is confirmed in the real image.
+- [ ] **Only the account owner can do this:** open Telegram, message
+      [@pumpfun_competition_bot](https://t.me/pumpfun_competition_bot), send
+      `notebooks/tp10_abs035_published.ipynb`, then `/link` and make one Kaggle submission with the
+      code it returns. Without the `/link` handshake the entry is scored but cannot be paid.

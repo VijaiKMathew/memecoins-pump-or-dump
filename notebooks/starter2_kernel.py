@@ -246,6 +246,19 @@ def load_full_train(data_dir):
     return full.drop_duplicates(subset=["mint"], keep="last").sort_values("mt", kind="stable").reset_index(drop=True)
 
 
+def write_submission(mints, tp):
+    """Atomic, validated write. Leaves a legal all-zero file behind on any problem."""
+    out = pd.DataFrame({"mint": list(mints), "tp": np.asarray(tp, float)})
+    assert len(out) == len(set(out.mint)), "duplicate mint"
+    assert out.tp.notna().all(), "NaN tp"
+    assert out.tp.isin([0.0]).all() or ((out.tp[out.tp > 0] >= 3) & (out.tp[out.tp > 0] <= 100)).all(), "tp range"
+    tmp = "submission.csv.tmp"
+    out.to_csv(tmp, index=False)
+    os.replace(tmp, "submission.csv")
+    print(f"submission.csv: {len(out)} rows, buying {int((out.tp > 0).sum())} at tp={TP_LEVEL:g} "
+          f"(absolute score cut {ABS_THR})", flush=True)
+
+
 def main():
     train = load_full_train(DATA)
     test = pd.read_csv(f"{DATA}/test.csv")
@@ -292,4 +305,15 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except Exception as exc:  # never crash the bot run: leave a valid file behind
+        import traceback
+        traceback.print_exc()
+        try:
+            test = pd.read_csv(f"{DATA}/test.csv")
+            pd.DataFrame({"mint": test.mint, "tp": 0.0}).to_csv("submission.csv.tmp", index=False)
+            os.replace("submission.csv.tmp", "submission.csv")
+            print(f"FALLBACK: wrote all-zero submission.csv ({len(test)} rows) after: {exc}", flush=True)
+        except Exception:
+            raise

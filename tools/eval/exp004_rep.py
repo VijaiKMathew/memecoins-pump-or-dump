@@ -23,7 +23,7 @@ import polars as pl
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO))
 
-from qaggle.features import build_day  # noqa: E402
+from qaggle.features import WSOL, build_day  # noqa: E402
 from qaggle.metric import pnl_single  # noqa: E402
 
 LEVELS = (3.0, 5.0, 8.0)
@@ -77,16 +77,19 @@ def load_labels() -> pl.DataFrame:
 
 def build_roster(days: list[str]) -> pl.DataFrame:
     """(day, mint, wallet, role, weight) for participants of every token."""
-    cache = REPO / "data" / "processed" / "exp004_roster.parquet"
+    cache = REPO / "data" / "processed" / "exp004_roster_v2.parquet"
     if cache.is_file():
         return pl.read_parquet(cache)
     creation = pl.read_csv(data_root() / "pumpfun_token_creation.csv").select(["mint", "creator"])
     frames = []
     for d in days:
-        amm = pl.read_parquet(
+        amm_raw = pl.read_parquet(
             data_root() / f"day_{d}_pumpswap_all_swaps.parquet",
-            columns=["mint", "ts_rel", "sol", "signing_wallet"],
-        ).filter((pl.col("ts_rel") >= 0) & (pl.col("ts_rel") <= 60) & (pl.col("sol") > 0))
+            columns=["mint", "ts_rel", "direction", "base_token", "sol", "signing_wallet"],
+        ).filter((pl.col("ts_rel") >= 0) & (pl.col("ts_rel") <= 60))
+        raw_b = pl.col("direction").cast(pl.String).fill_null("").str.to_uppercase().str.starts_with("B")
+        sol_base = pl.col("base_token").cast(pl.String).fill_null("").str.strip_chars("\x00").eq(WSOL)
+        amm = amm_raw.filter(pl.when(sol_base).then(~raw_b).otherwise(raw_b))
         amm = amm.group_by(["mint", "signing_wallet"]).agg(pl.col("sol").sum().alias("w"))
         amm = (
             amm.with_columns(pl.col("w").rank("ordinal", descending=True).over("mint").alias("rk"))
@@ -95,8 +98,12 @@ def build_roster(days: list[str]) -> pl.DataFrame:
         )
         cur = pl.read_parquet(
             data_root() / f"day_{d}_pumpfun_all_swaps.parquet",
-            columns=["mint", "ts_rel", "sol", "wallet"],
-        ).filter((pl.col("ts_rel") < 0) & (pl.col("sol") > 0))
+            columns=["mint", "ts_rel", "failed", "direction", "sol", "wallet"],
+        ).filter(
+            (pl.col("ts_rel") < 0)
+            & (pl.col("failed") == 0)
+            & pl.col("direction").cast(pl.String).fill_null("").str.to_lowercase().str.starts_with("b")
+        )
         cur = cur.group_by(["mint", "wallet"]).agg(pl.col("sol").sum().alias("w"))
         cur = (
             cur.with_columns(pl.col("w").rank("ordinal", descending=True).over("mint").alias("rk"))
@@ -165,7 +172,6 @@ def reputation_for_day(roster: pl.DataFrame, labels: pl.DataFrame, d: str) -> pl
         (pl.col("mean_payf") * pl.col("known")).filter(pl.col("role") == "creator").mean().alias("rep_creator_pay"),
         pl.col("hist_n").filter(pl.col("role") == "creator").max().alias("rep_creator_n"),
     ).with_columns(pl.lit(d).alias("day"))
-    # market regime: resolved tokens in the trailing window
     mkt = (
         hist.with_columns(pl.from_epoch(pl.col("mt"), time_unit="s").dt.epoch("s").alias("ts"))
         .sort("ts")
@@ -191,15 +197,16 @@ def build_base(days: list[str]) -> pl.DataFrame:
     cache_dir = REPO / "data" / "processed"
     cache_dir.mkdir(parents=True, exist_ok=True)
     for d in days:
-        cached = cache_dir / f"exp004_base_{d}.parquet"
+        cached = cache_dir / f"exp004_base_v2_{d}.parquet"
         if cached.is_file():
             frames.append(pl.read_parquet(cached))
             continue
         tr = labels.filter(pl.col("day") == d).select(["mint", "mt", "max_x", "final_x"])
         te = test.filter(pl.col("day") == d).select(["mint", "mt"])
-        mt_rows = pl.concat([tr.select(["mint", "mt"]), te]).with_columns(
-            pl.lit(0).alias("is_test")
-        )
+        mt_rows = pl.concat([
+            tr.select(["mint", "mt"]).with_columns(pl.lit(0).alias("is_test")),
+            te.select(["mint", "mt"]).with_columns(pl.lit(1).alias("is_test")),
+        ])
         if mt_rows.height == 0:
             continue
         snap = build_day(mt_rows.select(["mint", "mt"]), data_root() / f"day_{d}_pumpfun_all_swaps.parquet",
@@ -213,7 +220,7 @@ def build_base(days: list[str]) -> pl.DataFrame:
     return pl.concat(frames, how="vertical_relaxed")
 
 
-NON_FEATURES = {"mint", "mt", "max_x", "final_x", "day", "is_test", "_maxx", "_fx"}
+NON_FEATURES = {"mint", "mt", "max_x", "final_x", "day", "is_test", "_maxx", "_fx", "_curve_last_ts"}
 
 
 def feature_names(df: pl.DataFrame) -> list[str]:
@@ -279,7 +286,7 @@ def main(argv: list[str] | None = None) -> int:
 
     days = tape_days()
     labels = load_labels()
-    labeled = sorted(days)  # tape days that have labels or test rows
+    labeled = sorted(days)
     base = build_base(labeled)
     base = base.with_columns(
         pl.col("max_x").cast(pl.Float32).alias("_maxx"),
