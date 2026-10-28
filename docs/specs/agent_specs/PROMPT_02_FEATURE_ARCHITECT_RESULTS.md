@@ -1,8 +1,8 @@
 # Master Prompt 2 Execution: Causal Market Microstructure & Cross-Venue Feature Architect
 
-**Source Prompt:** [`agent_specs/FRONTIER_AGENT_PLAYBOOK.md`](file:///Users/vijaikm/Documents/Other-AI-stuff/kaggle/memecoins-pump-or-dump/agent_specs/FRONTIER_AGENT_PLAYBOOK.md) — *Master Prompt 2*  
+**Source Prompt:** [`agent_specs/FRONTIER_AGENT_PLAYBOOK.md`](file:///Users/vijaikm/Documents/Other-AI-stuff/kaggle/memecoins-pump-or-dump/docs/specs/agent_specs/FRONTIER_AGENT_PLAYBOOK.md) — *Master Prompt 2*  
 **Role:** Solana On-Chain Market Microstructure Researcher (`memecoins-pump-or-dump`)  
-**Target Specs & Files:** [`src/qaggle/features.py`](file:///Users/vijaikm/Documents/Other-AI-stuff/kaggle/memecoins-pump-or-dump/src/qaggle/features.py), [`src/qaggle/reputation.py`](file:///Users/vijaikm/Documents/Other-AI-stuff/kaggle/memecoins-pump-or-dump/agent_specs/TASK_02_BUILD_CAUSAL_WALLET_REPUTATION.md)
+**Target Specs & Files:** [`src/qaggle/features.py`](file:///Users/vijaikm/Documents/Other-AI-stuff/kaggle/memecoins-pump-or-dump/src/qaggle/features.py), [`src/qaggle/reputation.py`](file:///Users/vijaikm/Documents/Other-AI-stuff/kaggle/memecoins-pump-or-dump/docs/specs/agent_specs/TASK_02_BUILD_CAUSAL_WALLET_REPUTATION.md)
 
 ---
 

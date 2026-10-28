@@ -1,6 +1,6 @@
 # Master Prompt 4 Execution: Zero-Tolerance Code Reviewer & DQ Gatekeeper
 
-**Source Prompt:** [`agent_specs/FRONTIER_AGENT_PLAYBOOK.md`](file:///Users/vijaikm/Documents/Other-AI-stuff/kaggle/memecoins-pump-or-dump/agent_specs/FRONTIER_AGENT_PLAYBOOK.md) — *Master Prompt 4*  
+**Source Prompt:** [`agent_specs/FRONTIER_AGENT_PLAYBOOK.md`](file:///Users/vijaikm/Documents/Other-AI-stuff/kaggle/memecoins-pump-or-dump/docs/specs/agent_specs/FRONTIER_AGENT_PLAYBOOK.md) — *Master Prompt 4*  
 **Role:** Principal Security & Quantitative Code Auditor (`memecoins-pump-or-dump`)  
 **Audited Scope:** Working-tree `git diff` + Untracked Evaluation Scripts (`tools/eval/lift_analysis.py`, `tools/eval/honest_tp_sweep.py`) + Active Feature/Model Modules (`src/qaggle/features.py`, `tools/eval/exp004_rep.py`, `tools/eval/starter2_features.py`, `tools/eval/starter2_model.py`, `notebooks/starter2_kernel.py`) against [`AGENTS.md`](file:///Users/vijaikm/Documents/Other-AI-stuff/kaggle/memecoins-pump-or-dump/AGENTS.md)
 

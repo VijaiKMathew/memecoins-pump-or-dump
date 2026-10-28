@@ -1,6 +1,6 @@
 # Master Prompt 3 Execution: Out-of-the-Box Research Synthesizer
 
-**Source Prompt:** [`agent_specs/FRONTIER_AGENT_PLAYBOOK.md`](file:///Users/vijaikm/Documents/Other-AI-stuff/kaggle/memecoins-pump-or-dump/agent_specs/FRONTIER_AGENT_PLAYBOOK.md) — *Master Prompt 3*  
+**Source Prompt:** [`agent_specs/FRONTIER_AGENT_PLAYBOOK.md`](file:///Users/vijaikm/Documents/Other-AI-stuff/kaggle/memecoins-pump-or-dump/docs/specs/agent_specs/FRONTIER_AGENT_PLAYBOOK.md) — *Master Prompt 3*  
 **Empirical Grounding:** [`docs/status/FAILURE_ATLAS.md`](file:///Users/vijaikm/Documents/Other-AI-stuff/kaggle/memecoins-pump-or-dump/docs/status/FAILURE_ATLAS.md), [`docs/status/EXPERIMENTS.md`](file:///Users/vijaikm/Documents/Other-AI-stuff/kaggle/memecoins-pump-or-dump/docs/status/EXPERIMENTS.md), [`scratch/honest_tp_sweep_agg.csv`](file:///Users/vijaikm/Documents/Other-AI-stuff/kaggle/memecoins-pump-or-dump/scratch/honest_tp_sweep_agg.csv), [`scratch/lift_by_decile.csv`](file:///Users/vijaikm/Documents/Other-AI-stuff/kaggle/memecoins-pump-or-dump/scratch/lift_by_decile.csv), [`scratch/threshold_sweep.csv`](file:///Users/vijaikm/Documents/Other-AI-stuff/kaggle/memecoins-pump-or-dump/scratch/threshold_sweep.csv)
 
 ---

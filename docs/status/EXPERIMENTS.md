@@ -79,7 +79,7 @@
 - verdict: **promoted as the notebook config** — absolute cut 0.35 with tp=10 (best worst-day, positive total). Quantile cuts reverted. LB not re-tested (daily limit exhausted).
 - mechanism: a quantile cut is relative to a *calibration day* distribution that drifts (a 2% cut took 7.5% of the test day); an absolute probability cut is invariant to that drift. tp=10 also buys enough payoff per hit (8.7) to survive the ~0.4–0.6 average miss.
 
-## EXP-007 · 2026-10-28 · agent_specs TASK_01–05 implemented (worktrees + subagents)
+## EXP-007 · 2026-10-28 · docs/specs/agent_specs TASK_01–05 implemented (worktrees + subagents)
 - hypothesis: the five spec tasks (bug fixes, causal reputation, cascade, notebook pipeline, frontier alpha) convert the negative pipeline into a promotable one.
 - delivered (each in its own worktree, merged):
   - TASK_01 direction/WSOL/failed/`is_test` fixes — `features.py`, `exp004_rep.py`

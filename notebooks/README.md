@@ -1,9 +1,24 @@
-# Notebooks (league drafts)
+# Notebooks
 
 All league notebooks must:
-- train inside the run from attached data (no weights / pickles / base64)
-- run CPU-only, internet disabled
-- decide one token at a time (no test ranks, no best-N, thresholds from train)
 
-Start from `tools/eval/baseline.py` logic, then add features.
-See starter notebooks linked on Overview page (minimal → full → analysis).
+- train inside the run from attached competition data;
+- run CPU-only with internet disabled;
+- decide one token at a time, with no test ranks, best-N, or test-fitted scaling;
+- write an atomic `submission.csv` aligned to the current `sample_submission.csv`.
+
+## Current Notebooks
+
+| File | Role |
+|---|---|
+| `tp10_abs035_published.ipynb` | Published Kaggle kernel source: `vijaikm/memecoins-tp10-cascade` |
+| `starter2_cascade.ipynb` | Self-contained local cascade notebook, `tp=10` absolute cut |
+| `starter2_kernel.py` | Plain-Python source for the cascade and atomic submission path |
+| `submission_pipeline.py` | Self-contained submission pipeline used by the dry-run tests |
+| `eda_top50_deep_analysis.ipynb` | Deep EDA and roadblock analysis |
+| `starter1/`, `starter2/`, `starter3/` | Organiser reference notebooks retained for provenance |
+
+## Contract
+
+The canonical policy and evidence are in `docs/plans/TOP_50_LEADERBOARD_PLAN.md` and
+`docs/status/`; the notebook is the deployment surface, not the source of truth for promotion.

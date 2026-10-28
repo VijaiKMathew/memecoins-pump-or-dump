@@ -80,6 +80,12 @@ uv run pytest
 | `scratch/` | temp outputs, champion manifest |
 | `submissions/` | promoted submissions |
 | `notebooks/` | league notebook drafts (must train inside run) |
+| `tests/` | unit, metric, reputation, and submission-pipeline tests |
+| `docs/guides/` | onboarding, harness, architecture, and operating guides |
+| `docs/plans/` | canonical execution plans and supplementary strategy drafts |
+| `docs/research/` | public-frontier, similar-competition, and transfer research |
+| `docs/status/` | experiments, submissions, tracker, roadblocks, failure atlas |
+| `docs/specs/agent_specs/` | agent task contracts and implementation/audit records |
 
 ## Failure Log / Learned Rules
 
