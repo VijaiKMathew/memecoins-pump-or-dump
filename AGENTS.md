@@ -89,3 +89,8 @@ uv run pytest
 
 - Frozen embargoed 7-fold wf evaluator (train on mt<day-2h, threshold from trailing-3d cal) gives honest daily-variance picture (-9 to +18.6/day); single 80/20 split thresholds are unstable across round counts.
 - Selectivity wins at tp=5: ~7 takes/day at 22% precision beats every higher-recall variant tried (96 loop evals).
+
+- Never symlink the real `data/` directory into a git worktree (or any temp dir) and then run `git worktree remove --force`: the cleanup can destroy the shared data tree; use absolute paths/env vars or a separate copy instead.
+- Before deleting or re-creating `data/` or `scratch/`, check `ps` for other agent sessions running `download_all.py`, `day_tapes.py`, or `daily_automation.py` in the same repo; another session may be downloading or editing concurrently.
+- `kaggle competitions download -q` piped through a shell redirect can report failure for files that actually download; verify by listing the target directory instead of relying on the exit code.
+- Champion promotion requires a positive walk-forward sum-PnL; a negatively-scored policy is submitted only as a labelled experiment (log ref + LB in `docs/status/SUBMISSIONS.md`), never promoted.
