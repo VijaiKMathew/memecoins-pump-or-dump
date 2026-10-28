@@ -111,10 +111,15 @@ def main(argv: list[str] | None = None) -> int:
     feat = bench_features(tape, args.workers)
     print("features:", feat, flush=True)
 
-    new_serial = timed([sys.executable, str(REPO / "tools/eval/wf_fast.py"), "--days", "14", "-w", "1"])
+    wf = str(REPO / "tools/eval/wf_fast.py")
+    new_serial = timed([sys.executable, wf, "--days", "14", "-w", "1"])
     print(f"wf_fast serial: {new_serial:.1f}s", flush=True)
-    new_parallel = timed([sys.executable, str(REPO / "tools/eval/wf_fast.py"), "--days", "14", "-w", str(args.workers)])
+    new_parallel = timed([sys.executable, wf, "--days", "14", "-w", str(args.workers)])
     print(f"wf_fast parallel({args.workers}): {new_parallel:.1f}s", flush=True)
+    new_wide = timed([sys.executable, wf, "--days", "14", "-w", "8"])
+    print(f"wf_fast parallel(8): {new_wide:.1f}s", flush=True)
+    xgb_cpu = timed([sys.executable, wf, "--days", "14", "-w", str(args.workers), "--backend", "xgb-cpu"])
+    print(f"wf_fast xgb-cpu({args.workers}): {xgb_cpu:.1f}s", flush=True)
 
     old = None
     if args.include_old:
@@ -136,10 +141,27 @@ def main(argv: list[str] | None = None) -> int:
     else:
         rows.append(f"| 14-fold walk-forward (single process) | — | {new_serial:.1f}s | — |")
         rows.append(f"| 14-fold walk-forward ({args.workers} workers) | — | {new_parallel:.1f}s | — |")
+    rows.append(f"| 14-fold walk-forward (8 workers, oversubscribed) | — | {new_wide:.1f}s | — |")
+    rows.append(f"| 14-fold walk-forward (XGBoost CPU, {args.workers} workers) | — | {xgb_cpu:.1f}s | — |")
     rows.append(f"| feature build, {feat['n_days']} days | {feat['serial_s']:.1f}s | {feat['parallel_s']:.1f}s | {feat['speedup']:.1f}x |")
+    if old:
+        rows.append(f"| 14-fold, XGBoost CPU vs LightGBM ({args.workers} workers) | — | {xgb_cpu:.1f}s vs {new_parallel:.1f}s | — |")
     if cache["hit_s"] is not None:
         rows.append(f"| cold start incl. dataset build vs cache hit | {cache['cold_s']:.1f}s | {cache['hit_s']:.2f}s | {cache['cold_s']/cache['hit_s']:.0f}x |")
 
+    csv_path = REPORT.parent / "speed_measurements.csv"
+    csv_path.write_text(
+        "stage,before_s,after_s\n"
+        + "\n".join([
+            f"wf14_old,{old or ''},{new_parallel:.2f}",
+            f"wf14_serial,,{new_serial:.2f}",
+            f"wf14_workers8,,{new_wide:.2f}",
+            f"wf14_xgbcpu,,{xgb_cpu:.2f}",
+            f"features_{feat['n_days']}d,{feat['serial_s']:.2f},{feat['parallel_s']:.2f}",
+            f"dataset_cache,{cache['cold_s']:.2f},{cache['hit_s'] or 0:.2f}",
+        ]) + "\n",
+        encoding="utf-8",
+    )
     REPORT.parent.mkdir(parents=True, exist_ok=True)
     REPORT.write_text(f"""# Speed report — memecoins-pump-or-dump
 

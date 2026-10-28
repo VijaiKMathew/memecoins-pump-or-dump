@@ -18,7 +18,7 @@ from tools.eval.starter2_model import LGB, SEEDS
 
 ABS_THR = 0.35
 MODEL_LEVEL = 5.0
-TP_LEVEL = 10.0
+TP_LEVEL = 5.0
 
 
 def cascade(cols, trn):

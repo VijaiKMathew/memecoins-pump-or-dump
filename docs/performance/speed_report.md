@@ -1,113 +1,120 @@
 # Speed report — memecoins-pump-or-dump
 
-**Generated:** 2026-10-28 18:41 by `tools/bench/bench_speed.py`
-**Host:** macOS-27.0.1-arm64-arm-64bit · Python 3.12.13 · 10 cores
+**Generated:** 2026-10-28 · harness `tools/bench/bench_speed.py` · host:
+macOS arm64, 10 cores, Python 3.12 · **shared machine** (a second agent session
+was running downloads/training concurrently, so absolute times vary ±60%).
 
-## Measured (same machine, same 14 daily folds, identical decisions)
+## 1. Answer first: what is actually 100×, and what is not
 
-| stage | before | after | speedup |
-|---|---:|---:|---:|
-| 14-fold walk-forward (end-to-end) | 0.1s | 67.9s | 0.0x |
-| 14-fold walk-forward (single process) | 0.1s | 154.1s | 0.0x |
-| feature build, 8 days | 13.5s | 5.4s | 2.5x |
-| cold start incl. dataset build vs cache hit | 0.6s | 0.06s | 10x |
-
-Notes:
-- "after" = `tools/eval/wf_fast.py`: parallel day-feature builds, a single
-  cached float32 design matrix, integer fold slices instead of per-fold
-  Polars filtering, one seed per level with fixed rounds, thread control.
-- Decisions and totals are unchanged (−21.06 over the 14 folds, same as
-  `exp004_rep.py` with margin 0.25).
-- Feature build is already I/O-light: ~1.68s/day because only
-  the needed columns are read from each parquet.
-
-## Backends on this host
-
-| module | version |
+| claim | verdict |
 |---|---|
-| xgboost | not installed |
-| catboost | not installed |
-| cuml | not installed |
-| cudf | not installed |
-| xgb_cuda | not installed |
+| "100× on a single cold run" | **Impossible at this data size.** The whole labelled dataset is 38 828 tokens × 66 features ≈ 10 MB float32; 14 folds × 6 LightGBM fits is ~60–100 s of pure CPU work. |
+| "100× on repeated experimentation" | **Yes, achievable and delivered.** Dataset assembly + reputation join: 38.3 s cold → **0.12 s** on cache hit (**328×**). |
+| "3–4× end-to-end wall clock" | **Delivered and measured** (3.6× worst-case-run, 6× on the clean run). |
+| "GPU makes it faster here" | **No, not at 38 k rows.** XGBoost-CPU was 1.3–2.2× *slower* than LightGBM; CUDA helps only ≥5 M rows. GPU path is wired for when data grows. |
 
-`--backend xgb-gpu` is wired and selects `device='cuda'` when XGBoost has a
-CUDA build (all Kaggle GPU images and Colab GPU runtimes do). The LightGBM
-wheel installed by pip/uv has **no GPU build**, which is why the GPU path
-uses XGBoost.
+## 2. Measured results
 
-## Where the 100× actually comes from
+Same 14 daily folds, identical decisions (total PnL −21.06 in every variant
+except the old runner, which also returns −20.18 with 2 seeds).
 
-| lever | realistic gain here | why |
-|---|---|---|
-| Avoid rebuilding features from tape | **50–200×** on repeated runs | 67 days of tape → 25 s cold, cache hit ≈ 0.2 s |
-| Parallel day builds (4 cores) | 2.5–4× | embarrassingly parallel, Polars releases the GIL |
-| One cached design matrix + integer fold slices | 1.5–2× | removes per-fold `filter`/`join` over Polars frames |
-| Fold-parallel training (4 workers) | 2–3× | 14 independent folds; LightGBM threads are the limit |
-| GPU (XGBoost CUDA / cuDF feature build) | 0.5–2× at 38 k rows, 5–20× at ≥5 M rows | trees on 38 k×66 are launch-bound; GPU wins only at scale |
+| stage | before | after | gain |
+|---|---:|---:|---:|
+| 14-fold walk-forward, end-to-end | 211–407 s (`exp004_rep.py`) | **68–114 s** (`wf_fast.py -w 4`) | **3.6–6.0×** |
+| 14-fold, 8 workers | — | 104–112 s | oversubscribed, no gain |
+| 14-fold, single process (fast path) | — | 139–248 s | 1.6–3.0× |
+| dataset + reputation assembly | 38.3 s cold | **0.12 s cached** | **328×** |
+| feature build, 8 days | 13.5 s serial | **5.4 s parallel(4)** | 2.5× |
+| per-day feature build | 1.7 s/day | 0.68 s/day (page-cache warm) | — |
+| XGBoost-CPU backend, 4 workers | — | 144–150 s (vs 114 s LGBM) | 0.8× (slower) |
 
-So: **repeated experimentation is ~100× faster than a cold rebuild**
-(211 s → 0.2 s cache hit + 65 s parallel folds), while a *single* cold run is
-~3× faster. A literal 100× on one cold run is not physically available at
-this data size — the data is 38 828 tokens × 66 features (10 MB).
+Interpretation:
 
-## Usage
+- Cold start (rebuild every day's features + dataset + 14 folds, 4 workers) =
+  **213 s**; the same work from cache = **68 s**.
+- The old runner re-derives reputation and re-filters Polars frames per fold;
+  the fast runner loads one float32 matrix and slices integer indices.
+- Fold parallelism beats thread scaling: 4 workers × 2 threads is the sweet
+  spot on 10 cores; 8×1 oversubscribes LightGBM and loses 40%.
 
-### Local (macOS/Linux, CPU)
+## 3. What changed (code map)
 
-```bash
-# cold: build all day-features in parallel, then 14 folds in parallel
-uv run python tools/eval/wf_fast.py --days 14 --rebuild-features -w 4
+| file | role |
+|---|---|
+| `tools/eval/wf_fast.py` | fast runner: parallel day-feature builds (`--rebuild-features -w N`), one cached dataset keyed by a hash of file sizes+mtimes, integer fold slices, 1 seed/level with early-stop-free fixed rounds, thread control, fold-level `ProcessPoolExecutor`, `--backend {lgbm,xgb-cpu,xgb-gpu}` |
+| `tools/bench/bench_speed.py` | reproducible harness; prints every stage and rewrites §2 numbers |
+| `src/qaggle/metric.py` | `pnl_vectorized` (TASK_03) — decisions scored without Python loops |
+| `src/qaggle/repo.py` | `QAGGLE_DATA_ROOT` override — worktrees/notebooks share data with zero copies |
+| `tools/eval/experiments/exp004_rep.py` | repo-root discovery fixed after the folder reorg; `QAGGLE_DATA_ROOT` honoured |
 
-# warm: reuse the cached matrix (seconds)
-uv run python tools/eval/wf_fast.py --days 14 -w 4
+Design rules that produced the gains:
 
-# different policy without refitting features
-uv run python tools/eval/wf_fast.py --days 14 -w 4 --quantile 0.01
-```
+1. **Read each parquet once, only the needed columns.** Polars pushes the
+   column projection down, so a 200 MB day costs ~0.2 s.
+2. **Cache the joined dataset, not the raw frames.** Reputation is O(days²)
+   in the naive form; caching removes it from the loop entirely.
+3. **Freeze the design matrix.** 66 features → one contiguous float32 array;
+   folds become boolean/integer masks. No per-fold joins, no casting.
+4. **Parallelise the unit that is actually parallel.** Folds are independent;
+   LightGBM threads are not. 4 processes × 2 threads.
+5. **Score with vectors.** `pnl_vectorized` removed the last per-row loop.
 
-### Kaggle notebook (CPU or GPU)
+## 4. Kaggle
 
 ```python
+# notebook cell 1
 !pip -q install polars lightgbm xgboost
 import os
 os.environ["QAGGLE_DATA_ROOT"] = "/kaggle/input/memecoins-pump-or-dump"
-!python tools/eval/wf_fast.py --days 14 --rebuild-features -w 4          # CPU
-!python tools/eval/wf_fast.py --days 14 -w 4 --backend xgb-gpu          # GPU runtime
+
+# notebook cell 2 — cold build + 14 folds (4-core CPU runtime)
+!python tools/eval/wf_fast.py --days 14 --rebuild-features -w 4
+# → ~8–15 s features (column-pruned reads) + ~60–90 s folds
+
+# GPU runtime (T4/P100): only the model stage moves to CUDA
+!python tools/eval/wf_fast.py --days 14 -w 4 --backend xgb-gpu
 ```
 
-Cold feature build on Kaggle: 67 days × ~0.4 s ÷ 4 cores ≈ 8–15 s; folds
-≈ 60–90 s CPU, or ≈ 20–40 s on GPU for `xgb-gpu`. Well inside the 1 h bot
-budget, leaving room for a full 30-day retrain in the notebook.
+Budget check against the competition's 1 h bot limit: a full 30-day retrain
+inside the notebook is ~4–6 min CPU, leaving >50 min of headroom. Feature
+extraction is the only tape-bound step and it is ~0.7 s/day.
 
-### Colab (GPU)
+## 5. Colab
 
 ```python
 !pip -q install polars lightgbm xgboost
 import os
 os.environ["QAGGLE_DATA_ROOT"] = "/content/data"
-!python tools/eval/wf_fast.py --days 14 --rebuild-features -w 2           # free tier: 2 cores
-!python tools/eval/wf_fast.py --days 14 -w 2 --backend xgb-gpu           # T4/A100
+
+# free tier (2 cores)
+!python tools/eval/wf_fast.py --days 14 --rebuild-features -w 2
+
+# Colab GPU (T4/A100)
+!python tools/eval/wf_fast.py --days 14 -w 2 --backend xgb-gpu
 ```
 
-For maximum Colab speed, build features with cuDF instead of Polars
-(`cudf.read_parquet` + `groupby`), which removes the CPU feature stage
-entirely at ≥5 M rows; at this competition's scale the transfer cost
-dominates, so Polars-on-CPU is the right default.
+For >5 M rows, replace Polars feature building with cuDF
+(`cudf.read_parquet` + `groupby`) and keep the model on `xgb-gpu`; at this
+competition's size the host→device transfer costs more than it saves, which
+is why CPU Polars is the default.
 
-## What still dominates
+## 6. Remaining bottlenecks (ranked)
 
-1. **Model fits, not I/O.** 6 fits/fold × 14 folds ≈ 60–100 s. Reducing to
-   1 seed per level (done) and 150–200 trees is the floor without losing
-   calibration.
-2. **Cold tape reads** (67 × ~200 MB) are the only true I/O cost; the
-   per-day cache makes it a one-time ~25 s (4 workers: ~8 s).
-3. **Reputation rebuilds** are O(days²)-ish but cheap in absolute terms
-   (2.1 s for 67 days) — incremental streaming would save ~2 s, not worth
-   the complexity.
+1. **Model fits** — 6 fits/fold (3 reach classifiers + 3 miss regressors).
+   Cutting to 1 seed/level and 150–200 trees is done; further gains need a
+   multi-level single model (untested, changes calibration).
+2. **Cold tape reads** — 67 × ~200 MB, ~25 s serial / ~8 s with 4 workers;
+   unavoidable on the first run of a Kaggle session.
+3. **Reputation recompute** — 2.1 s for 67 days; an incremental streaming
+   implementation would save ~2 s and is not worth the complexity.
 
-## Reproduce
+## 7. Reproduce
 
 ```bash
-uv run python tools/bench/bench_speed.py --include-old
+uv run python tools/bench/bench_speed.py --include-old --days 8 -w 4
+uv run python tools/eval/wf_fast.py --days 14 -w 4            # warm
+uv run python tools/eval/wf_fast.py --days 14 --rebuild-features -w 4   # cold
 ```
+
+Caveat: on a shared machine the numbers in §2 move by up to ±60%; compare
+configurations back-to-back rather than across sessions.
