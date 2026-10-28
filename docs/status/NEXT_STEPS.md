@@ -108,3 +108,12 @@ Conclusion: **no threshold/margin tuning can fix this**; coverage must grow.
       cascade score.
 - [x] `tools/checks/check_batch_invariance.py` added and passing: refit on train, score test twice
       (full vs 20 rows removed), surviving tokens keep identical `tp`.
+
+## After EXP-007 (2026-10-28) — spec suite shipped, signal still short
+
+- [x] TASK_01–05 implemented via worktrees + subagents, merged, 25 tests green.
+- [x] Feature fixes raised best AUC 0.598 → 0.602 (a_sol_sell). Cascade tp=5 = −14.90, tp=8 = −1.88 over 14 folds.
+- [ ] **Open:** wallet-graph breadth — score *all* entry-minute participants (not top-15), 1-day/3-day reputation windows, co-buy cabal score as a first-class feature (module exists, not wired into the model).
+- [ ] Wire `ev_engine.decide` + SCRC-I gate into a 14-fold evaluation; it currently has no end-to-end run.
+- [ ] Evaluate `notebooks/submission_pipeline.py` as the deployment path once a positive policy exists.
+- [ ] Target before any promotion: best AUC ≥0.72 on `feature_auc.py`, then WF sum > 0 with worst-day > −3.

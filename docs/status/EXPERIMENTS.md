@@ -78,3 +78,19 @@
 - results — **league table** (`ranking_history.csv`, last 14 days): takes and PnL are monotonically anti-correlated (1–2 takes: −0.38 mean; 6–10: −1.14; 21–40: −6.43; 40+: −20.7). Best 14-day cumulative in the whole league is **+16.3 (1.26/day)**; top daily scores (55, 35, 27) always involve high tp or a wide net on a hot day.
 - verdict: **promoted as the notebook config** — absolute cut 0.35 with tp=10 (best worst-day, positive total). Quantile cuts reverted. LB not re-tested (daily limit exhausted).
 - mechanism: a quantile cut is relative to a *calibration day* distribution that drifts (a 2% cut took 7.5% of the test day); an absolute probability cut is invariant to that drift. tp=10 also buys enough payoff per hit (8.7) to survive the ~0.4–0.6 average miss.
+
+## EXP-007 · 2026-10-28 · agent_specs TASK_01–05 implemented (worktrees + subagents)
+- hypothesis: the five spec tasks (bug fixes, causal reputation, cascade, notebook pipeline, frontier alpha) convert the negative pipeline into a promotable one.
+- delivered (each in its own worktree, merged):
+  - TASK_01 direction/WSOL/failed/`is_test` fixes — `features.py`, `exp004_rep.py`
+  - TASK_02 `src/qaggle/reputation.py` (1h resolution lag + 2h day embargo, EB shrinkage) — 10 tests
+  - TASK_03 `pnl_vectorized` + `tools/eval/cascade_model.py` (5-seed cascade, tau from trailing resolved days) — vector==scalar on 10k triples
+  - TASK_04 `notebooks/submission_pipeline.py` (self-contained, atomic, all-zero fallback) — dry run 427 rows, checks pass
+  - TASK_05 `hawkes_feats` (3 betas + obi + burstiness), cabal PPMI+SVD student, `src/qaggle/ev_engine.py` dual-critic SCRC-I
+- features rebuilt from the fixed tape: 87 columns, 67 days, 38,828 labelled rows.
+- measurements after fixes:
+  - best single-feature AUC: `a_sol_sell` 0.602 (was 0.598); `a_late_share` 0.582; `burstiness_B` 0.561; `hawkes_obi_60s` 0.424 (inverted 0.576)
+  - EXP-004 (rep, margin .25, 14 folds): **−20.18** (was −23.70) — bug fixes help slightly, not enough
+  - TASK_03 cascade 14 folds: tp=5 **−14.90** (42 takes, 9.5% precision); tp=8 **−1.88** (18 takes, 5.6%)
+- verdict: **all tasks shipped, none promotable**. Champion stays all-zero.
+- mechanism: break-even precision at tp=5 is ~19.6%; the best features sit at AUC≈0.60, giving ~9.5% precision at the calibrated threshold. The specs fixed correctness, not signal. Winning requires AUC≥0.72, i.e. genuinely new information (full wallet graph over all participants, not top-k; cross-venue flow; creator/insider linkage).
