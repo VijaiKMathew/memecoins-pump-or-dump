@@ -1,3 +1,7 @@
+> **Status update 2026-10-28:** P0-2, P0-3, P0-4 (tooling), P0-5 and P1-1/P1-2/P1-4 are
+> closed or tooled — see `docs/status/IMPLEMENTATION_STATUS_2026-10-28.md` for evidence.
+> P0-1 and P0-6 remain open: no policy has a positive 14-day walk-forward.
+
 # Top-50 Current Issues and Roadblocks
 
 **Assessment date:** 2026-10-28  

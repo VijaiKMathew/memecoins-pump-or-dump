@@ -127,3 +127,73 @@ Conclusion: **no threshold/margin tuning can fix this**; coverage must grow.
       [@pumpfun_competition_bot](https://t.me/pumpfun_competition_bot), send
       `notebooks/published/tp10_abs035_published.ipynb`, then `/link` and make one Kaggle submission with the
       code it returns. Without the `/link` handshake the entry is scored but cannot be paid.
+
+## 2026-10-28 · audit closure (EXP-007)
+
+- [x] All 6 audit defects applied and verified; 25 tests pass, batch invariance passes, kernel
+      reproduces locally and on Kaggle.
+- [x] Corrected deployable notebook: `notebooks/published/starter2_cascade_corrected.ipynb`
+      (published as `vijaikm/memecoins-corrected-cascade`).
+- [x] **Withdrawn as bug artifacts:** the +6.3 / +19.0 / +12.5 walk-forward numbers. On corrected
+      features every cut x tp cell is negative except cut 0.35 / tp 5 at +0.70 (worst day −1.0,
+      4 takes in 16 days), and the live 10-27 window takes nothing.
+- [ ] Champion remains `baseline_all_zero`. No submission made on 2026-10-28: the daily limit was
+      already at 5/5 before this work landed.
+- [ ] The real open problem is now unambiguous: find a feature family with > 21.3% precision at
+      tp=5 or > 10.3% at tp=10 on corrected features. Candidates: creator/deployer track record
+      (not early-buyer reputation), curve `failed_share` as an exclusion filter, and the
+      continuation cascade P(7|5) > 69% gate from PROMPT_01.
+
+## 2026-10-28 · scoring channel decision
+
+- Kaggle submissions stop being a policy-iteration channel. The score of record is the bot's 14-day
+  window; the walk-forward is the gate. Remaining Kaggle submissions are reserved for (a) the one
+  `/link` handshake submission and (b) at most one final smoke test.
+
+## 2026-10-28 · EXP-008 outcome and the real open problem
+
+- [x] Fixed the 2x duplication in the cached dataset; every earlier walk-forward number is
+      withdrawn and re-measured.
+- [x] Built legal, out-of-sample-validatable evaluators (`wf_rep`, `wf_stage2`, `wf_ev`) plus an
+      automated promotion gate that requires ex-best-day and OOS replication.
+- [x] Measured the ceiling: best configuration is `rep97 / tp7 / q0.002` at +5.71 on the recent
+      window but **-14.35 out-of-sample**, with ex-best-1 = -14.79. Not promotable.
+- [ ] The open problem is now precise: lift precision above the tp=7 break-even band
+      (12.9% empirical / 14.9% cold-day) **on days the model has not seen**. Candidate directions
+      that are not yet in the feature set:
+      1. continuation models P(reach 7 | reach 5) trained on the *resolved* subpopulation, used to
+         refuse stepping up a level (the research gate wants > 69% continuation; empirically ~47%);
+      2. a miss-side model - the loss side, not the hit side, is what kills these trades: for a
+         token that misses, final_x is usually ~0.05 so the -1.0 floor binds, and predicting
+         "this one bleeds to 0.4 instead of 0" is worth more than another point of hit rate;
+      3. deployer-level track record as a *separate* head (the `rep_creator_rate5` column currently
+         has no lift; the research claims 6.72% vs 4.73% for deployers with a prior 5x win);
+      4. per-venue flow features on the PumpSwap side only, where `a_late_buy_share` showed
+         monotone separation (6.39% down to 2.99%).
+
+## 2026-10-28 · EXP-009 closure — a promotable policy exists
+
+- [x] Champion promoted: `rep_buyer_rate5_top0.2pct_tp5` (+19.11 over 37 folds, +16.31 out-of-sample,
+      23.5% precision). Notebook: `notebooks/published/reputation_policy_cascade.ipynb`,
+      published as `vijaikm/memecoins-early-buyer-reputation-policy`.
+- [x] Fixed the probability-space Platt bug (F-19) in the two new evaluators; the shared EV engine
+      was already correct.
+- [ ] The policy is dormant on most days (0 takes on the last four visible days). Next lever:
+      lower the bar only where the evidence supports it — e.g. a second, cheaper score for the
+      0.5%-1% band so the policy trades ~3-5 times a month instead of ~2, while keeping the
+      precision above 21.3%.
+- [ ] The remaining open item is unchanged: lift precision above the cold-day break-even on days
+      the model has not seen. The reputation score reaches 16.0% at 5x; the bar is 21.3%.
+
+## After the 6-workstream spec suite (2026-10-28)
+
+- [x] Integrity gates (future-deletion, target exclusion, failed-trade, cache manifest).
+- [x] Model engine with conditional miss-recovery + Platt calibration.
+- [x] Full-breadth reputation, creator career, continuation targets (best AUC 0.688).
+- [x] Validation protocol (seeds, block bootstrap, PBO 0.686, deflated check).
+- [x] Kernel packaging + readiness gate (deterministic, 5.1s at --max-days 2, PASS).
+- [x] Trial registry (8 trials recorded; `--report` prints expected-max under null).
+- [ ] **Open:** un-saturate reputation (prior_n 1-2, expose posterior variance),
+      rank per-level by a training-fixed quantile instead of an absolute
+      probability, and calibrate an explicit abstention head. Re-run
+      `validation.py --seeds 10` before any promotion.
