@@ -36,3 +36,14 @@
       parquet days; only if Week-2 profile says precision is the binding
       constraint and runtimes hold inside the bot budget.
 - [ ] Notebook port + clean-room rule audit before freeze (2026-11-30).
+
+## After EXP-003 (2026-10-28)
+
+- [x] Tape features + EV policy implemented end-to-end in a worktree, merged,
+      submitted (ref 57723411, LB −3.647, WF −8.91) → reverted.
+- [ ] Beat +2.70 (creation-only LGBM, ref 57709532): add the wallet/creator
+      resolved-reputation block (highest-leverage feature family per the
+      public frontier doc) on top of the EXP-003 snapshots.
+- [ ] 14-day tape history: the WF harness needs more than 8 days to separate
+      margins; today the margin sweep is flat-negative.
+- [ ] Re-run EXP-003 with `--margin` chosen by trailing-3-fold OOF only.

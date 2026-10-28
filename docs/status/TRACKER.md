@@ -23,7 +23,9 @@ a policy with a positive median daily PnL beats a board-gamer.
 | Rank 8 | ikapeykin | 34.62 | |
 | Rank 9 | anon676767 | 31.62 | |
 | Rank 10 (cutoff) | M Devian R R Zackary | **31.38** | top-10 target line |
-| Ours | baseline_all_zero | 0.00 | not yet on the board |
+| Ours | baseline_all_zero (champion) | 0.00 | ref 57723410 |
+| Ours | EXP-003 EV policy | −3.65 | ref 57723411 (WF −8.91) |
+| Ours | creation-only LGBM P5 thr0.18 | **+2.70** | ref 57709532 (other session; best so far) |
 
 Refresh with: `uv run python tools/kaggle/kaggle_ops.py leaderboard`.
 
@@ -32,7 +34,8 @@ Refresh with: `uv run python tools/kaggle/kaggle_ops.py leaderboard`.
 | EXP | Policy | Walk-fwd sum PnL | Per-day min | LB | Status |
 |---|---|---:|---:|---:|---|
 | EXP-000 | all-zero skip | 0.0 | 0.0 | — | champion |
-| EXP-001 | fixed-tp frontier on resolved labels (prior work) | TBD | TBD | — | planned |
+| EXP-001 | fixed-tp frontier (no info) | −21025.8 | −523.1 | — | rejected |
+| EXP-003 | tape features + per-level EV, margin .25 | −8.91 | −8.90 | −3.65 | reverted |
 
 Sum over ~14 day-folds; column "Per-day min" = worst fold (robustness).
 

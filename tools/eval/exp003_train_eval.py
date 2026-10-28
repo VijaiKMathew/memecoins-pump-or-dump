@@ -33,9 +33,15 @@ MARGIN = 0.25  # default; --margin overrides
 TAPE_DAYS = None  # derived from data dir
 
 
+EXP_DAYS = (
+    "2026-10-19", "2026-10-20", "2026-10-21", "2026-10-22",
+    "2026-10-23", "2026-10-24", "2026-10-25", "2026-10-26",
+)
+
+
 def tape_days(data_root: Path) -> list[str]:
-    days = {p.name.split("_")[1] for p in data_root.glob("day_*_pumpfun_all_swaps.parquet")}
-    return sorted(days)
+    have = {p.name.split("_")[1] for p in data_root.glob("day_*_pumpfun_all_swaps.parquet")}
+    return [d for d in EXP_DAYS if d in have]
 
 
 def build_dataset(data_root: Path) -> pl.DataFrame:

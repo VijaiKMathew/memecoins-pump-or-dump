@@ -29,3 +29,11 @@
 - change: `tools/ops/daily_automation.py` → `tools/datasets/day_tapes.py --newest-missing` (works newest→older, stops at first complete day); `--backfill-all` retained but not scheduled.
 - verdict: promoted; fetched day 2026-10-26 only (~220MB), stale 1.4GB removed.
 - mechanism: incremental size-match skip; `.part` + verify before move.
+
+## EXP-003 · 2026-10-28 · tape snapshot features + per-level EV
+- hypothesis: token-local first-60s microstructure + launch metadata ranked by per-level LGBM reaches positive sum-PnL.
+- change: `src/qaggle/features.py` (curve + AMM-minute + launch blocks, ~44 features, causal windows ts_rel<0 / [0,60]); `tools/eval/exp003_train_eval.py` (per-level reach classifiers {3,5,8} 2-seed + per-level miss-payoff regressor, EV argmax, fixed margin).
+- data: 8 tape days (2026-10-19..26), 2.4k train tokens, walk-forward folds on 10-20..10-25.
+- folds: sum −8.91, worst −8.90, 6 folds (margins 0.25/0.4/0.6/0.8/1.0 → −8.9/−15.1/−15.1/−11.5/−16.5). LB on visible day: −3.647 (ref 57723411).
+- verdict: **reverted** (champion unchanged: all-zero). Infrastructure promoted.
+- mechanism: token-local features alone rank too weakly vs the ~17% break-even at tp=3..8 with only 8 days of history; EV argmax with weak p still takes 11–32/day. Direction matches WF (−8.9 vs −3.6), so the fold harness is honest.
