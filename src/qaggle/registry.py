@@ -28,6 +28,7 @@ REGISTRY_MD_PATH = STATUS_DIR / "TRIAL_REGISTRY.md"
 RNG_SEED = 0
 N_SIMULATIONS = 10_000
 PRIMARY_METRIC = "wf_sum"
+PRIMARY_METRIC_ALIASES = (PRIMARY_METRIC, "cv_pnl")
 
 _MD_HEADER = """# Trial registry (append-only)
 
@@ -147,12 +148,18 @@ def _is_number(value) -> bool:
 
 
 def _best_metric(trials: list[dict]) -> float:
-    primary = [
-        float(t["metrics"][PRIMARY_METRIC])
-        for t in trials
-        if isinstance(t.get("metrics"), dict)
-        and _is_number(t["metrics"].get(PRIMARY_METRIC))
-    ]
+    primary = []
+    for trial in trials:
+        metrics = trial.get("metrics")
+        if not isinstance(metrics, dict):
+            continue
+        values = [
+            float(metrics[name])
+            for name in PRIMARY_METRIC_ALIASES
+            if _is_number(metrics.get(name))
+        ]
+        if values:
+            primary.append(max(values))
     if primary:
         return max(primary)
     fallback = [
