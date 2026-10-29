@@ -7,8 +7,8 @@
   "cv_detail": "37 embargoed daily folds 2026-09-20..2026-10-26; 72 takes, 17 hits, 23.6% precision, ex-best-1-day +9.60",
   "oos_score": 32.86,
   "oos_detail": "21 disjoint earlier folds; ex-best-1-day +15.90",
-  "lb_score": null,
-  "lb_ref": null,
+  "lb_score": 0.0,
+  "lb_ref": 57763301,
   "files": [],
   "promoted": "2026-10-28 (EXP-011) via tools/checks/promotion_gate.py",
   "previous_champion": {
@@ -16,5 +16,6 @@
     "cv_score": 31.26,
     "oos_score": 32.16
   },
-  "stability": "bonus weight chosen for stability, not peak: across 10 perturbations of the reputation hyperparameters this weight clears the promotion criteria in 6/10 settings (mean +16.5, worst configuration -0.92); the peak-scoring weight (0.1) clears in only 4/10"
+  "stability": "bonus weight chosen for stability, not peak: across 10 perturbations of the reputation hyperparameters this weight clears the promotion criteria in 6/10 settings (mean +16.5, worst configuration -0.92); the peak-scoring weight (0.1) clears in only 4/10",
+  "lb_note": "2026-10-28 window: the policy took 0 of 320 tokens (the day's best early-buyer reputation score is below the training-window threshold), so the visible score is 0.00 - identical to the all-zero fallback and no worse than it"
 }
