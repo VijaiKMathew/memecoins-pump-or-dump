@@ -24,13 +24,36 @@ import polars as pl
 from qaggle.dataset import load_dataset
 from qaggle.metric import pnl_vectorized
 from qaggle.reputation import regime_conditioned_threshold
-from qaggle.repo import repo_root
+from qaggle.repo import processed_root, repo_root
 
 DAY = 86400
 LEVELS = (5.0, 7.0, 10.0, 15.0)
 SCORE = "rep_buyer_rate5"
 # training quantiles of the score, i.e. "keep the top q% of training tokens"
 QUANTS = (0.002, 0.005, 0.01, 0.02, 0.05, 0.10)
+
+SOURCE_FILES = {
+    "fresh": "rep_clean.parquet",
+    "fresh30": "rep_clean_30dhist.parquet",
+}
+
+
+def load_source_frame(source: str, root: Path | None = None) -> pl.DataFrame:
+    """Load the frame a `--source` choice names (F-27: never silently fall through).
+
+    `fresh` and `fresh30` are distinct on-disk reputation frames; `cache` is the
+    deduplicated shared dataset. An explicit `root` resolves to `<root>/data/processed`
+    (used by tests); otherwise the QAGGLE_DATA_ROOT-aware `processed_root()` is used.
+    """
+    if source == "cache":
+        return load_dataset()
+    if source not in SOURCE_FILES:
+        raise ValueError(f"unknown source: {source!r}")
+    processed = (root / "data" / "processed") if root is not None else processed_root()
+    path = processed / SOURCE_FILES[source]
+    df = pl.read_parquet(path)
+    print(f"source: {source} reputation frame, path={path}, rows={len(df)}", flush=True)
+    return df
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -53,15 +76,12 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--source", default="cache", choices=("cache", "fresh", "fresh30"),
                     help="cache = the shared feature dataset; fresh = the rebuilt reputation frame")
     args = ap.parse_args(argv)
-    if args.source == "fresh":
-        df = pl.read_parquet(repo_root() / "data" / "processed" / "rep_clean.parquet")
+    df = load_source_frame(args.source)
+    if args.source != "cache":
         cre_path = repo_root() / "data" / "competition" / "pumpfun_token_creation.csv"
         if args.max_bundled_buys is not None and "bundled_buys_count" not in df.columns and cre_path.is_file():
             cre = pl.read_csv(cre_path, columns=["mint", "bundled_buys_count"]).unique(subset=["mint"])
             df = df.join(cre, on="mint", how="left")
-        print(f"source: fresh reputation frame, rows={len(df)}")
-    else:
-        df = load_dataset()
     mt = df["mt"].cast(pl.Int64).to_numpy()
     mx = df["max_x"].cast(pl.Float64).to_numpy()
     fx = df["final_x"].cast(pl.Float64).to_numpy()
