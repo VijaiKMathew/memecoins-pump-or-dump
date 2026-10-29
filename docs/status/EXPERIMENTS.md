@@ -296,3 +296,6 @@ the config is **not promotable**. Harness validation on 28d/3 seeds: bootstrap L
   not the legal current-window number.
 - mechanism: an accepted-but-unimplemented source flag is a silent evidence bug; two frames of the
   same policy can differ enough to flip a gate, so every quoted number must name its frame.
+- follow-up (Revision 3, Task 2): after the F-27 fix, `--source fresh30` reproduces both windows
+  (current +25.56 / +26.46, prior +30.96 / +31.86) and the bundle gate is a risk overlay, not alpha
+  (current −0.50 sum / +2.30 worst-day, prior +0.50 / +2.30).
