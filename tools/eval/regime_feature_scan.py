@@ -28,6 +28,10 @@ DAY = 86400
 THRESHOLD_Q = 0.998
 MIN_PREC = 21.3
 DEFAULT_TP = 5.0
+NON_FEATURES = frozenset(
+    {"mint", "mt", "day", "max_x", "final_x", "is_test", "_maxx", "_fx"}
+)
+SPECIAL_REASONS = frozenset({"missing_feature", "insufficient_days"})
 DEFAULT_FEATURES = (
     "rep_hit8_wmean",
     "a_late_share",
@@ -51,8 +55,12 @@ COLUMNS = [
     "recent_ex_best1",
     "recent_worst",
     "earlier_total",
-    "earlier_prec",
     "earlier_takes",
+    "earlier_hits",
+    "earlier_prec",
+    "earlier_active",
+    "earlier_ex_best1",
+    "earlier_worst",
     "candidate",
     "reason",
 ]
@@ -104,17 +112,24 @@ def _evaluate_days(
     min_eval: int,
 ) -> list[dict]:
     records = []
+    finite = np.isfinite(feature_values)
     for day in days:
         day_start = int(np.datetime64(day, "s").astype("int64"))
         cutoff = day_start - embargo_sec
-        window_start = day_start - window_days * DAY
-        train = labeled & (day_values < day) & (mt <= cutoff) & (mt >= window_start)
+        window_start = cutoff - window_days * DAY
+        train = (
+            labeled
+            & finite
+            & (day_values < day)
+            & (mt <= cutoff)
+            & (mt >= window_start)
+        )
         if int(train.sum()) < min_train:
             continue
         threshold = float(np.nanquantile(feature_values[train], THRESHOLD_Q))
         if not np.isfinite(threshold):
             continue
-        ev = labeled & (day_values == day) & np.isfinite(feature_values)
+        ev = labeled & (day_values == day) & finite
         if int(ev.sum()) < min_eval:
             continue
         selected = feature_values[ev] >= threshold
@@ -163,8 +178,12 @@ def _row(feature: str, recent: dict, earlier: dict, reason: str | None = None) -
         "recent_ex_best1": round(recent["ex_best1"], 2),
         "recent_worst": round(recent["worst"], 2),
         "earlier_total": round(earlier["total"], 2),
-        "earlier_prec": round(earlier["prec"], 2),
         "earlier_takes": earlier["takes"],
+        "earlier_hits": earlier["hits"],
+        "earlier_prec": round(earlier["prec"], 2),
+        "earlier_active": earlier["active"],
+        "earlier_ex_best1": round(earlier["ex_best1"], 2),
+        "earlier_worst": round(earlier["worst"], 2),
         "candidate": candidate,
         "reason": reason,
     }
@@ -183,22 +202,23 @@ def scan_feature(
     min_eval: int = 30,
 ) -> dict:
     """Screen one feature over the recent and disjoint earlier fold windows."""
+    if feature in NON_FEATURES:
+        raise ValueError(f"{feature!r} is not a feature (label/identifier column)")
     if feature not in df.columns:
         return _row(feature, _empty_metrics(), _empty_metrics(), reason="missing_feature")
-
-    days = sorted(d for d in df.filter(pl.col("is_test").cast(pl.Int8) == 0)["day"].unique().to_list()
-                  if d is not None)
-    if len(days) < recent_folds + earlier_folds:
-        return _row(feature, _empty_metrics(), _empty_metrics(), reason="insufficient_days")
-
-    recent_days = days[-recent_folds:]
-    earlier_days = days[-(recent_folds + earlier_folds):-recent_folds]
 
     labeled = (
         (df["is_test"].cast(pl.Int8).to_numpy() == 0)
         & np.isfinite(df["max_x"].cast(pl.Float64).to_numpy())
         & np.isfinite(df["final_x"].cast(pl.Float64).to_numpy())
     )
+    days = sorted({str(d) for d in df["day"].to_numpy()[labeled] if d is not None})
+    if len(days) < recent_folds + earlier_folds:
+        return _row(feature, _empty_metrics(), _empty_metrics(), reason="insufficient_days")
+
+    recent_days = days[-recent_folds:]
+    earlier_days = days[-(recent_folds + earlier_folds):-recent_folds]
+
     common = {
         "feature_values": df[feature].cast(pl.Float64).to_numpy(),
         "labeled": labeled,
@@ -224,8 +244,13 @@ def scan_features(
 ) -> list[dict]:
     """Screen several features, ranked by recent-window total PnL."""
     chosen = list(features) if features is not None else list(DEFAULT_FEATURES)
+    invalid = sorted(set(chosen) & NON_FEATURES)
+    if invalid:
+        raise ValueError(f"not a feature (label/identifier column): {', '.join(invalid)}")
     rows = [scan_feature(df, feature, **kwargs) for feature in chosen]
-    rows.sort(key=lambda row: row["recent_total"], reverse=True)
+    rows.sort(
+        key=lambda row: (row["reason"] in SPECIAL_REASONS, -row["recent_total"])
+    )
     return rows
 
 
@@ -244,6 +269,9 @@ def main(argv: list[str] | None = None) -> int:
     args = ap.parse_args(argv)
 
     features = [f.strip() for f in args.features.split(",") if f.strip()]
+    invalid = sorted(set(features) & NON_FEATURES)
+    if invalid:
+        ap.error(f"not a feature (label/identifier column): {', '.join(invalid)}")
     df = load_dataset()
     rows = scan_features(
         df,
