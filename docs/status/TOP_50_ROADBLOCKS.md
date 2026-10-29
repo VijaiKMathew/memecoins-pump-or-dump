@@ -1,8 +1,8 @@
-> **Status update 2026-10-29 (Revision 3):** P0-1 (trusted positive champion) is **CLOSED** by the reputation policy, re-measured on the 30-day-history frame at **+25.56 / +26.46 on the current 37 folds**, **+30.96 / +31.86 on the prior window**, 23–25% precision, worst day −4.30 (cached prior +23.86 / +30.16). Tooling P0-2/P0-3/P0-4/P0-5 and P1-1/P1-2/P1-4 are closed. The binding constraint is now **R1 recent-regime decay**: last 28d −1.20, last 14d +0.70. The bundle gate is a risk overlay (+31.46 prior / +25.06 current on the 30-day frame), not alpha. Full detail: `docs/plans/TOP_50_LEADERBOARD_PLAN.md` Revision 3.
-> **Current Top-10 gap:** +11.44 cumulative in the bot league (+31.38 on the visible Kaggle day); the champion's historical +25.56 is not forward evidence while the policy takes 4 tokens per 14 days (+0.70).
-> 1. **Regime decay and live dormancy:** fixed 99.8th-percentile thresholding takes nothing on recent days (2026-10-23 → 10-29).
-> 2. **Multi-barrier scaling (`tp in {5, 7, 10}`):** naive dynamic `tp=7` fails precision/ex-best; a fitted `P(7|5)` head is required.
-> 3. **Burner Sybil cabal blindness:** top-k buyer lists miss fresh wallets funded by a common deployer or co-buying in bundles.
+> **Status update 2026-10-29 (Revision 4.1 implementation):** P0-1/P0-3/P0-4/P0-5 and P1-1 are implemented on `impl/top50-rev3`; 95 tests pass. The champion is +25.56 / +26.46 current and +30.96 / +31.86 prior, but the **truly disjoint 21-fold `08-31 → 09-20` window is −22.79** (62 takes, 8 hits, 12.90%, ex-best −28.19). `two_window_gate` and `promotion_gate` **REJECT** it; v4 remains pinned only as the do-no-harm floor. The bundle gate is a 30d risk overlay (+25.06 current / +31.46 prior), not the +5.90 cache-frame leap. P1-1's screen found no candidate. Full detail: `docs/plans/TOP_50_LEADERBOARD_PLAN.md` Revision 4.1.
+> **Current binding problem:** explain the `08-31 → 09-20` failure (regime, roster coverage, or non-stationarity) before treating the +25.56 / +30.96 totals as forward evidence. The recent 14d is only +0.70 (4 takes), far below the +11.44 Top-10 line.
+> 1. **Disjoint-window robustness (new, binding):** the within-window +31.86 is not a holdout; the disjoint window is −22.79.
+> 2. **Regime decay and live dormancy:** 12 consecutive zero-take days through 10-27.
+> 3. **Multi-barrier scaling:** naive dynamic `tp=7` fails precision/ex-best; a fitted `P(7|5)` head is required.
 
 # Top-50 Current Issues and Roadblocks
 > **Current state:** [`docs/status/CURRENT_STATE.md`](../status/CURRENT_STATE.md) — champion, evidence, ranked roadblocks, next steps. Where this document disagrees with it, CURRENT_STATE wins.

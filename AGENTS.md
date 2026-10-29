@@ -78,7 +78,9 @@ at most one final smoke test that the notebook produces a valid file in the real
 **+25.56 / +26.46** on the current 37-fold window (ending 10-27), 23.29% precision; **+30.96 /
 +31.86** on the prior 37-fold window, 24.68% (30-day-history frame; cached prior window +23.86 /
 +30.16). Recent 28d = −1.20 and last 14d = +0.70, so the champion is flat/dormant in the current
-regime. Notebook: `notebooks/published/reputation_policy_cascade.ipynb` → kernel **v4**
+regime. The **truly disjoint** 21-fold window (2026-08-31 → 09-20) is **−22.79** (12.9% precision,
+ex-best −28.19), so `two_window_gate` and `promotion_gate` reject it; v4 remains pinned only as the
+do-no-harm floor. Notebook: `notebooks/published/reputation_policy_cascade.ipynb` → kernel **v4**
 `vijaikm/memecoins-early-buyer-reputation-policy`.
 Authoritative snapshot, ranked roadblocks and next steps: `docs/status/CURRENT_STATE.md`.
 
@@ -162,6 +164,7 @@ Authoritative snapshot, ranked roadblocks and next steps: `docs/status/CURRENT_S
 - A CLI flag that argparse accepts but the code never branches on silently mislabels evidence: `wf_repcut.py --source fresh30` falls through to the cached full-history frame, so EXP-014's "30-day window" number was the cache. Every source choice must map to an explicit path, print that path, and have a test proving the sources differ before any bot-window claim is promoted (`F-27`).
 - Re-measure the champion and every gate candidate on the *same* frame and window you will quote: the cached frame gave the bundle gate +32.46; the 30-day-history frame gave +31.46 on the prior window (+0.50) and +25.06 on the current window (−0.50). A gate that only helps on one frame is a risk overlay, not alpha.
 - Build walk-forward fold windows from **labeled days only**: including the unlabeled 10-28 test day as a zero fold shifted the 37-day window and produced a spurious +27.56; the legal current window is +25.56 and the prior window is +30.96.
+- A within-window OOS is not a disjoint earlier window: the champion's within-window OOS is +31.86 but the truly disjoint 2026-08-31..09-20 window is **−22.79**, so `two_window_gate` and `promotion_gate` reject it. Always run the disjoint window and never call a champion certified without it.
 
 ## What Worked
 

@@ -3,8 +3,12 @@
 **Competition:** Memecoins Pump or Dump (`memecoins-pump-or-dump`)  
 **Metric:** Cumulative simulated PnL over 14 unseen daily windows (`tp = 0` skips for `0.00`, `tp in [3, 100]` enters with `0.30` fee/slippage and `-1.00` loss floor)  
 **Freeze Deadline:** `2026-11-30 23:59 UTC` · **Final Bot Scoring Window:** `2026-12-01` → `2026-12-14`  
-**Revision:** `4.0` · **Last Updated:** `2026-10-29`  
+**Revision:** `4.1` · **Last Updated:** `2026-10-29`  
 **Authoritative Snapshot:** [`docs/status/CURRENT_STATE.md`](../status/CURRENT_STATE.md). This document is the master execution and architecture roadmap; where any historical note disagrees with `CURRENT_STATE.md`, `CURRENT_STATE.md` governs.
+
+> **Implementation outcome (2026-10-29, Revision 4.1).** P0-1, P0-3, P0-4 and P0-5 are implemented and committed on branch `impl/top50-rev3`; 95 tests pass. P0-2 was executed and **the champion failed the gate**: on the truly disjoint 21-fold window `2026-08-31 → 09-20` it scores **−22.79** (62 takes, 8 hits, 12.90%, ex-best −28.19, worst −8.85). `two_window_gate.py` and `promotion_gate.py` both reject it. P1-1's last-20-fold screen found **no candidate**; `rep_buyer_rate5` is recent-positive (+1.80, 23.53%) but has recent ex-best-1 −4.60. The pinned v4 remains only as the do-no-harm floor; P2/P3 are blocked until a challenger survives the disjoint window.
+>
+> **Branch note:** this worktree is based on `e0f8452`. The concurrent main checkout already contains additional Revision 4.0 work (Global Leap harness, agents, and the kernel `ROSTER_HISTORY_DAYS` fix). This branch implements the P0/P1 tasks independently; a merge must preserve both sides.
 
 ---
 
@@ -18,7 +22,7 @@ Revision 4.0 unifies the empirical corrections from `EXP-014`/`EXP-015` (Revisio
 | **2** | **Global Leap & Basin Hopping Engine (`s6e10` × `quantum-circuit`)** | `src/qaggle/harness/` was empty; only a static 7-node `tools/harness/run_tree_search.py` existed. | Built [`src/qaggle/harness/global_leap.py`](../../src/qaggle/harness/global_leap.py) (`AlphaArm`, `ElasticityBandit`, `PlateauDetector`, `ParetoArchive`, `GlobalLeapOptimizer`), [`tools/harness/run_global_leap_harness.py`](../../tools/harness/run_global_leap_harness.py), [`tools/eval/subgroup_diagnostics.py`](../../tools/eval/subgroup_diagnostics.py), [`tools/loop/neighborhood_search.py`](../../tools/loop/neighborhood_search.py), and [`tools/loop/merge_champion.py`](../../tools/loop/merge_champion.py). | Replaces single-parameter hill-climbing with UCB1 headroom elasticity routing, plateau detection, non-local structural kicks, and 5-objective Pareto archiving. |
 | **3** | **Architect & Bricklayer 4-Role Agent System** | Only static prompt docs existed under `docs/specs/agent_specs/`. | Added [`configs/agents.json`](../../configs/agents.json), [`src/qaggle/agents.py`](../../src/qaggle/agents.py), [`src/qaggle/keys.py`](../../src/qaggle/keys.py), [`src/qaggle/runlog.py`](../../src/qaggle/runlog.py), [`tools/agents/tmux_harness.py`](../../tools/agents/tmux_harness.py), [`tasks/SYSTEM_CONTRACT.md`](../../tasks/SYSTEM_CONTRACT.md), and [`tasks/RUNBOOK_WORKER.md`](../../tasks/RUNBOOK_WORKER.md). | Enforces the 4-role separation (`scout`, `engineer`, `falsifier`, `assembler`), 3-file worker context discipline, and 5-step TDD loop. |
 | **4** | **Frame-Aware Evidence Separation** | Cached-frame numbers (`+26.56` / `+32.46` / `+34.86`) and 30-day-history frame numbers (`+25.56` current / `+30.96` prior) were quoted interchangeably. | Every benchmark table in this plan now explicitly states **both** the **Window** (`current 37d`, `prior 37d`, `21d disjoint OOS`, `last 28d`, `last 14d`) and the **Frame** (`30d-history` vs `cached 69d`). | Prevents promoting a feature gate that only helps on the 69-day local cache without replicating on the 30-day bot window. |
-| **5** | **Test Suite & Gate Coverage** | 79 unit tests across 13 test files. | Added [`tests/test_global_leap_harness.py`](../../tests/test_global_leap_harness.py) (**84 unit tests across 14 test files**, compatible with both `uv run pytest` and `unittest`). | Continuous verification of bandit elasticity, plateau detection, Pareto dominance, consensus synthesis, and agent role routing. |
+| **5** | **Test Suite & Gate Coverage** | 79 unit tests across 13 test files. | Added [`tests/test_global_leap_harness.py`](../../tests/test_global_leap_harness.py) and the Revision 4.1 P0/P1 tests (**95 tests**, compatible with both `uv run pytest` and `unittest`). | Continuous verification of bandit elasticity, plateau detection, Pareto dominance, F-27 source routing, dormancy telemetry, trial registration, and the regime feature screen. |
 
 ---
 
@@ -39,6 +43,7 @@ This competition has **two distinct leaderboards** that must never be conflated:
 2. **Top 10 Requires Solving Cold-Regime Dormancy (`R1` / `G1`) Without Losing Precision:**
    - Across 37 embargoed folds on the 30-day-history frame, our champion (`EXP-011`) scores **+25.56 SOL** on the current window (`→ 10-27`) and **+30.96 SOL** on the prior window (`09-20 → 10-26`)—well above the **+11.44 SOL** cumulative Top-10 bot-league line.
    - **However**, on the most recent 28 days (`→ 10-27`) the champion scored **−1.20 SOL** (`20` takes, `4` hits, `20.0%` precision), on the last 14 days **+0.70 SOL** (`4` takes, `1` hit, `25.0%` precision), and on the last 6 visible days **0.00 SOL** (`0` takes).
+   - **The decisive robustness test:** on a truly disjoint 21-fold window (`2026-08-31 → 09-20`) the champion scores **−22.79 SOL** (`62` takes, `8` hits, `12.90%`, ex-best `−28.19`, worst `−8.85`). The within-window `+31.86` OOS is not a substitute for a disjoint holdout; `two_window_gate.py` and `promotion_gate.py` reject the champion. v4 is deployed but **not certified**.
    - At `tp = 5` (hit = `+3.70`, cold miss = `−1.00`, cold-day break-even precision = **21.28%**), clearing the 14-day Top-10 line (`~+6.50` to `+11.50 SOL`) requires **12–16 takes over 14 days with 5–6 hits (`≥ 31–38%` realized precision or `≥ 25%` with shallow misses / `tp = 7` step-ups)**.
 
 ---
@@ -74,9 +79,10 @@ Never quote a walk-forward score without naming **both** its **evaluation window
 
 | Policy Configuration | Evaluation Window | Reputation Frame | Walk-Forward Sum PnL | Disjoint / Within OOS PnL | Realised Precision | Takes / Hits | Ex-Best-1d PnL | Worst Day | Gate Verdict |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|
-| **EXP-011 Champion (`q=0.998, w=0.2, tp=5`)** | **Current 37d (`→ 10-27`)** | **30d History (`fresh30`)** | **+25.56** | **+26.46** | **23.29%** | `73 / 17` | **+9.60** | `−4.30` | **ACTIVE CHAMPION (`v4`)** |
+| **EXP-011 Champion (`q=0.998, w=0.2, tp=5`)** | **Current 37d (`→ 10-27`)** | **30d History (`fresh30`)** | **+25.56** | **+26.46** | **23.29%** | `73 / 17` | **+9.60** | `−4.30` | **ACTIVE (`v4`), NOT CERTIFIED** |
 | **EXP-011 Champion (`q=0.998, w=0.2, tp=5`)** | **Prior 37d (`09-20 → 10-26`)** | **30d History (`fresh30`)** | **+30.96** | **+31.86** | **24.68%** | `77 / 19` | **+15.00** | `−4.30` | **PASS (Prior Window)** |
 | **EXP-011 Champion (`q=0.998, w=0.2, tp=5`)** | Prior 37d (`09-20 → 10-26`) | 69d Cache (`cache`) | `+26.56` (`+23.86` raw) | `+32.86` (`+30.16` raw) | `23.60%` | `72 / 17` | `+9.60` | `−8.00` | Historical `CHAMPION.json` |
+| **EXP-011 Champion (`q=0.998, w=0.2, tp=5`)** | **Disjoint earlier 21d (`08-31 → 09-20`)** | **30d History (`fresh30`)** | **−22.79** | — | **12.90%** | `62 / 8` | **−28.19** | **−8.85** | **REJECTED (`two_window_gate` / `promotion_gate`)** |
 | **+ Anti-Sybil Bundle Gate (`bundle <= 2`)** | **Current 37d (`→ 10-27`)** | **30d History (`fresh30`)** | **+25.06** | **+25.06** | **24.00%** | `50 / 12` | **+11.50** | **`−2.00`** | **Risk Overlay (`−0.50` sum, `+2.30` worst-day)** |
 | **+ Anti-Sybil Bundle Gate (`bundle <= 2`)** | **Prior 37d (`09-20 → 10-26`)** | **30d History (`fresh30`)** | **+31.46** | **+31.46** | **26.42%** | `53 / 14` | **+17.90** | **`−2.00`** | **Risk Overlay (`+0.50` sum, `+2.30` worst-day)** |
 | **+ Anti-Sybil Bundle Gate (`bundle <= 2`)** | Prior 37d (`09-20 → 10-26`) | 69d Cache (`cache`) | **+32.46** | **+32.46** | **26.92%** | `52 / 14` | **+18.90** | **`−2.00`** | Cache-Frame Leap (`BR-A2`) |
@@ -213,8 +219,9 @@ flowchart TB
    - *Exit Criterion:* Always run `tools/ops/daily_automation.py` + `check_data_freshness()` before any notebook or submission run.
 7. **`G7` — Multiple-Testing & Trial Registry Hygiene (`P-07`):**
    - *Exit Criterion:* Register every Global Leap and Tree Search evaluation in `docs/status/trials.jsonl` via `qaggle.registry.record_trial` and verify `PBO < 0.20` and `deflated_ok = true` (`tools/eval/validation.py`) before promoting a v5 kernel.
-8. **`G8` — Temporal Concentration & Single-Day Sensitivity:**
-   - *Exit Criterion:* Track a rolling 14-day paper-trading ledger on visible rotations (`2026-10-29 → 2026-11-25`) before locking the final `/use vN` version for December 1–14.
+8. **`G8` — Temporal Concentration & Disjoint-Window Robustness:**
+   - *Symptom:* The champion passes the within-window split (`+26.46` current / `+31.86` prior) but scores **−22.79** on the truly disjoint `08-31 → 09-20` holdout; the two-window and promotion gates reject it. The within-window "OOS" was not a disjoint holdout.
+   - *Exit Criterion:* A challenger must be positive on the current 37d, the prior 37d, **and** the disjoint 21d window, with ex-best-1 `>= 0` on all three. Track a rolling 14-day paper-trading ledger on visible rotations (`2026-10-29 → 2026-11-25`) before locking the final `/use vN` version.
 
 ---
 
@@ -224,11 +231,11 @@ flowchart TB
 
 | Task ID | Concrete Action | Target Files | Exit Criterion | Status |
 |---|---|---|---|---|
-| **`P0-1`** | Wire `--source fresh30` to `data/processed/rep_clean_30dhist.parquet` and print exact source path; enforce `ROSTER_HISTORY_DAYS = 30` in `reputation_policy.py`. | `tools/eval/wf_repcut.py`, `notebooks/kernels/reputation_policy.py` | `--source fresh30` prints `rep_clean_30dhist.parquet` and reproduces `+25.56 / +26.46` (current) and `+30.96 / +31.86` (prior). | **DONE (Rev 4.0)** |
-| **`P0-2`** | Evaluate `BR-A2` (`bundle <= 2`), `BR-D2` (conjunctive `tp=7`), and `BR-F1` (`S6E10` consensus) on `--source fresh30` across current 37f, prior 37f, and earlier 21f windows via `two_window_gate.py`. | `tools/harness/run_global_leap_harness.py`, `tools/checks/two_window_gate.py` | Written comparison table on `fresh30`; promote to v5 only if `fresh30` CV improves by `>= +2.0 SOL` with `ex_best1 >= 0`. | **In Progress** |
-| **`P0-3`** | Reconcile `CHAMPION.json` so it records both the `30d-history` metrics (`+25.56` current / `+30.96` prior) and `69d-cache` metrics (`+26.56 / +32.86`) alongside pinned kernel `v4`. | `CHAMPION.json`, `main.py` | `uv run python main.py` passes with unified window/frame metadata. | **Ready** |
-| **`P0-4`** | Add daily dormancy telemetry (day max score vs. 30d threshold, trailing 24h base rate, takes/day over last 20 folds). | `tools/eval/subgroup_diagnostics.py` | Emits 20-day dormancy table and flags `>= 3` consecutive zero-take days. | **Ready** |
-| **`P0-5`** | Log all Global Leap and Tree Search candidate evaluations into `docs/status/trials.jsonl`. | `tools/ops/register_trial.py`, `docs/status/TRIAL_REGISTRY.md` | Every tree/bandit node has a recorded `config_hash` in `trials.jsonl`. | **Ready** |
+| **`P0-1`** | Wire `--source fresh30` to `data/processed/rep_clean_30dhist.parquet` and print exact source path; enforce `ROSTER_HISTORY_DAYS = 30` in `reputation_policy.py`. | `tools/eval/wf_repcut.py`, `notebooks/kernels/reputation_policy.py` | `--source fresh30` prints `rep_clean_30dhist.parquet` and reproduces `+25.56 / +26.46` (current) and `+30.96 / +31.86` (prior). | **DONE (`7d0ebc0`)** |
+| **`P0-2`** | Evaluate `BR-A2` (`bundle <= 2`), `BR-D2` (conjunctive `tp=7`), and `BR-F1` (`S6E10` consensus) on `--source fresh30` across current 37f, prior 37f, and earlier 21f windows via `two_window_gate.py`. | `tools/harness/run_global_leap_harness.py`, `tools/checks/two_window_gate.py` | Written comparison table on `fresh30`; promote to v5 only if `fresh30` CV improves by `>= +2.0 SOL` with `ex_best1 >= 0`. | **DONE — REJECTED** (champion `−22.79` on disjoint 21f; no promotion) |
+| **`P0-3`** | Reconcile `CHAMPION.json` so it records both the `30d-history` metrics (`+25.56` current / `+30.96` prior) and `69d-cache` metrics (`+26.56 / +32.86`) alongside pinned kernel `v4`. | `CHAMPION.json`, `main.py` | `uv run python main.py` passes with unified window/frame metadata. | **DONE (`c891a14`)** |
+| **`P0-4`** | Add daily dormancy telemetry (day max score vs. 30d threshold, trailing 24h base rate, takes/day over last 20 folds). | `tools/ops/dormancy_monitor.py` | Emits 20-day dormancy table and flags `>= 3` consecutive zero-take days. | **DONE (`b58cadd`)** — 12 consecutive dormant days through 10-27 |
+| **`P0-5`** | Log all Global Leap and Tree Search candidate evaluations into `docs/status/trials.jsonl`. | `tools/ops/register_tree_search.py`, `docs/status/TRIAL_REGISTRY.md` | Every tree/bandit node has a recorded `config_hash` in `trials.jsonl`. | **DONE (`174406a`/`150582d`)** — 7 nodes; registry `n=18`, best `34.36` |
 
 ### Phase P1 — Breaking Recent-Regime Dormancy (`2026-11-03` → `2026-11-09`)
 
@@ -238,6 +245,8 @@ flowchart TB
 | **`P1-2`** | **Full-Breadth & Burner Propagation Integration (`G3`):** Expand the kernel roster from `TOP_AMM_BUYERS = 8` to full entry-minute participants (`full_breadth_participants`) with 1-hop burner propagation (`propagate_burner_reputation`). | `src/qaggle/reputation.py`, `notebooks/kernels/reputation_policy.py` | Increases known-buyer coverage on recent folds (`10-15 → 10-28`) and lifts last-14d PnL above `+4.0 SOL` without violating the 50–120s CPU budget. |
 | **`P1-3`** | **Calibrated Continuation Head `P(7|5)` (`G2`):** Fit out-of-sample continuation probability on resolved `max_x >= 5` winners and compare against the conjunctive `a_sol >= 150 & bundle <= 2` step-up rule on `fresh30`. | `src/qaggle/ev_engine.py`, `src/qaggle/policy.py` | Step-up cohort achieves realized precision `> 15.0%` at `tp = 7` (cold bar `14.93%`) and positive `ex_best1` on both windows. |
 | **`P1-4`** | **Miss-Recovery & SCRC-I Conformal Gate (`G4`):** Test whether gating entries by `calibrate_scrc_i_pac_threshold` and expected miss recovery (`E[max(final_x - 1.3, -1) | miss] > -0.75`) unlocks profitable takes in the `99.5th–99.8th` percentile band. | `src/qaggle/ev_engine.py`, `tools/eval/wf_ev.py` | Beats fixed `99.8th` percentile cut on both `fresh30` windows. |
+
+**P1-1 outcome (`4a3791c`/`35bb242`):** the screen is implemented in `tools/eval/regime_feature_scan.py`; **no feature passes**. `rep_buyer_rate5` is recent-positive (+1.80, 23.53%, 17 takes) but recent ex-best-1 is −4.60; `rep_hit8_wmean` is absent from the cached frame and is reported as `missing_feature`. P1-2/P1-3/P1-4 are not started.
 
 ### Phase P2 — Two-Window Challenger Certification & Kernel Port (`2026-11-10` → `2026-11-16`)
 
@@ -264,6 +273,7 @@ flowchart TB
 A challenger policy may replace pinned kernel **v4** (`rep_buyer_plus_best_top0.2pct_tp5`) if and only if **every** item below passes:
 
 - [ ] **Two-Window Positive & Sign-Consistent (`two_window_gate.py`):** Total PnL `> 0` and `ex_best1 >= 0` on **both** the current 37-fold `30d-history` (`fresh30`) window and the disjoint 21-fold earlier OOS window, with `>= +2.0 SOL` net improvement over `v4`.
+- [ ] **Disjoint Holdout (current status: FAILED):** The champion scores **−22.79** on `2026-08-31 → 09-20`; `two_window_gate.py` and `promotion_gate.py` reject it. No challenger has passed this check yet.
 - [ ] **Recent-Regime Activity (`G1` Gate):** Generates `>= 5` takes over the most recent 20 folds with realized precision above the cold-day break-even bar (`21.28%` at `tp = 5`, `14.93%` at `tp = 7`, `10.31%` at `tp = 10`).
 - [ ] **Drawdown Control:** Worst single-day fold loss is `>= -3.00 SOL` (or strictly improves on the incumbent's `−4.30 SOL` on `fresh30`).
 - [ ] **Perturbation / Seed Robustness:** Clears promotion criteria in `>= 6/10` hyperparameter neighborhood perturbations (`tools/loop/neighborhood_search.py` / `rep_sensitivity.py`) and `>= 8/10` random seeds (`validation.py`) for any GBDT/model component.
@@ -277,11 +287,18 @@ A challenger policy may replace pinned kernel **v4** (`rep_buyer_plus_best_top0.
 ```bash
 uv sync
 
-# 1. Run Full Unit Test & Integrity Gate Suite (84 tests across 14 test modules)
+# 1. Run Full Unit Test & Integrity Gate Suite (95 tests)
 uv run pytest -q
 uv run python tools/eval/metric.py --selftest
 uv run python tools/checks/check_batch_invariance.py
 uv run python tools/checks/check_kernel_readiness.py --max-days 2
+
+# P0/P1 operational tools
+uv run python tools/ops/dormancy_monitor.py --days 20 --source fresh30 \
+    --out scratch/dormancy_monitor.csv
+uv run python tools/ops/register_tree_search.py --input scratch/harness_tree_search.json --apply
+uv run python tools/ops/register_trial.py --report
+uv run python tools/eval/regime_feature_scan.py
 
 # 2. Run Walk-Forward on the Bot-Conditioned 30-Day-History Frame (--source fresh30, F-27 fixed)
 # Current 37-fold window (-> 10-27): +25.56 CV / +26.46 within-window OOS (23.29% precision)
@@ -300,6 +317,8 @@ uv run python tools/eval/wf_repcut.py --source fresh30 \
     --fold-range=-58:-37 --out-prefix wf_repcut_fresh30_earlier
 
 # 3. Verify Two-Window & Promotion Gates
+# Expected current result: REJECTED. The disjoint earlier window is -22.79
+# (62 takes, 8 hits, 12.90%, ex-best -28.19, worst -8.85) and the gate exits non-zero.
 uv run python tools/checks/two_window_gate.py \
     --recent scratch/wf_repcut_fresh30_current_agg.csv \
     --earlier scratch/wf_repcut_fresh30_earlier_agg.csv

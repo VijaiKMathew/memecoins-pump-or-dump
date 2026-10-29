@@ -1,8 +1,8 @@
 # Current State — memecoins-pump-or-dump
 
 **Created:** 2026-10-29  
-**Last updated:** 2026-10-29 (UTC; Revision 3)  
-**Version:** 1.1  
+**Last updated:** 2026-10-29 (UTC; Revision 4.1)  
+**Version:** 1.2  
 **Competition:** [memecoins-pump-or-dump](https://www.kaggle.com/competitions/memecoins-pump-or-dump)  
 **Metric:** sum of simulated PnL over 14 unseen daily windows (2026-12-01 → 2026-12-14)  
 **Freeze:** 2026-11-30 23:59 UTC  
@@ -10,6 +10,14 @@
 
 This is the authoritative snapshot. If any other document disagrees with this one, this one wins
 and the contradiction must be recorded in `EXPERIMENTS.md`.
+
+### Revision 4.1 implementation (2026-10-29)
+
+- **P0-1 fixed:** `wf_repcut.py --source fresh30` reads `rep_clean_30dhist.parquet` (commit `7d0ebc0`); the kernel enforces `ROSTER_HISTORY_DAYS`. `EXP-014`'s +23.86 cache fallback is closed (F-27).
+- **P0-2 gate result:** on the truly disjoint 21-fold window `2026-08-31 → 09-20` the champion is **−22.79** (62 takes, 8 hits, 12.90%, ex-best −28.19, worst −8.85). `two_window_gate` and `promotion_gate` **reject** it; the within-window +31.86 was not a disjoint holdout.
+- **P0-3/P0-4/P0-5:** `CHAMPION.json` updated; dormancy monitor (`tools/ops/dormancy_monitor.py`, 12 consecutive dormant days); tree nodes registered (`n=18`, best `34.36`).
+- **P1-1:** last-20-fold screen implemented; **no candidate**. `rep_buyer_rate5` is recent +1.80 / 23.53% but ex-best −4.60; `rep_hit8_wmean` is missing from the cached frame.
+- **Harness: 95 tests pass.** v4 remains pinned only as the do-no-harm floor; no v5 promotion.
 
 ### Revision 3 corrections (2026-10-29)
 
@@ -28,7 +36,7 @@ codebase. These corrections supersede the matching lines below until this snapsh
   and **+25.06 on the current window (−0.50)**; worst day −2.00. A risk overlay, not alpha.
 - Last 28d = **−1.20** (20 takes, 4 hits); last 14d = **+0.70** (4 takes, 1 hit); last 6d = 0 takes.
   The binding constraint remains **R1**.
-- Harness: **79 tests pass**; `CHAMPION.json` still carries the pre-Revision-3 +26.56 / +32.86 numbers.
+- Harness: **95 tests pass** after Revision 4.1; `CHAMPION.json` now carries the verified 30-day current/prior numbers (see below).
 
 ---
 
@@ -39,12 +47,12 @@ codebase. These corrections supersede the matching lines below until this snapsh
 | Champion | `rep_buyer_plus_best_top0.2pct_tp5` (EXP-011) |
 | Champion artifact | `notebooks/published/reputation_policy_cascade.ipynb` |
 | Published kernel | `vijaikm/memecoins-early-buyer-reputation-policy` (**v4**, runs in 50s in the Kaggle CPU image, output byte-identical to local) |
-| Champion evidence | 30-day-history frame, current 37 folds (→10-27): **+25.56**, OOS **+26.46**, **23.29% precision**, ex-best-1 +9.60, worst day −4.30. Prior 37 folds (09-20 → 10-26): **+30.96 / +31.86**, 24.68%, ex-best-1 +15.00. Cached full-history frame, prior window: +23.86 / +30.16. (The old “EXP-014 fresh30” +23.86 path is F-27.) |
+| Champion evidence | 30-day-history frame, current 37 folds (→10-27): **+25.56**, OOS **+26.46**, **23.29% precision**, ex-best-1 +9.60, worst day −4.30. Prior 37 folds (09-20 → 10-26): **+30.96 / +31.86**, 24.68%, ex-best-1 +15.00. **Disjoint earlier 21 folds (08-31 → 09-20): −22.79, 12.90%, ex-best −28.19, worst −8.85 → gate REJECTED.** Cached full-history frame, prior window: +23.86 / +30.16. |
 | Last Kaggle submission | ref `57763301`, 2026-10-28 window, **0.00** (the policy took 0 of 320 tokens) |
 | `/link` handshake | already done — ref `57759508`, description `5767115` (COMPLETE) |
 | Kaggle team | `zoro-in-action` (`vijaikm`) |
-| Harness | **79 tests green**; metric, submission, pitfalls, feature- and batch-invariance gates green; promotion and two-window gates used as manual promotion gates |
-| Repository | single branch `main`, all worktrees merged, working tree clean |
+| Harness | **95 tests green**; metric, submission, pitfalls, feature- and batch-invariance gates green; promotion and two-window gates used as manual promotion gates |
+| Repository | implementation branch `impl/top50-rev3` in `worktrees/top50-rev3`; the main checkout has concurrent uncommitted work and is not touched by this branch |
 
 ### The policy in one line
 Buy a token at `tp = 5` when the wallets that bought it early have a track record of reaching 5x on
@@ -122,11 +130,10 @@ regressor exists (`wf_ev2.py`) but the EV policy built on it measured negative.
 
 ### R7 — Measurement must match the bot's window
 The local tape is 69 days; the bot sees 30. A measurement meant to predict bot behaviour must use
-the 30-day roster history. **Open defect F-27:** `wf_repcut.py` accepts `--source fresh30` but
-falls through to the cache; the 30-day frame is `data/processed/rep_clean_30dhist.parquet` and is
-not wired. The shipped notebook is bot-conditioned because the bot attaches only 30 days, but the
-constant `ROSTER_HISTORY_DAYS = 30` is currently dead code. Do not quote a `fresh30` number until
-the flag is fixed.
+the 30-day roster history. **F-27 is fixed (Revision 4.1):** `wf_repcut.py --source fresh30` reads
+`rep_clean_30dhist.parquet` and prints the path; the kernel enforces `ROSTER_HISTORY_DAYS`. The
+remaining issue is not plumbing but **robustness**: the truly disjoint `08-31 → 09-20` window is
+−22.79, so a `fresh30` number is necessary but not sufficient for promotion.
 
 ### R5 — Operational: the data rotates daily
 `test.csv` moved from 454 rows (10-26) to 427 (10-27) to **320 (10-28)** inside one working
@@ -150,10 +157,12 @@ notebook must reach the bot before the freeze. **Owner: the human account holder
 2. Make the `/link` submission (one submission, the bot's code as the description).
 3. Pin the version with `/use vN` once the trial run returns.
 
-**Measurement integrity (do first)**
+**Measurement integrity (done in Revision 4.1)**
 
-4. Fix `wf_repcut.py --source fresh30` so it reads `rep_clean_30dhist.parquet` (F-27); re-run the
-   champion and the bundle gate on that frame; update `CHAMPION.json` from the result.
+4. [x] Fix `wf_repcut.py --source fresh30` (F-27); re-run the champion and bundle gate; update
+   `CHAMPION.json`. **Gate result: rejected** on the disjoint `08-31 → 09-20` window (−22.79).
+   The next measurement task is to explain that window (regime, roster coverage, or a genuine
+   non-stationary edge) before treating the `+25.56` / `+30.96` totals as forward evidence.
 
 **Research, in priority order**
 

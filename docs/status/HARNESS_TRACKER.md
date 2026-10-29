@@ -20,8 +20,15 @@
 | 2. GBDT 87-Feature Logloss Classifier | **-8.91** | **-14.35** | -8.91 | -10.70 | Local Optima Trap (Pruned) | ❌ PRUNED |
 | 3. Causal Wallet Reputation Engine (EXP-009) | **+19.11** | **+16.31** | +19.11 | -4.30 | First Major Alpha Leap | 🔄 SUPERSEDED |
 | 4. Best-Buyer Non-Linear Tie-Breaker (EXP-011 Champion) | **+26.56** | **+32.86** | +7.45 | -8.00 | Second Major Alpha Leap | 🏆 **ACTIVE** |
-| 5. Anti-Sybil MEV Bundle Gating (EXP-012 / BR-A2 Leap) | **+32.46** | **+32.46** | +5.90 | -2.00 | Quantum-Circuit Structural Kick #1 | 🚀 **GLOBAL LEAP** |
-| 6. Conjunctive Multi-Barrier Step-Up & S6E10 Consensus (BR-D2 / BR-F1) | **+34.46** | **+34.86** | +2.00 | -2.00 | Global Leap & S6E10 Consensus | 🚀 **GLOBAL LEAP** |
+| 5. Anti-Sybil MEV Bundle Gating (EXP-012 / BR-A2 Leap) | **+32.46** (cached) | **+32.46** (cached) | +5.90 | -2.00 | Quantum-Circuit Structural Kick #1 | ⚠️ **CACHE-FRAME LEAP; 30d RISK OVERLAY** |
+| 6. Conjunctive Multi-Barrier Step-Up & S6E10 Consensus (BR-D2 / BR-F1) | **+34.46** (cached) | **+34.86** (cached) | +2.00 | -2.00 | Global Leap & S6E10 Consensus | ⚠️ **CACHE-FRAME; VERIFY ON 30d** |
+| 7. Revision 4.1 P0/P1 Implementation + Disjoint Gate | **+25.56** current / **+30.96** prior (30d) | **−22.79** disjoint 08-31→09-20 | — | -4.30 | P0/P1 gates, monitor, registry, screen | ❌ **NOT CERTIFIED** |
+
+> **Revision 4.1 correction:** the "Disjoint OOS" column above for rows 5–6 is the cached-frame
+> within-window split, not a truly disjoint holdout. The only disjoint holdout run is
+> `2026-08-31 → 09-20`, where the champion scores **−22.79**; `two_window_gate` and
+> `promotion_gate` reject it. Bundle `< =2` is a risk overlay on the 30-day frame (+25.06 current /
+> +31.46 prior), not a +5.90 alpha leap.
 
 ---
 

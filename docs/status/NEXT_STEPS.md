@@ -259,3 +259,16 @@ Source: `docs/plans/TOP_50_LEADERBOARD_PLAN.md` Revision 3 and `docs/status/EXPE
 | R3-3 | **Update `CHAMPION.json`** to +25.56 / +26.46 current (prior +30.96 / +31.86) on the 30-day frame and kernel v4. | The manifest still says +26.56 / +32.86 and v3. | One champion number and one window label across AGENTS, CURRENT_STATE, TRACKER, CHAMPION.json. |
 | R3-4 | **Keep `regime_adaptive` out of the kernel** and record the falsification. | It scored +10.24 current / +11.64 prior over 37 folds and −1.30 on the last 14 days, worse than fixed thresholding. | No kernel version ships the flag; the measurement is in EXPERIMENTS. |
 | R3-5 | **Register the 7 tree-search nodes** in `trials.jsonl` and add the tree search to the two-window protocol. | The bundle node is the only "leap" and only on the cached frame; unregistered trials inflate the multiple-comparison risk. | Every node has a config hash and a PBO/DSR checkpoint; no node promoted without both windows. |
+
+## 2026-10-29 · Revision 4.1 implementation outcome (branch `impl/top50-rev3`)
+
+- [x] **R3-1/P0-1:** `wf_repcut --source fresh30` wired to `rep_clean_30dhist.parquet`; test proves fresh ≠ fresh30; 95 tests pass.
+- [x] **R3-2/P0-2:** fresh30 champion/bundle rerun. Champion `+25.56 / +26.46` current, `+30.96 / +31.86` prior; bundle `+25.06` current / `+31.46` prior (risk overlay).
+- [x] **P0-2 gate:** the truly disjoint 21-fold `2026-08-31 → 09-20` window is **−22.79** (62 takes, 8 hits, 12.90%, ex-best −28.19). `two_window_gate` and `promotion_gate` **REJECT** the champion. No promotion; v4 stays as the skip floor.
+- [x] **R3-3/P0-3:** `CHAMPION.json` records current/prior + disjoint gate status.
+- [x] **R3-4/P0-4:** `tools/ops/dormancy_monitor.py`; 12 consecutive dormant days through 10-27.
+- [x] **R3-5/P0-5:** 7 tree nodes registered; registry `n=18`, best `34.36`; `cv_pnl` is a `wf_sum` alias.
+- [x] **P1-1:** `tools/eval/regime_feature_scan.py`; **no candidate** (`rep_buyer_rate5` +1.80 / 23.53% recent but ex-best −4.60; `rep_hit8_wmean` missing from cache).
+- [ ] **Next (blocking):** explain the `08-31 → 09-20` failure (regime vs roster coverage vs non-stationarity) before treating the historical totals as forward evidence.
+- [ ] **Next:** rebuild the cached feature frame with `rep_hit8_wmean`/full-breadth features and rerun P1-1.
+- [ ] **Blocked:** P1-2/P1-3/P1-4 and P2/P3 until a challenger is positive on the current, prior, and disjoint windows with ex-best ≥0 on all three.

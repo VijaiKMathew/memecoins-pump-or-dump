@@ -299,3 +299,28 @@ the config is **not promotable**. Harness validation on 28d/3 seeds: bootstrap L
 - follow-up (Revision 3, Task 2): after the F-27 fix, `--source fresh30` reproduces both windows
   (current +25.56 / +26.46, prior +30.96 / +31.86) and the bundle gate is a risk overlay, not alpha
   (current −0.50 sum / +2.30 worst-day, prior +0.50 / +2.30).
+
+## EXP-016 · 2026-10-29 · Revision 4.1 implementation and disjoint-window gate
+- scope: execute the P0 engineering gates and the P1-1 screen on branch `impl/top50-rev3`.
+- P0-1 (F-27): `wf_repcut.py --source fresh30` now reads `data/processed/rep_clean_30dhist.parquet`
+  (commit `7d0ebc0`); tests 80 → 95 over the branch. Current 37f +25.56 / +26.46, prior 37f
+  +30.96 / +31.86.
+- P0-2 (the decisive result): the **truly disjoint** 21-fold window `2026-08-31 → 09-20` scores
+  **−22.79** (62 takes, 8 hits, 12.90%, ex-best −28.19, worst −8.85). `two_window_gate.py` and
+  `promotion_gate.py` both reject the champion and every cut/tp row in the sweep. The within-window
+  +31.86 OOS was not a disjoint holdout. **No promotion; v4 remains the pinned do-no-harm floor.**
+- P0-3: `CHAMPION.json` now records current +25.56 / +26.46, prior +30.96 / +31.86, and the gate
+  status (commit `c891a14`).
+- P0-4: `tools/ops/dormancy_monitor.py` (commit `b58cadd`); 20-day table; 12 consecutive dormant
+  days through 2026-10-27; alert fires at ≥3.
+- P0-5: `tools/ops/register_tree_search.py` registered the 7 tree nodes; registry n=11→18, best
+  metric 34.36 (`174406a`); `qaggle.registry` now treats `cv_pnl` as a `wf_sum` alias (`150582d`).
+- P1-1: `tools/eval/regime_feature_scan.py` (commits `4a3791c`, `35bb242`); last-20-fold screen
+  finds **no candidate**. `rep_buyer_rate5` is recent +1.80 / 23.53% but recent ex-best −4.60;
+  `rep_hit8_wmean` is absent from the cached frame.
+- verdict: **no challenger, no v5.** The open problem is now precise: explain the `08-31 → 09-20`
+  failure (regime, roster coverage, or non-stationarity) before the +25.56 / +30.96 totals can be
+  treated as forward evidence.
+- mechanism: a within-window split can be positive while a truly disjoint earlier window is
+  strongly negative; the promotion gate must see the disjoint window, and the champion must not be
+  described as "certified" without it.
