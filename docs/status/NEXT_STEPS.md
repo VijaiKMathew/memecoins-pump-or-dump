@@ -197,17 +197,12 @@ Conclusion: **no threshold/margin tuning can fix this**; coverage must grow.
       probability, and calibrate an explicit abstention head. Re-run
       `validation.py --seeds 10` before any promotion.
 
-## 2026-10-28 · EXP-010/011 closure
+## 2026-10-29 · Telegram Bot Handshake & v3 Pinning Closure
 
-- [x] Score sweep (10 formulas) → `rep_buyer_rate5 + w * rep_best_buyer_rate5` wins; the plain
-      reputation mean (+20.1) is beaten by ~35%.
-- [x] Band widening tested and **rejected**: at the 0.5% depth precision is 17.8%, below the
-      21.3% bar, and no exclusion filter (late-buy share, curve age, failed share, known share)
-      fixes it. The policy's dormancy is intrinsic — the population just below the cut does not pay.
-- [x] Hyperparameter sensitivity (`tools/eval/rep_sensitivity.py`): 20/50 settings clear the gate;
-      shipped weight chosen for stability (6/10 clears, no configuration collapses).
-- [x] Notebook regenerated and published (kernel v3, `vijaikm/memecoins-early-buyer-reputation-policy`).
-- [ ] Remaining: the 14-day bot score depends on the reputation distribution staying in its recent
-      range; if the window's score distribution keeps falling (it has since 2026-10-23), the policy
-      will sit out every scored day. Watch the daily threshold: if it keeps rising while the day's
-      maxima fall, the policy needs a second, independent score.
+- [x] Account linked: `@pumpfun_competition_bot` linked to Kaggle handle `vijaikm` via description code handshake (ref 57759508, LB 0.0000).
+- [x] Zero-leakage embargo audit resolved: enforced `mt <= day_start - 7200` in `reputation_by_day` to eliminate overnight resolution overlap warning.
+- [x] Verified deployment: uploaded `reputation_policy_cascade.ipynb` (v3). Passed static checks, AI code safety review, sandbox trial run, and 3-cut look-ahead invariance check (quarter/half/three-quarters).
+- [x] Pinned active version: executed `/use v3` in Telegram. Official daily scoring will run on v3.
+- [ ] EXP-012 (Alpha Expansion): build and benchmark full-breadth participant reputation + late AMM flow conjunction filter to increase candidate recall above dormancy without diluting precision.
+- [ ] Track daily rotation: monitor bot `/status` and `/chart` on test day `2026-10-28` rotation result.
+- [ ] Investigate `tests/test_integrity.py::test_integrity_gate_tape_backed_smoke` invariance failure on `hawkes_whale_to_retail_excite`.

@@ -110,6 +110,8 @@ at most one final smoke test that the notebook produces a valid file in the real
 ## Failure Log / Learned Rules
 
 - Never evaluate on the raw cached feature parquet: every token is stored twice (`qaggle.dataset.load_dataset` dedupes on `mint,mt`). The duplication inflated per-day token counts and every walk-forward PnL total by ~2x and made one lucky day look like a trend.
+- Always enforce strict timestamp embargoes (`mt <= day_start - 7200`) on historical reputation aggregates, not just date string filters (`day < d`): tokens migrating between 23:00 and 23:59:59 on day d-1 resolve inside the 1-hour window on day d and trigger lookahead warnings on automated bot code reviews.
+- When uploading a new verified version to the Telegram bot, always send `/use <version>` (e.g. `/use v3`); otherwise the bot continues running the previously pinned version.
 - A config chosen on the most recent fold window must be re-run on a disjoint earlier window before promotion: the same settings scored +5.71 on 2026-10-11..10-26 and -14.35 on 2026-09-25..10-10.
 - `tools/eval/wf_fast.py --quantile` is illegal (the threshold came from the evaluation day's own scores). Use `tools/eval/wf_rep.py` / `wf_stage2.py`, which take thresholds from a trailing calibration slice.
 - Promotion requires `tools/checks/promotion_gate.py` to pass: positive total, ex-best-1-day >= 0, green *active* days >= 1/3, realised precision above the cold-day break-even, enough takes/hits, and out-of-sample replication.
