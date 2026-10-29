@@ -1,7 +1,11 @@
 """Full pipeline: base features + full-breadth reputation + creator career,
 evaluated with the calibrated multi-level engine and the validation protocol.
 
-Stage 1 (`--build`) writes one cached parquet per tape day with every feature.
+Stage 1 (`--build-rosters`, then `--build`) writes one cached parquet per tape day
+with every feature.  Rosters are built per day and then passed **cumulatively**
+(all days up to and including the target day, filtered to labels + target mints):
+passing only the target day's roster makes ``rep_known_share`` identically zero
+and kills the whole reputation block.
 Stage 2 (default) runs 14-day walk-forward with N seeds using
 `qaggle.model_engine`, prints precision/EV/calibration, and writes a report.
 
@@ -70,7 +74,61 @@ def creation_frame() -> pl.DataFrame:
     return pl.read_csv(r / "pumpfun_token_creation.csv").select(["mint", "creator"])
 
 
-def build_day_full(d: str) -> tuple[str, bool]:
+def build_roster_day(d: str) -> tuple[str, bool]:
+    from qaggle.reputation import full_breadth_participants
+
+    out = processed() / f"roster_{d}.parquet"
+    if out.is_file():
+        return d, False
+    r = data_root()
+    ps = pl.read_parquet(r / f"day_{d}_pumpswap_all_swaps.parquet",
+                         columns=["mint", "ts_rel", "sol", "signing_wallet", "direction", "base_token"])
+    pf = pl.read_parquet(r / f"day_{d}_pumpfun_all_swaps.parquet",
+                         columns=["mint", "ts_rel", "sol", "wallet", "direction", "failed"])
+    full_breadth_participants(ps, pf).write_parquet(out)
+    return d, True
+
+
+def build_rosters(workers: int) -> None:
+    todo = [d for d in tape_days() if not (processed() / f"roster_{d}.parquet").is_file()]
+    print(f"rosters: {len(todo)} of {len(tape_days())} days missing")
+    if not todo:
+        return
+
+    t0 = time.time()
+    with ProcessPoolExecutor(max_workers=workers) as ex:
+        done = sum(int(ok) for _, ok in ex.map(build_roster_day, todo))
+    print(f"rosters: {done} days in {time.time()-t0:.1f}s")
+
+
+ROSTER_WINDOW_DAYS = 30
+
+
+def cumulative_roster(d: str, keep_mints: set[str]) -> pl.DataFrame:
+    """Roster of all buyers in the trailing window ending at ``d``.
+
+    A single day's roster cannot contain any wallet with resolved history, so
+    ``rep_known_share`` would be identically zero; the window is what makes the
+    reputation block live.  Filter per file (not after concat) to bound memory.
+    """
+    all_days = sorted(f.stem.removeprefix("roster_") for f in processed().glob("roster_*.parquet"))
+    window = [x for x in all_days if x <= d][-ROSTER_WINDOW_DAYS:]
+    if not window:
+        return pl.DataFrame({"mint": [], "wallet": [], "sol": []})
+    keep = list(keep_mints)
+    parts = [
+        pl.read_parquet(processed() / f"roster_{x}.parquet")
+        .filter(pl.col("mint").is_in(keep))
+        for x in window
+    ]
+    return pl.concat(parts).unique(subset=["mint", "wallet"])
+
+
+def _build_task(arg: tuple[str, bool]) -> tuple[str, bool]:
+    return build_day_full(arg[0], arg[1])
+
+
+def build_day_full(d: str, rebuild: bool = False) -> tuple[str, bool]:
     from qaggle.features import build_day
     from qaggle.reputation import (
         breadth_reputation_features,
@@ -79,7 +137,7 @@ def build_day_full(d: str) -> tuple[str, bool]:
     )
 
     out = processed() / f"full_dataset_{d}.parquet"
-    if out.is_file():
+    if out.is_file() and not rebuild:
         return d, False
     r = data_root()
     labels = load_labels()
@@ -97,11 +155,8 @@ def build_day_full(d: str) -> tuple[str, bool]:
         r / f"day_{d}_pumpswap_all_swaps.parquet",
         r / "pumpfun_token_creation.csv",
     )
-    ps = pl.read_parquet(r / f"day_{d}_pumpswap_all_swaps.parquet",
-                         columns=["mint", "ts_rel", "sol", "signing_wallet", "direction", "base_token"])
-    pf = pl.read_parquet(r / f"day_{d}_pumpfun_all_swaps.parquet",
-                         columns=["mint", "ts_rel", "sol", "wallet", "direction", "failed"])
-    roster = full_breadth_participants(ps, pf)
+    keep = set(rows["mint"].to_list()) | set(labels["mint"].to_list())
+    roster = cumulative_roster(d, keep)
     breadth = breadth_reputation_features(roster, labels.select(["mint", "mt", "max_x"]), cutoff_mt=dict(
         zip(rows["mint"].to_list(), rows["mt"].to_list())
     ))
@@ -120,15 +175,16 @@ def build_day_full(d: str) -> tuple[str, bool]:
     return d, True
 
 
-def build_all(workers: int) -> None:
+def build_all(workers: int, rebuild: bool = False) -> None:
     days = tape_days()
-    todo = [d for d in days if not (processed() / f"full_dataset_{d}.parquet").is_file()]
+    todo = [d for d in days if rebuild or not (processed() / f"full_dataset_{d}.parquet").is_file()]
     print(f"build: {len(todo)} of {len(days)} days missing")
     if not todo:
         return
     t0 = time.time()
     with ProcessPoolExecutor(max_workers=workers) as ex:
-        done = sum(int(ok) for _, ok in ex.map(build_day_full, todo))
+        args = [(d, rebuild) for d in todo]
+        done = sum(int(ok) for _, ok in ex.map(_build_task, args))
     print(f"build: {done} days in {time.time()-t0:.1f}s")
 
 
@@ -167,7 +223,24 @@ def decide_gain(ev: pl.DataFrame, engine, margin: float) -> np.ndarray:
     return np.where(best > margin, np.array(levels)[j], 0.0).astype(np.int64)
 
 
-def evaluate(days: int, seeds: int, margin: float, out: Path, policy: str = "regressor") -> dict:
+def decide_budget(ev: pl.DataFrame, engine, budget: int, level: float) -> np.ndarray:
+    """Fixed per-day take budget: top-``budget`` tokens by ``p_<level>``.
+
+    An absolute count chosen before seeing the day is a fixed policy, not a
+    test-day rank quantile; it is the legal form of abstention used here.
+    """
+    from qaggle.model_engine import predict
+
+    pred = predict(engine, ev)
+    score = pred[f"p_{int(level)}"].to_numpy()
+    idx = np.argsort(-score)[:budget]
+    tp = np.zeros(ev.height, dtype=np.int64)
+    tp[idx] = int(level)
+    return tp
+
+
+def evaluate(days: int, seeds: int, margin: float, out: Path, policy: str = "regressor",
+             budget: int = 1, level: float = 5.0) -> dict:
     from qaggle.model_engine import calibration_report, decide, fit_engine
 
     df = load_full()
@@ -187,7 +260,12 @@ def evaluate(days: int, seeds: int, margin: float, out: Path, policy: str = "reg
             train = labelled.filter(pl.col("day").is_in(hist))
             ev = df.filter(pl.col("day") == d)
             engine = fit_engine(train, feats, levels=LEVELS, seed=seed)
-            tp = decide_gain(ev, engine, margin) if policy == "gain" else decide(ev, engine, margin)
+            if policy == "gain":
+                tp = decide_gain(ev, engine, margin)
+            elif policy == "budget":
+                tp = decide_budget(ev, engine, budget, level)
+            else:
+                tp = decide(ev, engine, margin)
             mx = ev["max_x"].fill_null(0.0).to_numpy()
             fx = ev["final_x"].fill_null(0.0).to_numpy()
             pnl = pnl_vectorized(tp.astype(float), mx, fx)
@@ -212,7 +290,18 @@ def evaluate(days: int, seeds: int, margin: float, out: Path, policy: str = "reg
         "daily": daily.tolist(),
         "calibration_day0": {str(k): v for k, v in calib.items()},
         "features": len(feats),
+        "budget": budget, "level": level,
     }
+    try:
+        from validation import deflated_check, pbo_cscv, stationary_bootstrap_sum
+
+        d0 = np.asarray(daily, dtype=float)
+        matrix = np.asarray([[r["pnl"] for r in rs] for rs in per_seed.values()], dtype=float)
+        res["bootstrap"] = stationary_bootstrap_sum(d0)
+        res["pbo"] = pbo_cscv(matrix)
+        res["deflated"] = deflated_check(matrix)
+    except Exception as exc:  # validation helpers are optional at runtime
+        res["validation_error"] = f"{type(exc).__name__}: {exc}"
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(res, indent=2))
     print(f"policy={policy} seeds={seeds} mean={res['seed_mean']:+.2f} sd={res['seed_sd']:.2f} "
@@ -222,17 +311,23 @@ def evaluate(days: int, seeds: int, margin: float, out: Path, policy: str = "reg
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--build-rosters", action="store_true")
     ap.add_argument("--build", action="store_true")
+    ap.add_argument("--rebuild", action="store_true")
     ap.add_argument("-w", "--workers", type=int, default=min(4, os.cpu_count() or 4))
     ap.add_argument("--days", type=int, default=14)
     ap.add_argument("--seeds", type=int, default=3)
     ap.add_argument("--margin", type=float, default=0.25)
-    ap.add_argument("--policy", choices=("regressor", "gain"), default="regressor")
+    ap.add_argument("--policy", choices=("regressor", "gain", "budget"), default="regressor")
+    ap.add_argument("--budget", type=int, default=1)
+    ap.add_argument("--level", type=float, default=5.0)
     ap.add_argument("--out", type=Path, default=REPO / "scratch" / "full_pipeline_result.json")
     args = ap.parse_args(argv)
+    if args.build_rosters:
+        build_rosters(args.workers)
     if args.build:
-        build_all(args.workers)
-    evaluate(args.days, args.seeds, args.margin, args.out, args.policy)
+        build_all(args.workers, args.rebuild)
+    evaluate(args.days, args.seeds, args.margin, args.out, args.policy, args.budget, args.level)
     return 0
 
 
