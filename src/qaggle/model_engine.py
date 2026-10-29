@@ -10,7 +10,11 @@ level.  It combines, for every level ``L`` in ``levels``:
   predictions clipped to ``[-1, L - 1.3]``;
 * Platt calibration of each reach probability, fitted on a caller-supplied
   calibration frame (by default the last 20% of days in ``train_df``), then
-  made monotone non-increasing across levels with a cumulative minimum.
+  made monotone non-increasing across levels with a cumulative minimum;
+* a calibrated abstention head, fitted on a trailing calibration frame, that
+  predicts ``P(reach of the level a policy selects)`` from rank-transformed
+  per-level probabilities plus the two strongest raw features (by
+  calibration-day AUC) and gates takes at a fixed threshold.
 
 Expected value per level uses the competition payoff::
 
@@ -32,16 +36,30 @@ calibration_frame=None)``
     Return a Polars frame with ``p_<L>``, ``ev_<L>`` per level plus
     ``best_level``, ``best_ev`` and ``take`` (``best_ev > 0``).
 
-``decide(df, engine, margin)``
-    Return an integer NumPy array of ``tp`` values (``0`` or a level) where a
-    token is taken only if its ``best_ev`` strictly exceeds ``margin``.
+``fit_abstention(engine, calib_df)``
+    Fit the abstention head on a labelled calibration frame (trailing days).
+    Returns an :class:`AbstentionHead` whose ``threshold`` is the
+    calibration-day median abstention probability, so the calibration-day
+    take-rate is halved relative to the ungated policy (the "budget-matching"
+    gate, kept deliberately simple).
+
+``abstention_scores(engine, head, df, pred=None)``
+    Return ``{level: abstention_p}`` calibrated probabilities per level.
+
+``decide(df, engine, margin, abstention=None, min_abstain_p=0.0)``
+    Return integer ``tp`` values as before; when ``abstention`` is given a
+    take additionally requires ``abstention_p > max(threshold,
+    min_abstain_p)``.  ``abstention=None`` (or a head that was never fitted)
+    is the identity -- no gate.
 
 ``calibration_report(engine, df)``
     Return ``{level: {brier, slope, intercept, n, base_rate}}`` for ``df``.
 
 Design constraints: no test-time fitting, no ``scale_pos_weight``, no
-quantile/rank cuts, fixed seeds and rounds, so the same seed reproduces
-identical predictions.
+absolute-probability or rank cuts inside the engine itself, fixed seeds and
+rounds, so the same seed reproduces identical predictions.  Ranking/quantile
+thresholds and per-day take budgets live in the *policy layer*
+(``tools/eval/full_pipeline.py``), never here.
 """
 
 from __future__ import annotations
@@ -53,6 +71,7 @@ import numpy as np
 import polars as pl
 from scipy.optimize import minimize
 from scipy.special import expit
+from scipy.stats import rankdata
 
 FEE: float = 0.3
 LOSS_FLOOR: float = -1.0
@@ -65,6 +84,10 @@ CLF_ROUNDS: int = 300
 REG_ROUNDS: int = 300
 NUM_THREADS: int = 4
 
+ABSTENTION_SEED: int = 7
+ABSTENTION_L2: float = 1.0
+ABSTENTION_TOP_K: int = 2
+
 
 @dataclass(frozen=True)
 class ModelEngine:
@@ -75,6 +98,36 @@ class ModelEngine:
     classifiers: dict[float, object]
     miss_models: dict[float, object]
     platt: dict[float, tuple[float, float]]
+    seed: int
+
+
+@dataclass(frozen=True)
+class LevelAbstention:
+    """One calibrated logistic gate for a single reach level."""
+
+    level: float
+    feature_cols: tuple[str, ...]
+    coefs: np.ndarray
+    intercept: float
+    center: np.ndarray
+    scale: np.ndarray
+    platt: tuple[float, float]
+
+
+@dataclass(frozen=True)
+class AbstentionHead:
+    """Per-level abstention gates fitted on a trailing calibration frame.
+
+    ``threshold`` is the median calibration-day abstention probability over
+    tokens selected by the engine's own EV rule; a take must clear it (or the
+    ``min_abstain_p`` floor, whichever is higher), halving the calibration-day
+    take-rate in the spirit of a fixed take budget without looking at the
+    eval day.
+    """
+
+    levels: tuple[float, ...]
+    heads: dict[float, LevelAbstention]
+    threshold: float
     seed: int
 
 
@@ -353,12 +406,27 @@ def predict(engine: ModelEngine, df: pl.DataFrame) -> pl.DataFrame:
     return pl.DataFrame(out)
 
 
-def decide(df: pl.DataFrame, engine: ModelEngine, margin: float) -> np.ndarray:
-    """Return integer tp values: 0 when ``best_ev <= margin`` else best level."""
+def decide(
+    df: pl.DataFrame,
+    engine: ModelEngine,
+    margin: float,
+    abstention: AbstentionHead | None = None,
+    min_abstain_p: float = 0.0,
+) -> np.ndarray:
+    """Return integer tp values: 0 when ``best_ev <= margin`` else best level.
+
+    With ``abstention`` fitted, a take additionally requires the calibrated
+    abstention probability of the selected level to exceed
+    ``max(head.threshold, min_abstain_p)``.  ``abstention=None`` is the
+    identity (no gate).
+    """
     pred = predict(engine, df)
     best_ev = pred["best_ev"].to_numpy()
     best_level = pred["best_level"].to_numpy()
     take = best_ev > float(margin)
+    if abstention is not None:
+        scores = abstention_scores(engine, abstention, df, pred=pred)
+        take &= abstention_pass(abstention, scores, best_level, min_abstain_p)
     return np.where(take, best_level, 0.0).astype(np.int64)
 
 
@@ -379,3 +447,193 @@ def calibration_report(engine: ModelEngine, df: pl.DataFrame) -> dict[float, dic
             "base_rate": float(y.mean()) if y.size else float("nan"),
         }
     return report
+
+
+def auc_score(scores: np.ndarray, y: np.ndarray) -> float:
+    """Mann-Whitney AUC with average-rank tie handling; NaN iff no positives."""
+    y = np.asarray(y, dtype=np.int32)
+    n1 = int(y.sum())
+    n0 = y.size - n1
+    if n1 == 0 or n0 == 0:
+        return float("nan")
+    ranks = rankdata(np.asarray(scores, dtype=np.float64), method="average")
+    return float((ranks[y == 1].sum() - n1 * (n1 + 1) / 2.0) / (n1 * n0))
+
+
+def _rank_cols(p_matrix: np.ndarray) -> np.ndarray:
+    """Per-column in-frame rank scaled to (0, 1): rank/(n+1). Deterministic."""
+    n = p_matrix.shape[0]
+    out = np.empty_like(p_matrix, dtype=np.float64)
+    for j in range(p_matrix.shape[1]):
+        out[:, j] = rankdata(p_matrix[:, j], method="average") / (n + 1.0)
+    return out
+
+
+def _multivariate_logistic_fit(
+    X: np.ndarray, y: np.ndarray, l2: float = ABSTENTION_L2
+) -> tuple[np.ndarray, float]:
+    """Logistic regression on standardised features via L-BFGS-B (no RNG)."""
+    d = X.shape[1]
+    if y.size < 2 * MIN_CAL_ROWS or np.unique(y).size < 2:
+        rate = float(np.clip(y.mean() if y.size else 0.5, EPS, 1.0 - EPS))
+        return np.zeros(d), float(np.log(rate / (1.0 - rate)))
+
+    def objective(theta: np.ndarray) -> tuple[float, np.ndarray]:
+        eta = np.clip(X @ theta[:-1] + theta[-1], -30.0, 30.0)
+        mu = expit(eta)
+        nll = np.sum(np.logaddexp(0.0, eta) - y * eta) + 0.5 * l2 * np.sum(theta[:-1] ** 2)
+        grad = np.concatenate([(mu - y) @ X - l2 * theta[:-1], [np.sum(mu - y)]])
+        return float(nll), grad
+
+    result = minimize(
+        objective,
+        np.zeros(d + 1),
+        jac=True,
+        method="L-BFGS-B",
+        options={"maxiter": 300},
+    )
+    if not np.isfinite(result.x).all():
+        return np.zeros(d), float(np.log(np.clip(y.mean(), EPS, 1.0 - EPS) / (1.0 - np.clip(y.mean(), EPS, 1.0 - EPS))))
+    return np.asarray(result.x[:-1], dtype=np.float64), float(result.x[-1])
+
+
+def _standardize(X: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    center = np.nanmean(X, axis=0)
+    scale = np.nanstd(X, axis=0)
+    center = np.where(np.isfinite(center), center, 0.0)
+    scale = np.where(np.isfinite(scale) & (scale > 0), scale, 1.0)
+    Xs = (X - center) / scale
+    Xs[~np.isfinite(Xs)] = 0.0
+    return Xs, center, scale
+
+
+def _top2_raw_features(
+    X_raw: np.ndarray, names: tuple[str, ...], y: np.ndarray
+) -> tuple[str, ...]:
+    aucs = [(auc_score(X_raw[:, j], y), names[j]) for j in range(len(names))]
+    aucs = [a for a in aucs if np.isfinite(a[0])]
+    aucs.sort(key=lambda t: (-t[0], t[1]))
+    return tuple(name for _, name in aucs[:ABSTENTION_TOP_K])
+
+
+def fit_abstention(
+    engine: ModelEngine,
+    calib_df: pl.DataFrame,
+    seed: int | None = None,
+    pred: pl.DataFrame | None = None,
+) -> AbstentionHead:
+    """Fit calibrated per-level abstention gates on a labelled calibration frame.
+
+    ``calib_df`` must contain labelled rows (``max_x``) strictly from
+    calibration days -- never the evaluation day.  For each level the gate is
+    a logistic classifier on rank-transformed per-level probabilities plus the
+    two strongest raw features (calibration-day AUC), Platt-calibrated on the
+    same frame.  The final ``threshold`` is the median calibrated
+    abstention probability over tokens selected by the engine's EV rule.
+    Deterministic: dense optimiser from a zero start, fixed seed arg.
+    """
+    if seed is None:
+        seed = ABSTENTION_SEED
+    if "day" not in calib_df.columns:
+        raise ValueError("calib_df needs a 'day' column")
+    if calib_df.height < 2 * MIN_CAL_ROWS:
+        raise ValueError(f"calib_df too small: {calib_df.height} rows")
+    if pred is None:
+        pred = predict(engine, calib_df)
+
+    mx, _ = _labels(calib_df)
+    p_matrix = np.column_stack(
+        [pred[f"p_{_level_tag(level)}"].to_numpy() for level in engine.levels]
+    )
+    rank_p = _rank_cols(p_matrix)
+    raw_matrix = _matrix(calib_df, engine.feature_cols)
+    raw_names = tuple(engine.feature_cols)
+
+    heads: dict[float, LevelAbstention] = {}
+    for i, level in enumerate(engine.levels):
+        y = (mx >= level).astype(np.float64)
+        top_cols = _top2_raw_features(raw_matrix, raw_names, y)
+        raw = raw_matrix[:, [raw_names.index(c) for c in top_cols]].astype(np.float64)
+        raw = np.nan_to_num(raw, nan=0.0, posinf=0.0, neginf=0.0)
+        raw_s, center, scale = _standardize(raw)
+        X = np.column_stack([rank_p, raw_s])
+        coefs, intercept = _multivariate_logistic_fit(X, y)
+        p_gate = expit(np.clip(X @ coefs + intercept, -30.0, 30.0))
+        platt = _platt_fit(p_gate, y)
+        heads[level] = LevelAbstention(
+            level=level,
+            feature_cols=top_cols,
+            coefs=coefs,
+            intercept=float(intercept),
+            center=center,
+            scale=scale,
+            platt=platt,
+        )
+
+    scores = abstention_scores(engine, AbstentionHead(
+        levels=engine.levels, heads=heads, threshold=0.5, seed=int(seed)
+    ), calib_df, pred=pred)
+    selected = pred["best_level"].to_numpy()
+    abst_sel = np.empty(calib_df.height)
+    for level in engine.levels:
+        sel = selected == float(level)
+        abst_sel[sel] = scores[level][sel]
+    threshold = float(np.median(abst_sel)) if abst_sel.size else 0.5
+    return AbstentionHead(
+        levels=engine.levels,
+        heads=heads,
+        threshold=threshold,
+        seed=int(seed),
+    )
+
+
+def abstention_scores(
+    engine: ModelEngine,
+    head: AbstentionHead,
+    df: pl.DataFrame,
+    pred: pl.DataFrame | None = None,
+) -> dict[float, np.ndarray]:
+    """Calibrated per-level abstention probabilities for every row of ``df``."""
+    if pred is None:
+        pred = predict(engine, df)
+    p_matrix = np.column_stack(
+        [pred[f"p_{_level_tag(level)}"].to_numpy() for level in engine.levels]
+    )
+    rank_p = _rank_cols(p_matrix)
+    raw_matrix = _matrix(df, engine.feature_cols)
+    out: dict[float, np.ndarray] = {}
+    for level in engine.levels:
+        la = head.heads[level]
+        raw_cols = [engine.feature_cols.index(c) for c in la.feature_cols]
+        raw = raw_matrix[:, raw_cols].astype(np.float64)
+        raw = (np.nan_to_num(raw, nan=0.0, posinf=0.0, neginf=0.0) - la.center) / la.scale
+        raw[~np.isfinite(raw)] = 0.0
+        X = np.column_stack([rank_p, raw])
+        z = expit(np.clip(X @ la.coefs + la.intercept, -30.0, 30.0))
+        out[level] = np.clip(_platt_apply(z, la.platt), 0.0, 1.0)
+    return out
+
+
+def abstention_pass(
+    head: AbstentionHead,
+    scores: dict[float, np.ndarray],
+    selected_levels: np.ndarray,
+    min_abstain_p: float = 0.0,
+) -> np.ndarray:
+    """Boolean mask: take allowed only where abstention_p clears the gate.
+
+    The gate is ``max(head.threshold, min_abstain_p)`` -- the fixed
+    calibration-day median, overridable upward by an absolute floor that is
+    set before the eval day is scored.
+    """
+    if head.heads == {}:
+        return np.ones(bool(selected_levels.size))
+    gate = head.threshold if float(min_abstain_p) <= 0.0 else max(head.threshold, float(min_abstain_p))
+    n = len(selected_levels)
+    ap = np.full(n, np.nan)
+    for level in head.levels:
+        sel = selected_levels == float(level)
+        ap[sel] = scores[level][sel]
+    if np.isnan(ap).any():
+        raise ValueError("selected level has no abstention scores")
+    return ap > gate
