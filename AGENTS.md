@@ -114,6 +114,7 @@ at most one final smoke test that the notebook produces a valid file in the real
 - When uploading a new verified version to the Telegram bot, always send `/use <version>` (e.g. `/use v3`); otherwise the bot continues running the previously pinned version.
 - A config chosen on the most recent fold window must be re-run on a disjoint earlier window before promotion: the same settings scored +5.71 on 2026-10-11..10-26 and -14.35 on 2026-09-25..10-10.
 - `tools/eval/wf_fast.py --quantile` is illegal (the threshold came from the evaluation day's own scores). Use `tools/eval/wf_rep.py` / `wf_stage2.py`, which take thresholds from a trailing calibration slice.
+- Never use a per-day take cap ("buy the best N of the day"): Rules section 4 forbids it by name, because the selection ranks the evaluation day's own scores. `tools/eval/full_pipeline.py --policy budget` is guarded and may only be used to *measure* the violation.
 - Promotion requires `tools/checks/promotion_gate.py` to pass: positive total, ex-best-1-day >= 0, green *active* days >= 1/3, realised precision above the cold-day break-even, enough takes/hits, and out-of-sample replication.
 - Never fit a Platt scaler by least squares in probability space and apply it through a sigmoid:
   it collapses every calibrated probability to ~0.5 and makes EV policies select hopeless tokens.

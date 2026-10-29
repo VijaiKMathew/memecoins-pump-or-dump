@@ -54,3 +54,4 @@ frame layout, so deleting unrelated tokens changed the value (0.000123 vs 0.0028
 and `check_feature_invariance` failed. Fix: self-exclusion
 (`cum_sum() - own_term`) instead of `shift(1)`. Lesson: never use `shift` on
 tie-heavy event streams; use a per-row closed form.
+| F-22 | a per-day take cap offered as an abstention policy | `--policy budget` takes the top-N tokens of the day by the day's own scores, and its docstring called that "the legal form of abstention" | Rules section 4 forbids it by name ("buy the best N of the day", "a cap on buys per day"): the selection ranks the evaluation day's own scores, so a token's tp changes when other tokens are removed | `decide_budget` now refuses unless `allow_illegal=True` / `--i-know-budget-is-illegal` is passed; it exists only to measure the violation (EXP-012), never to produce a submission |

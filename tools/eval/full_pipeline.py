@@ -223,12 +223,28 @@ def decide_gain(ev: pl.DataFrame, engine, margin: float) -> np.ndarray:
     return np.where(best > margin, np.array(levels)[j], 0.0).astype(np.int64)
 
 
-def decide_budget(ev: pl.DataFrame, engine, budget: int, level: float) -> np.ndarray:
-    """Fixed per-day take budget: top-``budget`` tokens by ``p_<level>``.
+def decide_budget(ev: pl.DataFrame, engine, budget: int, level: float,
+                  allow_illegal: bool = False) -> np.ndarray:
+    """ILLEGAL per-day take budget: top-``budget`` tokens of that day by ``p_<level>``.
 
-    An absolute count chosen before seeing the day is a fixed policy, not a
-    test-day rank quantile; it is the legal form of abstention used here.
+    The competition's Rules section 4 ("one token, one decision") forbids exactly
+    this: "Buy the best N of the day, a quantile or a rank of the test scores, a cap on
+    buys per day" all use tokens that migrated later in the day, so a token's ``tp``
+    would change when those tokens are removed from the file. The count being fixed in
+    advance does not make the *selection* legal - the ranking is still taken over the
+    evaluation day's own scores.
+
+    Kept only so the violation can be measured (EXP-012). It refuses to run unless the
+    caller passes ``allow_illegal=True``; nothing may be submitted from it.
     """
+    if not allow_illegal:
+        raise ValueError(
+            "decide_budget violates the competition's one-token-one-decision rule "
+            "(Rules section 4: 'buy the best N of the day' / 'a cap on buys per day' are "
+            "forbidden because the selection ranks the evaluation day's own scores). "
+            "Use a per-token threshold instead. Pass allow_illegal=True only to measure "
+            "the violation, never to produce a submission."
+        )
     from qaggle.model_engine import predict
 
     pred = predict(engine, ev)
@@ -240,7 +256,8 @@ def decide_budget(ev: pl.DataFrame, engine, budget: int, level: float) -> np.nda
 
 
 def evaluate(days: int, seeds: int, margin: float, out: Path, policy: str = "regressor",
-             budget: int = 1, level: float = 5.0) -> dict:
+             budget: int = 1, level: float = 5.0,
+             allow_illegal_budget: bool = False) -> dict:
     from qaggle.model_engine import calibration_report, decide, fit_engine
 
     df = load_full()
@@ -263,7 +280,8 @@ def evaluate(days: int, seeds: int, margin: float, out: Path, policy: str = "reg
             if policy == "gain":
                 tp = decide_gain(ev, engine, margin)
             elif policy == "budget":
-                tp = decide_budget(ev, engine, budget, level)
+                tp = decide_budget(ev, engine, budget, level,
+                                   allow_illegal=allow_illegal_budget)
             else:
                 tp = decide(ev, engine, margin)
             mx = ev["max_x"].fill_null(0.0).to_numpy()
@@ -319,6 +337,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--seeds", type=int, default=3)
     ap.add_argument("--margin", type=float, default=0.25)
     ap.add_argument("--policy", choices=("regressor", "gain", "budget"), default="regressor")
+    ap.add_argument("--i-know-budget-is-illegal", action="store_true",
+                    help="required to run --policy budget: it breaks the one-token-one-decision rule")
     ap.add_argument("--budget", type=int, default=1)
     ap.add_argument("--level", type=float, default=5.0)
     ap.add_argument("--out", type=Path, default=REPO / "scratch" / "full_pipeline_result.json")
@@ -327,7 +347,8 @@ def main(argv: list[str] | None = None) -> int:
         build_rosters(args.workers)
     if args.build:
         build_all(args.workers, args.rebuild)
-    evaluate(args.days, args.seeds, args.margin, args.out, args.policy, args.budget, args.level)
+    evaluate(args.days, args.seeds, args.margin, args.out, args.policy, args.budget, args.level,
+             allow_illegal_budget=args.i_know_budget_is_illegal)
     return 0
 
 
