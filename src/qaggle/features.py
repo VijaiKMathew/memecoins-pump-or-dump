@@ -219,6 +219,11 @@ def hawkes_feats(pumpfun: pl.DataFrame, pumpswap: pl.DataFrame) -> pl.DataFrame:
     if ev.height == 0:
         return pl.DataFrame({"mint": pl.Series([], dtype=pl.String)})
 
+    # Causality: the snapshot is at DECISION_TS_REL, so every event after it is
+    # future information. Without this filter `_lag > 0` makes the kernel
+    # exp(+beta*lag) *grow* on post-decision trades and the feature is neither
+    # future-invariant (check_feature_invariance) nor legal under the rules.
+    ev = ev.filter(pl.col("ts_rel") <= DECISION_TS_REL)
     ev = ev.sort(["mint", "ts_rel"], maintain_order=True)
     ev = ev.with_columns(
         (pl.col("ts_rel") - DECISION_TS_REL).alias("_lag"),
@@ -236,8 +241,9 @@ def hawkes_feats(pumpfun: pl.DataFrame, pumpswap: pl.DataFrame) -> pl.DataFrame:
         )
 
     decay_fast = (pl.col("_lag") * 0.15).exp()
+    _whale_term = decay_fast * pl.col("_is_whale_buy")
     ev = ev.with_columns(
-        (decay_fast * pl.col("_is_whale_buy")).cum_sum().over("mint").shift(1).fill_null(0.0).alias("_whale_pot_pre"),
+        (_whale_term.cum_sum().over("mint") - _whale_term).fill_null(0.0).alias("_whale_pot_pre"),
     )
 
     last = ev.group_by("mint", maintain_order=True).agg(
