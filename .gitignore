@@ -29,3 +29,6 @@ submissions/
 *.env
 .idea/
 .vscode/
+
+# Git worktrees (separate working trees, never committed)
+worktrees/
