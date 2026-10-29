@@ -51,17 +51,20 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--regime-adaptive", action="store_true",
                     help="scale threshold by causal trailing-24h vs 30d market hit rate (fixes F-26 dormancy)")
     ap.add_argument("--source", default="cache", choices=("cache", "fresh", "fresh30"),
-                    help="cache = the shared feature dataset; fresh = the rebuilt reputation frame")
+                    help="cache = the shared feature dataset; fresh = 69d rep frame; fresh30 = 30d-history rep frame")
     args = ap.parse_args(argv)
-    if args.source == "fresh":
-        df = pl.read_parquet(repo_root() / "data" / "processed" / "rep_clean.parquet")
+    if args.source in ("fresh", "fresh30"):
+        fname = "rep_clean_30dhist.parquet" if args.source == "fresh30" else "rep_clean.parquet"
+        src_path = repo_root() / "data" / "processed" / fname
+        df = pl.read_parquet(src_path)
         cre_path = repo_root() / "data" / "competition" / "pumpfun_token_creation.csv"
         if args.max_bundled_buys is not None and "bundled_buys_count" not in df.columns and cre_path.is_file():
             cre = pl.read_csv(cre_path, columns=["mint", "bundled_buys_count"]).unique(subset=["mint"])
             df = df.join(cre, on="mint", how="left")
-        print(f"source: fresh reputation frame, rows={len(df)}")
+        print(f"source: {args.source} ({src_path.name}), rows={len(df)}")
     else:
         df = load_dataset()
+        print(f"source: cache (features_30s.parquet), rows={len(df)}")
     mt = df["mt"].cast(pl.Int64).to_numpy()
     mx = df["max_x"].cast(pl.Float64).to_numpy()
     fx = df["final_x"].cast(pl.Float64).to_numpy()

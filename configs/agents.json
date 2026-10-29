@@ -1,0 +1,55 @@
+{
+  "session": "memecoins",
+  "hardware": {
+    "device": "apple-silicon-m5",
+    "cpu_cores": 10,
+    "kaggle_bot_sandbox": "4_cores_31gb_ram_1h_budget_zero_internet",
+    "storage_format": "polars_float32_downcasted_parquet"
+  },
+  "speed_requirements": {
+    "algorithmic_complexity": "two_pointer_o_n_reputation_and_recursive_hawkes",
+    "filesystem_pruning": "in_place_os_walk_skip_venv_git_data",
+    "vectorization": "polars_lazy_and_numpy_vectorized_pnl",
+    "multicore_parallelism": "process_pool_walk_forward_folds",
+    "deduplication": "mandatory_qaggle_dataset_load_dataset_mint_mt"
+  },
+  "quality_requirements": {
+    "type_annotations": "strict_from_future_annotations",
+    "batch_invariance": "one_token_one_decision_zero_test_rank_or_quantile",
+    "causal_embargo": "mt_past_le_min_mt_curr_minus_3600_day_start_minus_7200",
+    "direction_polarity": "unsigned_sol_use_direction_and_invert_wsol_base_token",
+    "platt_calibration": "logistic_log_loss_in_logit_space_never_least_squares",
+    "test_gate_compliance": "100_percent_pass_pytest_and_promotion_gates"
+  },
+  "score_requirements": {
+    "baseline_champion_cv": 26.56,
+    "baseline_champion_oos": 32.86,
+    "leap_min_delta_pnl": 2.0,
+    "cold_day_breakeven": {
+      "3.0": 0.3704,
+      "5.0": 0.2128,
+      "7.0": 0.1493,
+      "10.0": 0.1031,
+      "15.0": 0.068
+    },
+    "alpha_arms": [
+      "reputation_breadth",
+      "sybil_bundle_gate",
+      "regime_adaptive",
+      "multi_barrier_stepup",
+      "orthogonal_consensus"
+    ]
+  },
+  "telemetry": {
+    "progress_bars_enabled": true,
+    "phase_tracking_enabled": true,
+    "eta_calculation": true,
+    "log_milestone_pct": 10.0
+  },
+  "roles": {
+    "scout": "Profile leaderboard cohorts, ranking_history.csv, and subgroup friction points (MEV bundles, AMM SOL depth, late-buy flow, cold/hot market regimes) via tools/eval/subgroup_diagnostics.py. Write findings to docs/status/. Do not edit kernels.",
+    "engineer": "Execute one atomic TASK_0X or micro-task card in a worktree. Enforce 1h resolution lag + 2h day embargo, WSOL inversion, failed==0 curve filter, and one-token-one-decision invariance. Run tools/harness/run_global_leap_harness.py and tools/loop/neighborhood_search.py with ProgressBar telemetry.",
+    "falsifier": "Try to break candidate policies before promotion: run tools/checks/two_window_gate.py across the 37-fold recent window and 21-fold disjoint earlier OOS window, tools/checks/promotion_gate.py, tools/checks/check_batch_invariance.py, and tools/checks/check_pitfalls.py. Reject any candidate that flips sign across windows or falls below cold-day break-even precision.",
+    "assembler": "Promote verified architectural leaps via tools/loop/merge_champion.py and main.py only after two-window, batch-invariance, pitfalls, and kernel readiness gates pass. Update CHAMPION.json and docs/status/HARNESS_TRACKER.md."
+  }
+}

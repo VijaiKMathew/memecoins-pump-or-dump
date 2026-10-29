@@ -55,7 +55,7 @@ Refresh with: `kaggle competitions leaderboard memecoins-pump-or-dump --download
   * At `tp = 5`, payoff per hit is `+3.70`, miss is floored at `-1.00`. Break-even precision is `21.28%`.
   * To get **+31.38** purely at `tp = 5`, a model needs ~10-12 hits with precision > 35% across 25-30 takes, or ~18-20 hits across 40 takes.
   * At higher barriers (`tp = 7` to `10`), hit payoff increases to `+5.70` and `+8.70`. A single 10x hit yields `+8.70`, which can absorb 8 cold-token misses!
-  * **The Gold Medal Strategy:** Pair our ultra-selective causal reputation core (`rep_buyer_rate5 + 0.2*rep_best_buyer_rate5`, WF +26.56 / +32.86) with dynamic regime-adaptive sensitivity so that on active trading days the model executes 2-4 high-conviction trades across barrier targets `tp in {5, 7, 10}` instead of sitting dormant.
+  * **The Gold Medal Strategy:** Pair our ultra-selective causal reputation core (`rep_buyer_rate5 + 0.2*rep_best_buyer_rate5`, WF +25.56 / +26.46 current and +30.96 / +31.86 prior on the 30-day frame) with a *validated* second score so that active days produce 2-4 high-conviction trades instead of dormancy. The implemented regime-adaptive threshold is rejected (current 37d +10.24, prior +11.64, last 14d −1.30); a fitted continuation head is the only credible route to `tp > 5`.
   * Public notebooks cap at ~6.7–8 — the leaders' edge is selection volume with sustained precision, not unconditional gambling.
 
 ### 2026-10-28 · champion progression (EXP-009 → EXP-011)
@@ -65,16 +65,18 @@ intermediate table is kept in `EXPERIMENTS.md`. Current champion:
 
 | Policy | Walk-forward (37 folds) | Out-of-sample (21 folds) | Precision | LB | Status |
 |---|---:|---:|---:|---|---|
-| **EXP-011 `rep_buyer_rate5 + 0.2*rep_best_buyer_rate5`, top-0.2%, tp=5** | **+26.56** | **+32.86** | **23.6%** (bar 21.3%) | — | **champion** |
+| **EXP-011 `rep_buyer_rate5 + 0.2*rep_best_buyer_rate5`, top-0.2%, tp=5** | **+25.56** (prior +30.96) | **+26.46** (prior +31.86) | **23.29%** (prior 24.68%; bar 21.3%) | — | **champion (30-day frame)** |
 | EXP-010 same, bonus 0.1 | +31.26 | +32.16 | 25.0% | — | superseded (peak, not stable) |
 | EXP-009 plain `rep_buyer_rate5` | +20.11 | +17.31 | 23.9% | — | superseded |
 | EXP-008 two-stage / EV policies | −14.35 (OOS) | — | ≤17% | — | rejected |
 | all-zero | 0.0 | 0.0 | — | 0.00 (ref 57723410) | fallback |
 
-Champion kernel: `vijaikm/memecoins-early-buyer-reputation-policy` (v3, 46s in the Kaggle image).
+Champion kernel: `vijaikm/memecoins-early-buyer-reputation-policy` (**v4**, 50s in the Kaggle image).
 Last submission: ref `57763301` (2026-10-28 window), **0.00** — the policy took 0 of 320 tokens
 (day max 0.089 vs a 0.184 threshold) and has now taken nothing for six consecutive visible days:
-the early-buyer reputation distribution has been falling since 2026-10-23. That is the metric to
-watch before the freeze, and it is blocker **R1** in `docs/status/CURRENT_STATE.md`.
+the early-buyer reputation distribution has been falling since 2026-10-23. Recent walk-forward is
+**−1.20 over 28d** and **+0.70 over 14d** (4 takes, 1 hit). That is the metric to watch before
+the freeze, and it is blocker **R1** in `docs/status/CURRENT_STATE.md`. Revision 3 details:
+`docs/plans/TOP_50_LEADERBOARD_PLAN.md`.
 
 Authoritative snapshot: [`docs/status/CURRENT_STATE.md`](CURRENT_STATE.md).

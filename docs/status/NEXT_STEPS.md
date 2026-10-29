@@ -247,3 +247,15 @@ Ordered by expected value per hour. Every item states its exit criterion; nothin
 | P-08 | **Rotating-data guard in CI.** `test.csv`/`sample_submission.csv` go stale within a day (427 rows today vs 454 on 10-26); add an mtime check to `check_submission.py` that warns when the pair is older than the newest day tape. | stale row counts return `SubmissionStatus.ERROR` | warning fires on a stale fixture; test added |
 | P-09 | **`hawkes_*` regression test with ties.** F-21 was only caught by the tape-backed smoke test; add a synthetic all-ties fixture so the class of bug fails in milliseconds. | the real-data test is slow and skips when tapes are absent | new test fails on the old `shift(1)` code and passes on the fix |
 | P-10 | **Reconcile the concurrent session's uncommitted docs** (`AGENTS.md`, `CHAMPION.json`, `docs/status/*`, `SUBMISSIONS.md`). Attribute or drop; never commit as own work. | two sessions writing the same ledgers is the top operational risk (F-19) | working tree clean except explicitly-owned files |
+
+## Pending tasks (opened 2026-10-29, Revision 3 measurement audit)
+
+Source: `docs/plans/TOP_50_LEADERBOARD_PLAN.md` Revision 3 and `docs/status/EXPERIMENTS.md` EXP-015.
+
+| # | task | why | exit criterion |
+|---|---|---|---|
+| R3-1 | **Fix `wf_repcut.py --source fresh30`** to read `data/processed/rep_clean_30dhist.parquet` (or add `--rep-frame`), print the selected path, and test that the sources differ. | F-27: the flag is accepted but silently uses the cache; EXP-014's +23.86 is the cache, while the 30-day frame gives +25.56 / +26.46 current and +30.96 / +31.86 prior. | `--source fresh30` prints the 30-day path and reproduces both windows; a test fails on the old alias. |
+| R3-2 | **Re-run the bundle gate on the fixed 30-day source** through `two_window_gate` and `promotion_gate`. | Cached frame +32.46; 30-day frame +31.46 prior (+0.50) and +25.06 current (−0.50); it is a risk overlay (worst day −2.00), not alpha. | Written decision: optional risk gate or rejected; no promotion on the cached number. |
+| R3-3 | **Update `CHAMPION.json`** to +25.56 / +26.46 current (prior +30.96 / +31.86) on the 30-day frame and kernel v4. | The manifest still says +26.56 / +32.86 and v3. | One champion number and one window label across AGENTS, CURRENT_STATE, TRACKER, CHAMPION.json. |
+| R3-4 | **Keep `regime_adaptive` out of the kernel** and record the falsification. | It scored +10.24 current / +11.64 prior over 37 folds and −1.30 on the last 14 days, worse than fixed thresholding. | No kernel version ships the flag; the measurement is in EXPERIMENTS. |
+| R3-5 | **Register the 7 tree-search nodes** in `trials.jsonl` and add the tree search to the two-window protocol. | The bundle node is the only "leap" and only on the cached frame; unregistered trials inflate the multiple-comparison risk. | Every node has a config hash and a PBO/DSR checkpoint; no node promoted without both windows. |

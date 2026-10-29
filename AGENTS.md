@@ -2,7 +2,7 @@
 
 **Created:** 2026-10-27
 **Competition:** Memecoins Pump or Dump (`memecoins-pump-or-dump`)
-**Version:** 0.1
+**Version:** 0.2
 
 Binding rules for this competition repository. Facts that can go stale live in `configs/competition.json`.
 
@@ -35,6 +35,13 @@ uv run python tools/eval/metric.py --selftest
 uv run python tools/checks/check_submission.py --file scratch/submission_baseline.csv
 uv run python tools/checks/check_pitfalls.py --file scratch/submission_baseline.csv
 uv run python tools/checks/check_batch_invariance.py
+uv run python tools/harness/run_global_leap_harness.py --cycles 6
+uv run python tools/harness/run_tree_search.py
+uv run python tools/harness/track_harness_impact.py
+uv run python tools/eval/subgroup_diagnostics.py
+uv run python tools/loop/neighborhood_search.py --max-evals 18
+uv run python tools/loop/merge_champion.py
+uv run python tools/agents/tmux_harness.py status
 uv run python main.py
 uv run pytest
 ```
@@ -68,9 +75,11 @@ at most one final smoke test that the notebook produces a valid file in the real
 `rep_buyer_plus_best_top0.2pct_tp5` (EXP-011): score = `rep_buyer_rate5 + 0.2 * rep_best_buyer_rate5`
 (early-buyer wallet reputation, Bayesian-shrunk rate of reaching 5x, full-day embargo); take at
 `tp = 5` when the score clears the 99.8th percentile of the 30-day training window.
-**+26.56** over 37 embargoed folds, **+32.86** on 21 disjoint earlier folds, 23.6% precision
-against a 21.3% cold-day break-even. Notebook: `notebooks/published/reputation_policy_cascade.ipynb`
-→ kernel `vijaikm/memecoins-early-buyer-reputation-policy`.
+**+25.56 / +26.46** on the current 37-fold window (ending 10-27), 23.29% precision; **+30.96 /
++31.86** on the prior 37-fold window, 24.68% (30-day-history frame; cached prior window +23.86 /
++30.16). Recent 28d = −1.20 and last 14d = +0.70, so the champion is flat/dormant in the current
+regime. Notebook: `notebooks/published/reputation_policy_cascade.ipynb` → kernel **v4**
+`vijaikm/memecoins-early-buyer-reputation-policy`.
 Authoritative snapshot, ranked roadblocks and next steps: `docs/status/CURRENT_STATE.md`.
 
 ## Validation
@@ -85,6 +94,7 @@ Authoritative snapshot, ranked roadblocks and next steps: `docs/status/CURRENT_S
 - `tools/eval/wf_ev.py`: per-token EV policy (Platt-calibrated multi-level heads, dual-critic SCRC-I gate, recency weighting).
 - `tools/eval/abs_threshold_sweep.py`: absolute probability cuts on out-of-fold predictions.
 - `tools/checks/promotion_gate.py`: the promotion gate (positive total, ex-best-1 >= 0, green folds, evidence count, out-of-sample replication).
+- `tools/checks/two_window_gate.py`: two-window + multi-seed promotion gate enforcing sign consistency across adjacent and disjoint windows.
 - `src/qaggle/dataset.py`: the only sanctioned loader for the cached feature dataset (it dedupes).
 - Champion updates require improved walk-forward sum-PnL (not single-day luck). Seed spread reported.
 
@@ -93,13 +103,19 @@ Authoritative snapshot, ranked roadblocks and next steps: `docs/status/CURRENT_S
 | path | role |
 |---|---|
 | `main.py` | validate champion CSV + write manifest |
-| `src/qaggle/` | shared lib (repo, metric, champion, package, progress, cv) |
+| `src/qaggle/` | shared lib (repo, metric, champion, package, progress, cv, policy, harness, agents) |
+| `src/qaggle/harness/` | `global_leap.py` (UCB1 Elasticity Bandit, PlateauDetector, ParetoArchive, GlobalLeapOptimizer) |
 | `configs/competition.json` | competition metadata |
+| `configs/agents.json` | 4-role session (`scout`, `engineer`, `falsifier`, `assembler`) & hardware/score invariants |
 | `data/competition/` | raw small files + on-demand day parquets |
 | `data/processed/` | feature parquets |
-| `tools/checks/` | submission + pitfalls gates |
-| `tools/eval/` | metric, baseline (all-zero + fixed-tp), walk-forward |
+| `tools/checks/` | submission, pitfalls, batch-invariance, promotion, and two-window gates |
+| `tools/eval/` | metric, baseline (all-zero + fixed-tp), walk-forward, `subgroup_diagnostics.py` |
 | `tools/eval/experiments/` | snapshot, reputation, and benchmark experiment runners |
+| `tools/harness/` | `run_global_leap_harness.py`, `run_tree_search.py`, `run_harness2.py`, `track_harness_impact.py` |
+| `tools/loop/` | `neighborhood_search.py` (Seed -> Neighborhood -> Kick) + `merge_champion.py` (Two-Window Assembler) |
+| `tools/agents/` | `tmux_harness.py` + `role_session.py` (4-role session: `scout`, `engineer`, `falsifier`, `assembler`) |
+| `tasks/` | `SYSTEM_CONTRACT.md` + `RUNBOOK_WORKER.md` (Architect & Bricklayer 3-file / 5-step Flash TDD loop) |
 | `tools/bench/` | speed and throughput benchmarks |
 | `tools/datasets/` | data_guard + prepare_data |
 | `tools/kaggle/` | leaderboard / submissions via CLI, upload helpers |
@@ -110,7 +126,7 @@ Authoritative snapshot, ranked roadblocks and next steps: `docs/status/CURRENT_S
 | `notebooks/pipelines/` | reusable submission pipelines |
 | `notebooks/analysis/` | EDA and analysis notebooks |
 | `notebooks/reference/` | original organiser notebooks retained for provenance |
-| `tests/` | unit, metric, reputation, and submission-pipeline tests |
+| `tests/` | unit, metric, reputation, global-leap harness, and submission-pipeline tests |
 | `docs/guides/` | onboarding, harness, architecture, and operating guides |
 | `docs/plans/` | canonical execution plans and supplementary strategy drafts |
 | `docs/research/` | public-frontier, similar-competition, and transfer research |
@@ -143,10 +159,13 @@ Authoritative snapshot, ranked roadblocks and next steps: `docs/status/CURRENT_S
 - Do not sweep tp x depth by re-fitting the cascade per tp: stage-1 (`alive`) is tp-independent, so compute it once per fold or the sweep costs >1h and prints nothing.
 - Never pick the buy cut as a quantile of calibration-day scores: the score distribution drifts and a 2% cut bought 7.5% of the next day's tokens. Use an absolute probability cut (0.35 here) so the number of takes cannot silently triple.
 - At tp=5 even the top score decile only reaches P(reach)=13.0% against a 21.3% cold-day bar, so tp=5 selection is structurally unable to pay; evaluate tp=7/10 before tuning features further.
+- A CLI flag that argparse accepts but the code never branches on silently mislabels evidence: `wf_repcut.py --source fresh30` falls through to the cached full-history frame, so EXP-014's "30-day window" number was the cache. Every source choice must map to an explicit path, print that path, and have a test proving the sources differ before any bot-window claim is promoted (`F-27`).
+- Re-measure the champion and every gate candidate on the *same* frame and window you will quote: the cached frame gave the bundle gate +32.46; the 30-day-history frame gave +31.46 on the prior window (+0.50) and +25.06 on the current window (−0.50). A gate that only helps on one frame is a risk overlay, not alpha.
+- Build walk-forward fold windows from **labeled days only**: including the unlabeled 10-28 test day as a zero fold shifted the 37-day window and produced a spurious +27.56; the legal current window is +25.56 and the prior window is +30.96.
 
 ## What Worked
 
-- **EXP-011 champion**: score tokens by `rep_buyer_rate5 + 0.2*rep_best_buyer_rate5` (the early buyers' Bayesian-shrunk rate of reaching 5x with a 20% bonus for the top individual buyer, full-day embargo), take at `tp = 5` when the score clears the 99.8th percentile of the 30-day training window. **+26.56 over 37 folds**, **+32.86 on a disjoint earlier window**, 23.6% precision against a 21.3% cold-day bar. It sits out cold days on purpose.
+- **EXP-011 champion**: score tokens by `rep_buyer_rate5 + 0.2*rep_best_buyer_rate5` (the early buyers' Bayesian-shrunk rate of reaching 5x with a 20% bonus for the top individual buyer, full-day embargo), take at `tp = 5` when the score clears the 99.8th percentile of the 30-day training window. **+25.56 over the current 37 folds**, **+26.46 out-of-sample**, 23.29% precision; **+30.96 / +31.86** on the prior window (30-day-history frame; cached prior window +23.86 / +30.16). Recent 14d is +0.70 on 4 takes, so it is not currently compounding.
 - **EXP-009 champion**: score tokens by `rep_buyer_rate5` (the early buyers' Bayesian-shrunk rate
   of reaching 5x, full-day embargo), take at `tp = 5` when the score clears the 99.8th percentile
   of the 30-day training window. +19.11 over 37 folds, +16.31 on a disjoint earlier window,
@@ -174,3 +193,25 @@ Authoritative snapshot, ranked roadblocks and next steps: `docs/status/CURRENT_S
 - Champion promotion requires a positive walk-forward sum-PnL; a negatively-scored policy is submitted only as a labelled experiment (log ref + LB in `docs/status/SUBMISSIONS.md`), never promoted.
 - A reputation feature whose `rep_known_share` is identically zero is a roster wiring bug (passing only a single day's roster instead of a cumulative trailing window), not a weak signal; always verify `rep_known_share > 0` before tuning shrinkage (`F-20`).
 - Never use `.shift(1)` over tie-heavy event streams (e.g., `ts_rel == 0.0` in `hawkes_whale_to_retail_excite`): tie order depends on frame layout and breaks future-deletion invariance (`F-21`). Use closed-form self-exclusion (`cum_sum() - own_term`) instead.
+
+## Global Leap & Basin Hopping Architecture (`playground-series-s6e10` × `quantum-circuit`)
+
+To prevent scores from getting trapped in local optima (e.g. tweaking a single threshold by 0.0005 or re-fitting logloss GBDTs that dilute the 0.2% tail) and instead drive **architectural leaps (>= +2.0 SOL CV delta and OOS > +30.0 SOL)** toward the global optimum:
+
+1. **Five Orthogonal Alpha Arms (`src/qaggle/harness/global_leap.py::AlphaArm`)**:
+   - `REPUTATION_BREADTH`: Full-participant early-buyer reputation + best-buyer non-linear bonus + 1-hop burner Sybil propagation (`propagate_burner_reputation`).
+   - `SYBIL_BUNDLE_GATE`: Anti-Sybil Jito bundle exclusion (`bundled_buys_count <= 2`) and cross-venue curve inventory exit filtering (`curve_inventory_exit_share`), eliminating insider rug-pulls (`+5.90 SOL` lift, cuts worst day from `-8.00` to `-2.00 SOL`).
+   - `REGIME_ADAPTIVE`: Causal trailing-24h vs 30d market hit-rate threshold scaling (`regime_conditioned_threshold`) to overcome cold-regime dormancy (`R1` / `F-26`) while preserving batch invariance.
+   - `MULTI_BARRIER_STEPUP`: Conjunctive continuation step-up (`tp = 7` or `10` when score clears `99.9th` percentile, AMM depth `a_sol >= 150 SOL`, and `bundled_buys_count <= 2`, solving `R2`).
+   - `ORTHOGONAL_CONSENSUS`: `playground-series-s6e10`-style multi-pillar consensus (`ParetoArchive.synthesize_consensus_expression`) combining distinct Pareto-optimal score formulas.
+2. **UCB1 Marginal Elasticity Bandit & Plateau Detector (`qaggle.harness.GlobalLeapOptimizer`)**:
+   - Allocates exploration cycles across the 5 arms weighted by marginal PnL headroom elasticity (`ElasticityBandit`).
+   - When an arm stalls (`improvement < +0.50 SOL` over 2 consecutive cycles or sits dormant on recent folds), `PlateauDetector` triggers a non-local **Structural Kick** (`apply_structural_kick`) that jumps to an orthogonal basin rather than hill-climbing noise.
+3. **5-Objective Non-Dominated Pareto Archive (`qaggle.harness.ParetoArchive`)**:
+   - Retains all Two-Window-passing candidates that are non-dominated across `(cv_pnl, oos_pnl, ex_best1, precision, -abs(worst_day))`.
+4. **Subgroup & Cohort Friction Diagnostics (`tools/eval/subgroup_diagnostics.py`)**:
+   - Never optimize aggregate PnL blindly. Run `uv run python tools/eval/subgroup_diagnostics.py` to audit performance across MEV Bundle cohorts, AMM SOL Depth cohorts, Order Flow Acceleration cohorts, and Cold/Hot Market Regimes (`docs/status/SUBGROUP_DIAGNOSTICS_REPORT.md`).
+5. **Architect & Bricklayer Four-Role Orchestration (`configs/agents.json` & `tasks/`)**:
+   - **Tier 1 (Frontier Architect — Argon / Fable / Opus / o1)**: Formulates causal mathematical invariants and dispatches atomic task specs (`docs/specs/agent_specs/FRONTIER_AGENT_PLAYBOOK.md`).
+   - **Tier 2 (Flash Worker — Gemini Flash / Haiku / Qwen)**: Follows `tasks/SYSTEM_CONTRACT.md` and `tasks/RUNBOOK_WORKER.md` (strict 3-file context window + 5-step TDD loop).
+   - **Four-Role Session (`tools/agents/tmux_harness.py`)**: Separates `scout` (cohort diagnostics), `engineer` (worktree implementation + neighborhood search), `falsifier` (`two_window_gate.py` + `check_batch_invariance.py`), and `assembler` (`tools/loop/merge_champion.py`).

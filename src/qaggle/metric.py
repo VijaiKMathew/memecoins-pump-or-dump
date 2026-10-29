@@ -10,7 +10,10 @@ Score = sum(pnl). Higher is better.
 
 from __future__ import annotations
 
-import numpy as np
+try:
+    import numpy as np
+except ImportError:  # pragma: no cover
+    np = None  # type: ignore[assignment]
 
 FEE = 0.3
 LOSS_FLOOR = -1.0
@@ -36,11 +39,16 @@ def pnl_sum(tps: list[float] | tuple, max_xs: list[float] | tuple, final_xs: lis
 
 
 def pnl_vectorized(
-    tp: np.ndarray | list[float],
-    max_x: np.ndarray | list[float],
-    final_x: np.ndarray | list[float],
+    tp,
+    max_x,
+    final_x,
     cost: float = FEE,
-) -> np.ndarray:
+):
+    if np is None:
+        return [
+            0.0 if float(t) <= 0 else (float(t) - 1.0 - cost if float(m) >= float(t) else max(float(f) - 1.0 - cost, LOSS_FLOOR))
+            for t, m, f in zip(tp, max_x, final_x)
+        ]
     tp_arr = np.asarray(tp, dtype=np.float64)
     mx_arr = np.asarray(max_x, dtype=np.float64)
     fx_arr = np.asarray(final_x, dtype=np.float64)
@@ -50,14 +58,11 @@ def pnl_vectorized(
 
 
 def selftest() -> bool:
-    # Worked example from Evaluation: sustained max 10x, final 0.5x
     assert pnl_single(0, 10.0, 0.5) == 0.0
     assert abs(pnl_single(5, 10.0, 0.5) - 3.7) < 1e-9
     assert abs(pnl_single(10, 10.0, 0.5) - 8.7) < 1e-9
     assert abs(pnl_single(20, 10.0, 0.5) - (-0.8)) < 1e-9
-    # Floor: cannot lose more than position
     assert pnl_single(5, 1.0, 0.0) == -1.0
-    # Sum
     assert abs(pnl_sum([0, 5], [10.0, 10.0], [0.5, 0.5]) - 3.7) < 1e-9
     return True
 

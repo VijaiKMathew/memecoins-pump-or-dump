@@ -79,6 +79,10 @@ Depending on how your shell or subagent runner invokes commands:
   uv run pytest
   uv run python tools/checks/check_submission.py --file scratch/submission_baseline.csv
   uv run python tools/checks/check_pitfalls.py --file scratch/submission_baseline.csv
+  uv run python tools/harness/run_global_leap_harness.py --cycles 6
+  uv run python tools/eval/subgroup_diagnostics.py
+  uv run python tools/loop/neighborhood_search.py --max-evals 18
+  uv run python tools/loop/merge_champion.py
   uv run python main.py
   ```
 - **Fallback (in subagent sandboxes where `uv` is not on the default `PATH`):**

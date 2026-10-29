@@ -26,12 +26,23 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-import numpy as np
-import pandas as pd
-import polars as pl
+try:
+    import numpy as np
+    import pandas as pd
+    import polars as pl
+except ImportError:  # pragma: no cover
+    np = None  # type: ignore[assignment]
+    pd = None  # type: ignore[assignment]
+    pl = None  # type: ignore[assignment]
 
 from qaggle.metric import pnl_vectorized
-from qaggle.reputation import DAY_EMBARGO_S, DAY_S, regime_conditioned_threshold
+
+try:
+    from qaggle.reputation import DAY_EMBARGO_S, DAY_S, regime_conditioned_threshold
+except ImportError:  # pragma: no cover
+    DAY_EMBARGO_S = 7200
+    DAY_S = 86400
+    regime_conditioned_threshold = None  # type: ignore[assignment]
 
 
 @dataclass(frozen=True)

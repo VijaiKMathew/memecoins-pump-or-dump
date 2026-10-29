@@ -132,9 +132,14 @@ def reputation_by_day(roster: pl.DataFrame, labels: pl.DataFrame, days: list[str
     for d in days:
         dt = datetime.strptime(d, "%Y-%m-%d").replace(tzinfo=timezone.utc)
         day_start_s = int(dt.timestamp())
-        # Enforce that only tokens migrating strictly before day_start - 7200 are used
-        # (guarantees resolution at least 1 hour before midnight, preventing unresolved leakage)
-        hist = labels.filter((pl.col("day") < d) & (pl.col("mt") <= day_start_s - DAY_EMBARGO_S))
+        min_time_s = day_start_s - ROSTER_HISTORY_DAYS * 86400
+        # Enforce that only tokens migrating within the 30-day rolling roster history
+        # and strictly before day_start - 7200 are used (prevents unresolved leakage)
+        hist = labels.filter(
+            (pl.col("day") < d)
+            & (pl.col("mt") >= min_time_s)
+            & (pl.col("mt") <= day_start_s - DAY_EMBARGO_S)
+        )
         prior5 = float((hist["max_x"] >= 5).mean()) if hist.height else 0.0
         j = (hist.join(roster.filter((pl.col("day") < d) & (pl.col("mt") <= day_start_s - DAY_EMBARGO_S) if "mt" in roster.columns else pl.col("day") < d), on="mint", how="inner")
              .with_columns((pl.col("max_x") >= 5).cast(pl.Int32).alias("hit5")))

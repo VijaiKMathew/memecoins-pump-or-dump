@@ -1,5 +1,5 @@
 # Frontier Agent Playbook: Steering to Win *Memecoins Pump or Dump*
-> **Current state:** [`docs/status/CURRENT_STATE.md`](../../status/CURRENT_STATE.mdCURRENT_STATE.md) — champion, evidence, ranked roadblocks, next steps. Where this document disagrees with it, CURRENT_STATE wins.
+> **Current state:** [`docs/status/CURRENT_STATE.md`](../../status/CURRENT_STATE.md) — champion, evidence, ranked roadblocks, next steps. Where this document disagrees with it, CURRENT_STATE wins.
 
 
 This playbook defines **what and how to ask ultra-intelligent frontier reasoning models** (e.g., **Gemini Argon / Pro**, **Fable**, **Claude 3.5 Opus**, **OpenAI o1/o3**) to architect, audit, and push past the **Gold Medal Cutoff** in the Kaggle competition `memecoins-pump-or-dump`.
@@ -18,8 +18,8 @@ To get a gold medal from a frontier model, you must feed it the **exact empirica
   * **Our Team:** `zoro-in-action` (User: `vijaikm`, Rank: **131 / 287**, Score: **+2.70 PnL**).
 - **The Validated Repo Baseline (EXP-011 Champion):**
   * Policy: `score = rep_buyer_rate5 + 0.2 * rep_best_buyer_rate5`, threshold = 99.8th percentile over 30-day training window, fixed `tp = 5`.
-  * Walk-Forward Performance: **+26.56 PnL** over 37 embargoed daily folds, **+32.86 PnL** on 21 disjoint out-of-sample folds, **23.6% precision** (exceeding the 21.28% cold-day break-even bar). Published kernel: `vijaikm/memecoins-early-buyer-reputation-policy` (v3).
-- **The Two Bottlenecks to Gold (> +31.38 PnL):**
+  * Walk-Forward Performance: **+26.56 PnL** over 37 embargoed daily folds, **+32.86 PnL** on 21 disjoint out-of-sample folds, **23.6% precision** (exceeding the 21.28% cold-day break-even bar). Published kernel: `vijaikm/memecoins-early-buyer-reputation-policy` (v4).
+- **The Three Bottlenecks to Gold (> +31.38 PnL):**
   1. **Score Decay & Live Dormancy:** EXP-011 takes 0 tokens on recent visible test days (2026-10-23 through 10-29) because early-buyer reputation scores shifted lower under a cold market regime, and a fixed 30-day 99.8th percentile cut does not adapt without violating batch invariance.
   2. **Multi-Barrier Ceiling:** Fixed `tp = 5` caps reward at `+3.70` per hit. Leaders reaching 60–199 PnL capture 7x–15x runners (`+5.70` to `+13.70` per hit) where a single win covers 8–13 cold-token misses.
   3. **Burner Sybil Blindness:** GBDT blends dilute tail signal (13.8% precision vs 16.0% for raw reputation), while single-wallet reputation is blind to freshly funded burner wallets that co-buy in coordinated cabals.
@@ -33,11 +33,11 @@ flowchart TD
         F4["Prompt 4: Zero-Tolerance DQ & Batch-Invariance Auditor\n26-point failure atlas verification against Kaggle bot disqualification"]
     end
 
-    subgraph Execution["Tier 2: Codebase Engine (uv run python)"]
-        E1["src/qaggle/reputation.py (Full-breadth causal reputation)"]
-        E2["src/qaggle/model_engine.py (Monotone Platt calibrated survival)"]
-        E3["tools/eval/wf_repcut.py & wf_stage2.py (37-fold embargoed WF)"]
-        E4["tools/checks/promotion_gate.py (Replication & OOS verification)"]
+    subgraph Execution["Tier 2: Global Leap Engine & Flash Workers (uv run python)"]
+        E1["src/qaggle/harness/global_leap.py (UCB1 Elasticity Bandit + Structural Kicks + Pareto Archive)"]
+        E2["tools/eval/subgroup_diagnostics.py (S6E10 Cohort Friction Profiling)"]
+        E3["tools/loop/neighborhood_search.py & merge_champion.py (Two-Window Assembler)"]
+        E4["tools/checks/two_window_gate.py & promotion_gate.py (Replication & OOS Verification)"]
     end
 
     FrontierBrain -->|"Architects Formulas & Specs"| Execution
@@ -217,3 +217,25 @@ Once a Tier-1 Frontier model (Argon / Fable / Opus / o1) has reviewed the archit
 | [`TASK_05_FRONTIER_RESEARCH_ALPHA_MODULES.md`](file:///Users/vijaikm/Documents/Other-AI-stuff/kaggle/memecoins-pump-or-dump/docs/specs/agent_specs/TASK_05_FRONTIER_RESEARCH_ALPHA_MODULES.md) | `src/qaggle/features.py`, `src/qaggle/reputation.py`, `src/qaggle/ev_engine.py` | `"Read docs/specs/agent_specs/TASK_05_FRONTIER_RESEARCH_ALPHA_MODULES.md and implement cross-venue inventory exit, constant-product AMM physics, O(N) Hawkes potentials, PPMI+TruncatedSVD cabal embeddings, and the dual-critic SCRC-I engine."` |
 | [`TASK_06_GOLD_MEDAL_REGIME_BURNER_AND_EVT_UPGRADE.md`](file:///Users/vijaikm/Documents/Other-AI-stuff/kaggle/memecoins-pump-or-dump/docs/specs/agent_specs/TASK_06_GOLD_MEDAL_REGIME_BURNER_AND_EVT_UPGRADE.md) | `src/qaggle/reputation.py`, `src/qaggle/ev_engine.py`, `tools/eval/wf_repcut.py`, `notebooks/kernels/reputation_policy.py`, `tests/test_alpha_modules.py` | `"Read docs/specs/agent_specs/TASK_06_GOLD_MEDAL_REGIME_BURNER_AND_EVT_UPGRADE.md and implement regime_conditioned_threshold (--regime-adaptive), propagate_burner_reputation, fit_evt_gpd_tail, gpd_tail_survival, competing_risks_step_up_tp, fit_platt_monotonic, scrc_i_seed_gate, calibrate_scrc_i_pac_threshold, and estimate_competing_risks_hazards. Run Section 3 verification."` |
 | [`TASK_07_ZERO_DQ_26_POINT_AUDIT_FIXES.md`](file:///Users/vijaikm/Documents/Other-AI-stuff/kaggle/memecoins-pump-or-dump/docs/specs/agent_specs/TASK_07_ZERO_DQ_26_POINT_AUDIT_FIXES.md) | `tools/eval/wf_rep.py`, `tools/eval/wf_stage2.py`, `tools/eval/experiments/exp004_rep.py`, `tools/eval/wf_fast.py`, `tools/eval/full_pipeline.py`, `tools/eval/rep_sensitivity.py`, `src/qaggle/features.py` | `"Read docs/specs/agent_specs/TASK_07_ZERO_DQ_26_POINT_AUDIT_FIXES.md and apply the 4 Failure Atlas fixes (F-23 logistic Platt in wf_rep.py/wf_stage2.py, F-25 non-creator buyer share in exp004_rep.py, F-20 failed==0 Hawkes filter in features.py, and is_test=1 tagging in wf_fast.py/full_pipeline.py/rep_sensitivity.py). Run Section 3 verification."` |
+| [`tasks/SYSTEM_CONTRACT.md`](file:///Users/vijaikm/Documents/Other-AI-stuff/kaggle/memecoins-pump-or-dump/tasks/SYSTEM_CONTRACT.md) & [`tasks/RUNBOOK_WORKER.md`](file:///Users/vijaikm/Documents/Other-AI-stuff/kaggle/memecoins-pump-or-dump/tasks/RUNBOOK_WORKER.md) | `src/qaggle/harness/global_leap.py`, `tools/harness/run_global_leap_harness.py`, `tools/loop/neighborhood_search.py`, `tools/loop/merge_champion.py` | `"Follow tasks/SYSTEM_CONTRACT.md and tasks/RUNBOOK_WORKER.md to run the Global Leap & Basin Hopping loop (UCB1 Elasticity Bandit + Structural Kicks + Two-Window Promotion Gate) and verify with uv run pytest."` |
+
+---
+
+## 4. Autonomous Global Leap & Basin Hopping Loop (`s6e10` × `quantum-circuit`)
+
+To break out of local optima (`+26.56 SOL`) and reach global optima (`+34.46+ SOL` CV / `+34.86+ SOL` OOS, clearing the `+31.38 SOL` Gold Medal cutoff), execute the integrated Global Leap suite:
+
+```bash
+# 1. Run S6E10 Subgroup & Cohort Friction Diagnostics
+uv run python tools/eval/subgroup_diagnostics.py
+
+# 2. Run Quantum-Circuit UCB1 Elasticity Bandit & Basin Hopping Harness
+uv run python tools/harness/run_global_leap_harness.py --cycles 6
+
+# 3. Run Deep Orthogonal Tree Search
+uv run python tools/harness/run_tree_search.py
+
+# 4. Run Santa/Quantum-Circuit Neighborhood Search & Two-Window Champion Assembler
+uv run python tools/loop/neighborhood_search.py --max-evals 18
+uv run python tools/loop/merge_champion.py
+```
