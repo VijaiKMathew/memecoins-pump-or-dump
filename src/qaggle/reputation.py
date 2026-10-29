@@ -1004,3 +1004,81 @@ def creator_career_features(
         [pl.col(c).cast(pl.Float64) for c in CREATOR_CAREER_COLS]
     )
     return res.with_columns(pl.Series("mint", t_mints)).select(["mint", *CREATOR_CAREER_COLS])
+
+
+# ---------------------------------------------------------------------------
+# Low-shrink posterior family (v2): per-wallet Beta posteriors with small
+# prior_n, exposing mean / variance / sample size so the model can separate
+# "confidently good" from "unknown" instead of collapsing everything to the
+# global prior rate.
+#
+# Attribution note: the wallet row of a label must be supplied through
+# ``roster`` — a roster spanning several days (concatenated per-day rosters)
+# is the intended input for day-embargoed builds, because a single-day roster
+# cannot attribute historical labels at all.
+# ---------------------------------------------------------------------------
+
+REP_V2_PRIOR_N = 2.0
+REP_V1_PRIOR_N = 1.0
+REP_V2_DEFAULT_PRIOR_NS = (REP_V2_PRIOR_N, REP_V1_PRIOR_N)
+REP_V2_LEVELS = (5.0, 8.0)
+REP_V2_GATE = 3.0
+
+
+def beta_binomial_posterior(
+    hits: np.ndarray | float,
+    counts: np.ndarray | float,
+    prior: float,
+    prior_n: float,
+) -> tuple[np.ndarray, np.ndarray]:
+    """Beta-Binomial posterior mean and variance with a Beta(prior_n*prior, prior_n*(1-prior)) prior.
+
+    mean = (hits + prior_n * prior) / (counts + prior_n) — the same center as
+    :func:`_shrink_rate` — while var = a*b / ((a+b)^2 (a+b+1)) with
+    a = prior_n*prior + hits, b = prior_n*(1-prior) + counts - hits.
+    """
+    hits = np.asarray(hits, dtype=np.float64)
+    counts = np.asarray(counts, dtype=np.float64)
+    a = prior_n * prior + hits
+    b = prior_n * (1.0 - prior) + counts - hits
+    ab = a + b
+    mean = a / ab
+    var = (a * b) / (ab * ab * (ab + 1.0))
+    return mean, var
+
+
+def _beta_prior_var(prior: float, prior_n: float) -> float:
+    """Variance of the pure prior (zero observations)."""
+    return float(prior * (1.0 - prior) / (prior_n + 1.0))
+
+
+def _v2_variant_columns(prior_ns: tuple[float, ...], prefix: str) -> list[str]:
+    cols: list[str] = []
+    for pn in prior_ns:
+        for level in (5, 8):
+            cols += [f"{prefix}{int(pn)}_hit{level}_mean",
+                     f"{prefix}{int(pn)}_hit{level}_var",
+                     f"{prefix}{int(pn)}_hit{level}_n"]
+        cols += [f"{prefix}{int(pn)}_cont5_given3", f"{prefix}{int(pn)}_cont8_given3"]
+    return cols
+
+
+def _wallet_posterior_frame(
+    roster: pl.DataFrame,
+    labels: pl.DataFrame,
+    cutoff_mt: int | pl.DataFrame | dict[str, int],
+    variants: tuple[tuple[float, str], ...],
+    enforce_day_embargo: bool = True,
+) -> pl.DataFrame:
+    """Per-wallet Beta posterior aggregates over a possibly multi-day roster.
+
+    ``variants`` maps prior_n -> column prefix (e.g. (2.0, "repb2_")). For each
+    prior_n the frame gains ``{prefix}hit5_{mean,var,n}``, ``{prefix}hit8_{mean,var,n}``
+    and ``{prefix}cont5_given3`` / ``{prefix}cont8_given3``.
+
+    Token-level aggregation conventions (same as the breadth block): mean and
+    var are sqrt(sol)-weighted wallet means, n is the summed wallet sample size
+    (0 = all unseen wallets), and a token with no roster rows falls back to the
+    neutral prior (mean = prior, var = prior var, n = 0, cont = prior cont).
+    """
+    cols = ["mint"] + [c for _, pre in variants for c in _v2_variant_columns([p for p, _ in variants][[p for p, _ in variants].index(t[0])], t[1])] if False else None  # placeholder
