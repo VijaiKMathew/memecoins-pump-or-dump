@@ -8,6 +8,7 @@ Note: scoring happens on the Telegram bot pipeline; 5 *failed* attempts/day
 is the enforced limit (discussion 743975). Log every CSV promoted to
 `submissions/` with its walk-forward table reference in EXPERIMENTS.md.
 
+| 2026-10-29 | `notebooks/published/reputation_policy_cascade.ipynb` (v3) | Telegram bot upload | pass | +26.56 (37 folds) | **Bot v3 registered & verified** | Static check passed, AI safety passed, sandbox trial passed, look-ahead check passed (quarter/half/three-quarters test day cut invariance verified). Bot trial on 2026-10-28: +0.0000 (0 takes, cold day). Pin set via `/use v3`. |
 | 2026-10-29 | `sample_submission.csv` via Telegram `/link` | ref 57759508 (code: 5767115) | pass | — | **57759508 LB 0.000** | Handshake verified: linked as `vijaikm`. Bot v1 trial score: +0.0000 |
 | 2026-10-28 | `scratch/submission_baseline.csv` | champion all-zero | pass | — | **57723410 LB 0.000** | champion submission |
 | 2026-10-28 | `scratch/submission_exp003.csv` | EXP-003 EV policy | pass | −8.91 (6 folds) | **57723411 LB −3.647** | reverted; WF sign matched LB |
