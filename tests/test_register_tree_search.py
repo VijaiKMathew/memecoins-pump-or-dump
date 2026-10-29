@@ -58,7 +58,7 @@ def test_register_nodes_is_idempotent_on_config_hash(tmp_path):
     assert rows[1]["notes"] == (
         "parent=A; pruned=True; leap=True; precision below break-even"
     )
-    assert rows[0]["artifacts"] == ["scratch/harness_tree_search.json"]
+    assert rows[0]["artifacts"] == ["docs/status/harness_tree_search.json"]
     assert rows[1]["metrics"] == {
         "cv_pnl": -1.0,
         "oos_pnl": -0.5,

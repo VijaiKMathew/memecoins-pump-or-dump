@@ -6,7 +6,7 @@
 **Revision:** `4.1` · **Last Updated:** `2026-10-29`  
 **Authoritative Snapshot:** [`docs/status/CURRENT_STATE.md`](../status/CURRENT_STATE.md). This document is the master execution and architecture roadmap; where any historical note disagrees with `CURRENT_STATE.md`, `CURRENT_STATE.md` governs.
 
-> **Implementation outcome (2026-10-29, Revision 4.1).** P0-1, P0-3, P0-4 and P0-5 are implemented and committed on branch `impl/top50-rev3`; 95 tests pass. P0-2 was executed and **the champion failed the gate**: on the truly disjoint 21-fold window `2026-08-31 → 09-20` it scores **−22.79** (62 takes, 8 hits, 12.90%, ex-best −28.19, worst −8.85). `two_window_gate.py` and `promotion_gate.py` both reject it. P1-1's last-20-fold screen found **no candidate**; `rep_buyer_rate5` is recent-positive (+1.80, 23.53%) but has recent ex-best-1 −4.60. The pinned v4 remains only as the do-no-harm floor; P2/P3 are blocked until a challenger survives the disjoint window.
+> **Implementation outcome (2026-10-29, Revision 4.1).** P0-1's `wf_repcut` half, P0-3, P0-4 and P0-5 are implemented and committed on branch `impl/top50-rev3`; 101 tests pass. The kernel half of P0-1 (`ROSTER_HISTORY_DAYS`) is in the **main checkout, not this branch**, so **the merge must preserve both**. P0-2 was executed and **the champion failed the gate**: on the truly disjoint 21-fold window `2026-08-31 → 09-20` it scores **−22.79** (62 takes, 8 hits, 12.90%, ex-best −28.19, worst −8.85). `two_window_gate.py` and `promotion_gate.py` both reject it. P1-1's last-20-fold screen found **no candidate**; `rep_buyer_rate5` is recent-positive (+1.80, 23.53%) but has recent ex-best-1 −4.60. The pinned v4 remains only as the do-no-harm floor; P2/P3 are blocked until a challenger survives the disjoint window.
 >
 > **Branch note:** this worktree is based on `e0f8452`. The concurrent main checkout already contains additional Revision 4.0 work (Global Leap harness, agents, and the kernel `ROSTER_HISTORY_DAYS` fix). This branch implements the P0/P1 tasks independently; a merge must preserve both sides.
 
@@ -18,11 +18,11 @@ Revision 4.0 unifies the empirical corrections from `EXP-014`/`EXP-015` (Revisio
 
 | # | Area | Previous State (Rev 3) | Updated State in Revision 4.0 | Operational Impact |
 |---|---|---|---|---|
-| **1** | **Measurement Plumbing (`F-27` / `P0-1`)** | `tools/eval/wf_repcut.py` accepted `--source fresh30` in `argparse` but fell through to `load_dataset()` (cache), while `ROSTER_HISTORY_DAYS = 30` in `reputation_policy.py` was unused in `reputation_by_day`. | **Fixed in code:** `wf_repcut.py --source fresh30` now explicitly reads `data/processed/rep_clean_30dhist.parquet` and prints the exact relative path; `reputation_policy.py` enforces `mt >= day_start_s - ROSTER_HISTORY_DAYS * 86400`. | Eliminates silent frame mislabeling between cached full-history (`69d`) and bot-conditioned (`30d`) evaluations. |
+| **1** | **Measurement Plumbing (`F-27` / `P0-1`)** | `tools/eval/wf_repcut.py` accepted `--source fresh30` in `argparse` but fell through to `load_dataset()` (cache), while `ROSTER_HISTORY_DAYS = 30` in `reputation_policy.py` was unused in `reputation_by_day`. | **Fixed on this branch for `wf_repcut` only:** `wf_repcut.py --source fresh30` now explicitly reads `data/processed/rep_clean_30dhist.parquet` and prints the exact relative path. The kernel-side `reputation_policy.py` 30-day fix (`mt >= day_start_s - ROSTER_HISTORY_DAYS * 86400`) is in the **main checkout, not this branch**; **the merge must preserve both**. | Eliminates silent frame mislabeling between cached full-history (`69d`) and bot-conditioned (`30d`) evaluations. |
 | **2** | **Global Leap & Basin Hopping Engine (`s6e10` × `quantum-circuit`)** | `src/qaggle/harness/` was empty; only a static 7-node `tools/harness/run_tree_search.py` existed. | Built [`src/qaggle/harness/global_leap.py`](../../src/qaggle/harness/global_leap.py) (`AlphaArm`, `ElasticityBandit`, `PlateauDetector`, `ParetoArchive`, `GlobalLeapOptimizer`), [`tools/harness/run_global_leap_harness.py`](../../tools/harness/run_global_leap_harness.py), [`tools/eval/subgroup_diagnostics.py`](../../tools/eval/subgroup_diagnostics.py), [`tools/loop/neighborhood_search.py`](../../tools/loop/neighborhood_search.py), and [`tools/loop/merge_champion.py`](../../tools/loop/merge_champion.py). | Replaces single-parameter hill-climbing with UCB1 headroom elasticity routing, plateau detection, non-local structural kicks, and 5-objective Pareto archiving. |
 | **3** | **Architect & Bricklayer 4-Role Agent System** | Only static prompt docs existed under `docs/specs/agent_specs/`. | Added [`configs/agents.json`](../../configs/agents.json), [`src/qaggle/agents.py`](../../src/qaggle/agents.py), [`src/qaggle/keys.py`](../../src/qaggle/keys.py), [`src/qaggle/runlog.py`](../../src/qaggle/runlog.py), [`tools/agents/tmux_harness.py`](../../tools/agents/tmux_harness.py), [`tasks/SYSTEM_CONTRACT.md`](../../tasks/SYSTEM_CONTRACT.md), and [`tasks/RUNBOOK_WORKER.md`](../../tasks/RUNBOOK_WORKER.md). | Enforces the 4-role separation (`scout`, `engineer`, `falsifier`, `assembler`), 3-file worker context discipline, and 5-step TDD loop. |
 | **4** | **Frame-Aware Evidence Separation** | Cached-frame numbers (`+26.56` / `+32.46` / `+34.86`) and 30-day-history frame numbers (`+25.56` current / `+30.96` prior) were quoted interchangeably. | Every benchmark table in this plan now explicitly states **both** the **Window** (`current 37d`, `prior 37d`, `21d disjoint OOS`, `last 28d`, `last 14d`) and the **Frame** (`30d-history` vs `cached 69d`). | Prevents promoting a feature gate that only helps on the 69-day local cache without replicating on the 30-day bot window. |
-| **5** | **Test Suite & Gate Coverage** | 79 unit tests across 13 test files. | Added [`tests/test_global_leap_harness.py`](../../tests/test_global_leap_harness.py) and the Revision 4.1 P0/P1 tests (**95 tests**, compatible with both `uv run pytest` and `unittest`). | Continuous verification of bandit elasticity, plateau detection, Pareto dominance, F-27 source routing, dormancy telemetry, trial registration, and the regime feature screen. |
+| **5** | **Test Suite & Gate Coverage** | 79 unit tests across 13 test files. | Added [`tests/test_global_leap_harness.py`](../../tests/test_global_leap_harness.py) and the Revision 4.1 P0/P1 tests (**101 tests**, run with `uv run pytest` only). | Continuous verification of bandit elasticity, plateau detection, Pareto dominance, F-27 source routing, dormancy telemetry, trial registration, and the regime feature screen. |
 
 ---
 
@@ -191,9 +191,9 @@ flowchart TB
 | [`tools/harness/run_tree_search.py`](../../tools/harness/run_tree_search.py) | Evaluates structured hypothesis tree branches (`ROOT`, `BR-A1..F1`) with mechanical pruning and Pareto archiving (`scratch/harness_tree_search.json`). | **Active (`10` nodes)** |
 | [`tools/eval/subgroup_diagnostics.py`](../../tools/eval/subgroup_diagnostics.py) | Profiles 37-fold takes across MEV Bundle, AMM SOL Depth, Order Flow, and Market Regime cohorts, generating [`docs/status/SUBGROUP_DIAGNOSTICS_REPORT.md`](../status/SUBGROUP_DIAGNOSTICS_REPORT.md). | **Active** |
 | [`tools/loop/neighborhood_search.py`](../../tools/loop/neighborhood_search.py) & [`merge_champion.py`](../../tools/loop/merge_champion.py) | Screens hyperparameter + structural-kick neighborhoods with `ProgressBar` telemetry and verifies candidate promotion against `CHAMPION.json` (`scratch/measured_policy.json`). | **Active** |
-| [`tools/eval/wf_repcut.py`](../../tools/eval/wf_repcut.py) | Fast walk-forward evaluator supporting `--source cache`, `--source fresh` (`rep_clean.parquet`), and `--source fresh30` (`rep_clean_30dhist.parquet`, `F-27` fixed). | **Active (`F-27` Fixed)** |
+| [`tools/eval/wf_repcut.py`](../../tools/eval/wf_repcut.py) | Fast walk-forward evaluator supporting `--source cache`, `--source fresh` (`rep_clean.parquet`), and `--source fresh30` (`rep_clean_30dhist.parquet`; `F-27` fixed on this branch). The kernel-side 30-day fix is in the **main checkout, not this branch**; **the merge must preserve both**. | **Active (`F-27` fixed for `wf_repcut` only)** |
 | [`tools/agents/tmux_harness.py`](../../tools/agents/tmux_harness.py), [`configs/agents.json`](../../configs/agents.json), [`tasks/SYSTEM_CONTRACT.md`](../../tasks/SYSTEM_CONTRACT.md) | Four-role multi-agent session (`scout`, `engineer`, `falsifier`, `assembler`) and Architect/Bricklayer 3-file / 5-step Flash TDD loop. | **Active** |
-| [`notebooks/kernels/reputation_policy.py`](../../notebooks/kernels/reputation_policy.py) & [`reputation_policy_cascade.ipynb`](../../notebooks/published/reputation_policy_cascade.ipynb) | Self-contained 30-day bot kernel (**v4** pinned on `@pumpfun_competition_bot`, `ROSTER_HISTORY_DAYS = 30` enforced in `reputation_by_day`). | **Deployed & Pinned (`v4`)** |
+| [`notebooks/kernels/reputation_policy.py`](../../notebooks/kernels/reputation_policy.py) & [`reputation_policy_cascade.ipynb`](../../notebooks/published/reputation_policy_cascade.ipynb) | Self-contained 30-day bot kernel (**v4** pinned on `@pumpfun_competition_bot`). The `ROSTER_HISTORY_DAYS = 30` enforcement fix is in the **main checkout, not this branch**; **the merge must preserve both**. | **Deployed & Pinned (`v4`); kernel 30-day fix in main checkout** |
 
 ---
 
@@ -212,7 +212,7 @@ flowchart TB
    - *Symptom:* Most missed tokens crash to `final_x ≈ 0.05` (`−1.00` loss floor). Identifying high-depth tokens whose misses exit at `−0.40` to `−0.60` is worth +3–4 percentage points of break-even buffer.
    - *Exit Criterion:* Conditional miss-recovery regressor (`qaggle.model_engine` / `qaggle.ev_engine`) improves out-of-sample PnL over fixed `tp = 5` on `fresh30`.
 5. **`G5` — Frame Provenance & Builder Reproducibility (`R7`, `F-27`):**
-   - *Symptom:* `--source fresh30` is now wired in `wf_repcut.py` and `ROSTER_HISTORY_DAYS = 30` is enforced in `reputation_policy.py`, but the standalone script that generated `data/processed/rep_clean_30dhist.parquet` must be committed as a reproducible CLI tool (`tools/datasets/build_rep_frames.py`).
+   - *Symptom:* `--source fresh30` is now wired in `wf_repcut.py` on this branch, and `ROSTER_HISTORY_DAYS = 30` is enforced in `reputation_policy.py` **in the main checkout, not this branch** (the merge must preserve both); the standalone script that generated `data/processed/rep_clean_30dhist.parquet` must be committed as a reproducible CLI tool (`tools/datasets/build_rep_frames.py`).
    - *Exit Criterion:* Running a single committed command regenerates both `rep_clean.parquet` and `rep_clean_30dhist.parquet` deterministically and syncs `CHAMPION.json`.
 6. **`G6` — Daily Rotating Competition Data (`R5`, `F-17`):**
    - *Symptom:* `test.csv` / `sample_submission.csv` row counts rotate daily (`454 → 427 → 320`), returning `SubmissionStatus.ERROR` if stale.
@@ -231,11 +231,11 @@ flowchart TB
 
 | Task ID | Concrete Action | Target Files | Exit Criterion | Status |
 |---|---|---|---|---|
-| **`P0-1`** | Wire `--source fresh30` to `data/processed/rep_clean_30dhist.parquet` and print exact source path; enforce `ROSTER_HISTORY_DAYS = 30` in `reputation_policy.py`. | `tools/eval/wf_repcut.py`, `notebooks/kernels/reputation_policy.py` | `--source fresh30` prints `rep_clean_30dhist.parquet` and reproduces `+25.56 / +26.46` (current) and `+30.96 / +31.86` (prior). | **DONE (`7d0ebc0`)** |
+| **`P0-1`** | Wire `--source fresh30` to `data/processed/rep_clean_30dhist.parquet` and print exact source path (this branch); enforce `ROSTER_HISTORY_DAYS = 30` in `reputation_policy.py` (**main checkout only**). | `tools/eval/wf_repcut.py`, `notebooks/kernels/reputation_policy.py` | `--source fresh30` prints `rep_clean_30dhist.parquet` and reproduces `+25.56 / +26.46` (current) and `+30.96 / +31.86` (prior). | **DONE on this branch for `wf_repcut` (`7d0ebc0`); kernel half is in the main checkout — the merge must preserve both.** |
 | **`P0-2`** | Evaluate `BR-A2` (`bundle <= 2`), `BR-D2` (conjunctive `tp=7`), and `BR-F1` (`S6E10` consensus) on `--source fresh30` across current 37f, prior 37f, and earlier 21f windows via `two_window_gate.py`. | `tools/harness/run_global_leap_harness.py`, `tools/checks/two_window_gate.py` | Written comparison table on `fresh30`; promote to v5 only if `fresh30` CV improves by `>= +2.0 SOL` with `ex_best1 >= 0`. | **DONE — REJECTED** (champion `−22.79` on disjoint 21f; no promotion) |
 | **`P0-3`** | Reconcile `CHAMPION.json` so it records both the `30d-history` metrics (`+25.56` current / `+30.96` prior) and `69d-cache` metrics (`+26.56 / +32.86`) alongside pinned kernel `v4`. | `CHAMPION.json`, `main.py` | `uv run python main.py` passes with unified window/frame metadata. | **DONE (`c891a14`)** |
 | **`P0-4`** | Add daily dormancy telemetry (day max score vs. 30d threshold, trailing 24h base rate, takes/day over last 20 folds). | `tools/ops/dormancy_monitor.py` | Emits 20-day dormancy table and flags `>= 3` consecutive zero-take days. | **DONE (`b58cadd`)** — 12 consecutive dormant days through 10-27 |
-| **`P0-5`** | Log all Global Leap and Tree Search candidate evaluations into `docs/status/trials.jsonl`. | `tools/ops/register_tree_search.py`, `docs/status/TRIAL_REGISTRY.md` | Every tree/bandit node has a recorded `config_hash` in `trials.jsonl`. | **DONE (`174406a`/`150582d`)** — 7 nodes; registry `n=18`, best `34.36` |
+| **`P0-5`** | Log all Global Leap and Tree Search candidate evaluations into `docs/status/trials.jsonl`. | `tools/ops/register_tree_search.py`, `docs/status/TRIAL_REGISTRY.md` | Every tree/bandit node has a recorded `config_hash` in `trials.jsonl`. | **DONE (`174406a`/`150582d`)** — 7 nodes; registry `n=18`, best `34.36` (`tree-BR-D1`, pruned/cached-frame) |
 
 ### Phase P1 — Breaking Recent-Regime Dormancy (`2026-11-03` → `2026-11-09`)
 
@@ -287,7 +287,7 @@ A challenger policy may replace pinned kernel **v4** (`rep_buyer_plus_best_top0.
 ```bash
 uv sync
 
-# 1. Run Full Unit Test & Integrity Gate Suite (95 tests)
+# 1. Run Full Unit Test & Integrity Gate Suite (101 tests)
 uv run pytest -q
 uv run python tools/eval/metric.py --selftest
 uv run python tools/checks/check_batch_invariance.py
@@ -300,7 +300,9 @@ uv run python tools/ops/register_tree_search.py --input scratch/harness_tree_sea
 uv run python tools/ops/register_trial.py --report
 uv run python tools/eval/regime_feature_scan.py
 
-# 2. Run Walk-Forward on the Bot-Conditioned 30-Day-History Frame (--source fresh30, F-27 fixed)
+# 2. Run Walk-Forward on the Bot-Conditioned 30-Day-History Frame
+# (--source fresh30; F-27 fixed on this branch for wf_repcut only; the kernel
+#  30-day fix is in the main checkout, so the merge must preserve both)
 # Current 37-fold window (-> 10-27): +25.56 CV / +26.46 within-window OOS (23.29% precision)
 uv run python tools/eval/wf_repcut.py --source fresh30 \
     --score "rep_buyer_rate5 + 0.2 * rep_best_buyer_rate5" \

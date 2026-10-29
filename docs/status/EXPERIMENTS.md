@@ -289,7 +289,7 @@ the config is **not promotable**. Harness validation on 28d/3 seeds: bootstrap L
   precision and ex-best-1 +4.80 → pruned). The only tree node labelled a "leap" is the bundle gate
   on the cached frame; it does not replicate as alpha on the 30-day frame.
 - harness: **79 tests pass**; `tools/harness/run_tree_search.py` added; `two_window_gate.py`
-  exists; tree-search nodes are not yet in `trials.jsonl`.
+  exists; tree-search nodes were not yet in `trials.jsonl` at EXP-015 (completed in EXP-016).
 - verdict: **no promotion.** Champion stays v4 (`rep_buyer_plus_best_top0.2pct_tp5`). Record the
   source-path bug as **F-27** and fix it before any further bot-window claim. This entry supersedes
   EXP-013's “current champion +26.56 / +32.86” line: that pair was the older cached/window result,

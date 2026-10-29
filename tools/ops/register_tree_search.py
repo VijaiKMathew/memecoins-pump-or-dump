@@ -23,7 +23,7 @@ if str(ROOT / "src") not in sys.path:
 from qaggle import registry  # noqa: E402
 
 DEFAULT_INPUT = ROOT / "scratch" / "harness_tree_search.json"
-ARTIFACT = "scratch/harness_tree_search.json"
+ARTIFACT = "docs/status/harness_tree_search.json"
 METRIC_KEYS = (
     "cv_pnl",
     "oos_pnl",

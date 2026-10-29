@@ -13,11 +13,11 @@ and the contradiction must be recorded in `EXPERIMENTS.md`.
 
 ### Revision 4.1 implementation (2026-10-29)
 
-- **P0-1 fixed:** `wf_repcut.py --source fresh30` reads `rep_clean_30dhist.parquet` (commit `7d0ebc0`); the kernel enforces `ROSTER_HISTORY_DAYS`. `EXP-014`'s +23.86 cache fallback is closed (F-27).
+- **P0-1 fixed (this branch, `wf_repcut` half only):** `wf_repcut.py --source fresh30` reads `rep_clean_30dhist.parquet` (commit `7d0ebc0`). The kernel `ROSTER_HISTORY_DAYS` 30-day fix is in the **main checkout, not this branch**; this branch fixes `wf_repcut` only, and **the merge must preserve both**. `EXP-014`'s +23.86 cache fallback is closed on the evaluator side (F-27).
 - **P0-2 gate result:** on the truly disjoint 21-fold window `2026-08-31 → 09-20` the champion is **−22.79** (62 takes, 8 hits, 12.90%, ex-best −28.19, worst −8.85). `two_window_gate` and `promotion_gate` **reject** it; the within-window +31.86 was not a disjoint holdout.
-- **P0-3/P0-4/P0-5:** `CHAMPION.json` updated; dormancy monitor (`tools/ops/dormancy_monitor.py`, 12 consecutive dormant days); tree nodes registered (`n=18`, best `34.36`).
+- **P0-3/P0-4/P0-5:** `CHAMPION.json` updated; dormancy monitor (`tools/ops/dormancy_monitor.py`, 12 consecutive dormant days); tree nodes registered (`n=18`, best `34.36`, `tree-BR-D1`, pruned/cached-frame).
 - **P1-1:** last-20-fold screen implemented; **no candidate**. `rep_buyer_rate5` is recent +1.80 / 23.53% but ex-best −4.60; `rep_hit8_wmean` is missing from the cached frame.
-- **Harness: 95 tests pass.** v4 remains pinned only as the do-no-harm floor; no v5 promotion.
+- **Harness: 101 tests pass.** v4 remains pinned only as the do-no-harm floor; no v5 promotion.
 
 ### Revision 3 corrections (2026-10-29)
 
@@ -36,7 +36,7 @@ codebase. These corrections supersede the matching lines below until this snapsh
   and **+25.06 on the current window (−0.50)**; worst day −2.00. A risk overlay, not alpha.
 - Last 28d = **−1.20** (20 takes, 4 hits); last 14d = **+0.70** (4 takes, 1 hit); last 6d = 0 takes.
   The binding constraint remains **R1**.
-- Harness: **95 tests pass** after Revision 4.1; `CHAMPION.json` now carries the verified 30-day current/prior numbers (see below).
+- Harness: **101 tests pass** after Revision 4.1; `CHAMPION.json` now carries the verified 30-day current/prior numbers (see below).
 
 ---
 
@@ -51,7 +51,7 @@ codebase. These corrections supersede the matching lines below until this snapsh
 | Last Kaggle submission | ref `57763301`, 2026-10-28 window, **0.00** (the policy took 0 of 320 tokens) |
 | `/link` handshake | already done — ref `57759508`, description `5767115` (COMPLETE) |
 | Kaggle team | `zoro-in-action` (`vijaikm`) |
-| Harness | **95 tests green**; metric, submission, pitfalls, feature- and batch-invariance gates green; promotion and two-window gates used as manual promotion gates |
+| Harness | **101 tests green**; metric, submission, pitfalls, and batch-invariance gates green; feature-invariance green on `2026-10-26` (the default latest-day run hits unlabeled `10-28`); promotion and two-window gates used as manual promotion gates |
 | Repository | implementation branch `impl/top50-rev3` in `worktrees/top50-rev3`; the main checkout has concurrent uncommitted work and is not touched by this branch |
 
 ### The policy in one line
@@ -130,10 +130,12 @@ regressor exists (`wf_ev2.py`) but the EV policy built on it measured negative.
 
 ### R7 — Measurement must match the bot's window
 The local tape is 69 days; the bot sees 30. A measurement meant to predict bot behaviour must use
-the 30-day roster history. **F-27 is fixed (Revision 4.1):** `wf_repcut.py --source fresh30` reads
-`rep_clean_30dhist.parquet` and prints the path; the kernel enforces `ROSTER_HISTORY_DAYS`. The
-remaining issue is not plumbing but **robustness**: the truly disjoint `08-31 → 09-20` window is
-−22.79, so a `fresh30` number is necessary but not sufficient for promotion.
+the 30-day roster history. **F-27 is fixed on this branch for the evaluator only:** `wf_repcut.py
+--source fresh30` reads `rep_clean_30dhist.parquet` and prints the path. The kernel-side
+`ROSTER_HISTORY_DAYS` enforcement lives in the **main checkout, not this branch**; **the merge must
+preserve both**. The remaining issue is not plumbing but **robustness**: the truly disjoint
+`08-31 → 09-20` window is −22.79, so a `fresh30` number is necessary but not sufficient for
+promotion.
 
 ### R5 — Operational: the data rotates daily
 `test.csv` moved from 454 rows (10-26) to 427 (10-27) to **320 (10-28)** inside one working

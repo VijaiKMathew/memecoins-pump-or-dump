@@ -96,7 +96,7 @@ def dormancy_rows(
         pnl = pnl_vectorized(tp, mx[ev_idx], fx[ev_idx])
         taken = tp > 0
         n_takes = int(taken.sum())
-        n_hits = int((mx[ev_idx][taken] >= float(cfg.base_tp)).sum()) if n_takes else 0
+        n_hits = int((mx[ev_idx][taken] >= tp[taken]).sum()) if n_takes else 0
         finite = ev_scores[np.isfinite(ev_scores)]
         max_score = float(finite.max()) if finite.size else float("nan")
 
