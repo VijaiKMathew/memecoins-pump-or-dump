@@ -214,3 +214,20 @@
   of it collapses. EXP-010's peak (bonus 0.1, +31.26) is superseded for this reason.
 - note: the bonus weight is itself a hyperparameter selected on the same folds, so the peak value
   is upward-biased; the neighbourhood average is the honest estimate.
+
+## EXP-012 — engine + live reputation, budget policy (2026-10-29)
+
+Fixed the dead reputation block (F-20) and measured the only positive-looking
+policy: take the single highest-`p_5` token per day (`--policy budget --budget 1`).
+
+| window | seeds | sum | ex-best-day | precision |
+|---|---|---:|---:|---:|
+| recent 28d (pre-fix features) | 0,1 | +8.38 | +4.68 | 23.2% |
+| recent 28d | 2,3 | +15.72 / +3.89 | +12.02 / +0.19 | 21–32% |
+| **earlier 28d (disjoint)** | 0,1 | **−7.01 / −14.12** | −10.71 / −17.82 | 7–14% |
+| recent 28d (live reputation) | 0,1 | −6.74 / −0.78 | −10.44 / −4.48 | 14–18% |
+| earlier 28d (live reputation) | 0,1 | +8.05 / +2.58 | +4.35 / −1.12 | 21.4% |
+
+Sign flips between adjacent windows (and flips again after the reputation fix), so
+the config is **not promotable**. Harness validation on 28d/3 seeds: bootstrap LCB
+−17.06, PBO 0.80, deflated_ok false. Champion stays all-zero.

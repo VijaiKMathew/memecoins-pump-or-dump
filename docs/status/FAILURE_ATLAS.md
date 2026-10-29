@@ -31,3 +31,26 @@ public notebooks' self-reports; add your own rows as EXPs land.
 | F-24 | a cached feature frame that predates a feature fix | the notebook computes different scores from the ones the walk-forward measured (max abs diff 0.03 on a 0.08 score) | the per-day roster cache was not rebuilt after the WSOL / `failed == 0` fixes | rebuild the reputation frame from a fresh roster before measuring; compare notebook output against the cached frame cell by cell |
 | F-25 | a reputation column that is silently empty | `rep_wshare_rate5` is all zeros over 38,828 tokens, so any score built on it is constant | the `share` column it multiplies is not aligned with the joined rows | check `n_unique` and `min/max` of every candidate feature before using it; a constant column is a silent dead weight |
 | F-26 | score distribution decay / dormancy under absolute thresholding | policy sits out completely (0 takes) across 5 consecutive live days | fixed 30-day training threshold (e.g. 99.8th percentile) doesn't adapt when daily market regime dries up or early-buyer wallet turnover spikes | implement causal rolling regime-conditioned thresholds (e.g. dynamic margin scaled by 24h market volatility) while preserving one-token-one-decision |
+
+## F-20 — reputation block was structurally dead (single-day roster)
+
+`tools/eval/full_pipeline.py` passed only the target day's roster to
+`breadth_reputation_features`. A wallet can only accumulate hits from *resolved*
+labels, and the target day's tokens resolve after their own migration, so no
+wallet in that roster could ever have history: `rep_known_share` measured exactly
+0.0 for 14 consecutive days and every reputation column was a constant
+(`q50 == q99 == 0.0208`). Fix: build per-day rosters once (`roster_<day>.parquet`)
+and pass the **trailing 30-day union** (filtered per file to bound memory). After
+the fix: `known_share 0.71`, `elite_share 0.083`, `rep_hit8_wmean` q50 0.0203 /
+q99 0.0487 (413 distinct values), and it becomes the top-ranking feature
+(AUC 0.679 at 5x). Lesson: a reputation feature whose "known" share is identically
+zero is a wiring bug, not a weak signal — check coverage before tuning shrinkage.
+
+## F-21 — `shift(1)` over tied timestamps breaks invariance
+
+`hawkes_whale_to_retail_excite` used `cum_sum().over("mint").shift(1)` on a stream
+with thousands of tied `ts_rel == 0.0` rows. Which tied row is "first" depends on
+frame layout, so deleting unrelated tokens changed the value (0.000123 vs 0.002898)
+and `check_feature_invariance` failed. Fix: self-exclusion
+(`cum_sum() - own_term`) instead of `shift(1)`. Lesson: never use `shift` on
+tie-heavy event streams; use a per-row closed form.
