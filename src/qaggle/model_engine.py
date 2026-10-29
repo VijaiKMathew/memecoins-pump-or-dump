@@ -596,6 +596,8 @@ def abstention_scores(
     """Calibrated per-level abstention probabilities for every row of ``df``."""
     if pred is None:
         pred = predict(engine, df)
+    if not head.heads:
+        return {level: np.ones(pred.height, dtype=np.float64) for level in engine.levels}
     p_matrix = np.column_stack(
         [pred[f"p_{_level_tag(level)}"].to_numpy() for level in engine.levels]
     )
@@ -627,7 +629,7 @@ def abstention_pass(
     set before the eval day is scored.
     """
     if head.heads == {}:
-        return np.ones(bool(selected_levels.size))
+        return np.ones(len(selected_levels), dtype=bool)
     gate = head.threshold if float(min_abstain_p) <= 0.0 else max(head.threshold, float(min_abstain_p))
     n = len(selected_levels)
     ap = np.full(n, np.nan)

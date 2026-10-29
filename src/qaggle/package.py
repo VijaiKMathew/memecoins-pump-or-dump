@@ -1,4 +1,4 @@
-"""Submission file validation."""
+"""Submission file validation and rotating-data freshness checks."""
 
 from __future__ import annotations
 
@@ -6,7 +6,7 @@ import csv
 import hashlib
 from pathlib import Path
 
-from qaggle.repo import repo_root, sample_submission_path
+from qaggle.repo import data_root, sample_submission_path, test_path
 
 
 def file_fingerprint(path: Path) -> dict:
@@ -19,19 +19,47 @@ def file_fingerprint(path: Path) -> dict:
     return {"bytes": size, "sha256": hasher.hexdigest()}
 
 
-def expected_mints() -> set[str]:
-    with sample_submission_path().open("r", encoding="utf-8") as f:
+def expected_mints(sample_path: Path | None = None) -> set[str]:
+    target = Path(sample_path) if sample_path is not None else sample_submission_path()
+    with target.open("r", encoding="utf-8") as f:
         reader = csv.DictReader(f)
         return {row["mint"] for row in reader}
 
 
-def validate_submission_file(path: Path) -> list[str]:
+def check_data_freshness(comp_dir: Path | None = None) -> list[str]:
+    """Return staleness warnings when test.csv / sample_submission.csv lag the newest day tape.
+
+    Implements Pending Task P-08: because the competition window rotates daily,
+    a stale `test.csv` or `sample_submission.csv` whose mtime is older than the
+    newest `day_*_pumpswap_all_swaps.parquet` (or `day_*_pumpfun_all_swaps.parquet`)
+    risks `SubmissionStatus.ERROR` ("N rows but M expected").
+    """
+    base = Path(comp_dir) if comp_dir is not None else data_root()
+    if not base.is_dir():
+        return []
+    tapes = list(base.glob("day_*_all_swaps.parquet"))
+    if not tapes:
+        return []
+    newest_tape = max(tapes, key=lambda p: p.stat().st_mtime_ns)
+    tape_mtime = newest_tape.stat().st_mtime_ns
+    warnings: list[str] = []
+    for csv_name in ("sample_submission.csv", "test.csv"):
+        csv_path = base / csv_name
+        if csv_path.is_file() and csv_path.stat().st_mtime_ns < tape_mtime:
+            warnings.append(
+                f"STALE DATA WARNING: {csv_name} is older than {newest_tape.name}; "
+                "re-download rotating competition CSVs before submitting"
+            )
+    return warnings
+
+
+def validate_submission_file(path: Path, sample_path: Path | None = None) -> list[str]:
     problems: list[str] = []
     path = Path(path)
     if not path.is_file():
         return [f"File not found: {path}"]
     try:
-        exp_mints = expected_mints()
+        exp_mints = expected_mints(sample_path=sample_path)
     except FileNotFoundError:
         return ["sample_submission.csv missing, cannot validate mint set"]
 

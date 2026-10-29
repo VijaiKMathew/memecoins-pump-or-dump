@@ -329,3 +329,26 @@ def test_creator_career_day_embargo_and_future_exclusion():
 
     assert emb["cre_n_prior_launches"] == 1
     assert raw["cre_n_prior_launches"] == 2
+
+
+def test_wallet_posterior_features_causality_variance_and_cold_start():
+    from qaggle.reputation import wallet_posterior_features
+
+    roster = pl.concat([
+        _roster([("X", "w_ace", 5.0), ("X", "w_cold", 1.0)]),
+        _roster([("m0", "w_ace", 1.0), ("m1", "w_ace", 1.0), ("m2", "w_ace", 1.0)]),
+    ])
+    labels = _labels([
+        ("m0", 100, 10.0),
+        ("m1", 200, 6.0),
+        ("m2", 5000 - WIN_LAG_S + 1, 10.0),  # unresolved at t=5000
+    ])
+    out = wallet_posterior_features(roster, labels, {"X": 5000}, prior_ns=(2.0, 1.0), enforce_day_embargo=False)
+    assert out.height == 1
+    row = _row(out, "X")
+    assert row["repb2_hit5_n"] == pytest.approx(2.0)  # m2 excluded by resolution lag
+    assert row["repb1_hit5_mean"] > row["repb2_hit5_mean"] > 0.0
+    assert row["repb2_hit5_var"] > 0.0
+    assert 0.0 < row["repb2_cont8_given3"] <= row["repb2_cont5_given3"] < 1.0
+
+

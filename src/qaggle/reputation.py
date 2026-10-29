@@ -1195,11 +1195,14 @@ def _beta_prior_var(prior: float, prior_n: float) -> float:
 def _v2_variant_columns(prior_ns: tuple[float, ...], prefix: str) -> list[str]:
     cols: list[str] = []
     for pn in prior_ns:
+        tag = f"{pn:g}".replace(".", "_")
         for level in (5, 8):
-            cols += [f"{prefix}{int(pn)}_hit{level}_mean",
-                     f"{prefix}{int(pn)}_hit{level}_var",
-                     f"{prefix}{int(pn)}_hit{level}_n"]
-        cols += [f"{prefix}{int(pn)}_cont5_given3", f"{prefix}{int(pn)}_cont8_given3"]
+            cols += [
+                f"{prefix}{tag}_hit{level}_mean",
+                f"{prefix}{tag}_hit{level}_var",
+                f"{prefix}{tag}_hit{level}_n",
+            ]
+        cols += [f"{prefix}{tag}_cont5_given3", f"{prefix}{tag}_cont8_given3"]
     return cols
 
 
@@ -1207,18 +1210,149 @@ def _wallet_posterior_frame(
     roster: pl.DataFrame,
     labels: pl.DataFrame,
     cutoff_mt: int | pl.DataFrame | dict[str, int],
-    variants: tuple[tuple[float, str], ...],
+    variants: tuple[tuple[float, str], ...] = ((REP_V2_PRIOR_N, "repb"), (REP_V1_PRIOR_N, "repb")),
     enforce_day_embargo: bool = True,
 ) -> pl.DataFrame:
     """Per-wallet Beta posterior aggregates over a possibly multi-day roster.
 
-    ``variants`` maps prior_n -> column prefix (e.g. (2.0, "repb2_")). For each
-    prior_n the frame gains ``{prefix}hit5_{mean,var,n}``, ``{prefix}hit8_{mean,var,n}``
-    and ``{prefix}cont5_given3`` / ``{prefix}cont8_given3``.
+    ``variants`` maps ``(prior_n, prefix)`` (e.g. ``(2.0, "repb")``). For each
+    ``prior_n`` the frame gains ``{prefix}{pn}_hit5_{mean,var,n}``,
+    ``{prefix}{pn}_hit8_{mean,var,n}`` and ``{prefix}{pn}_cont5_given3`` /
+    ``{prefix}{pn}_cont8_given3``.
 
     Token-level aggregation conventions (same as the breadth block): mean and
-    var are sqrt(sol)-weighted wallet means, n is the summed wallet sample size
-    (0 = all unseen wallets), and a token with no roster rows falls back to the
-    neutral prior (mean = prior, var = prior var, n = 0, cont = prior cont).
+    var are ``sqrt(sol)``-weighted wallet means, ``n`` is the summed wallet
+    sample size (0 = all unseen wallets), and a token with no roster rows falls
+    back to the neutral prior (mean = prior, var = prior var, n = 0,
+    cont = prior cont).
     """
-    cols = ["mint"] + [c for _, pre in variants for c in _v2_variant_columns([p for p, _ in variants][[p for p, _ in variants].index(t[0])], t[1])] if False else None  # placeholder
+    out_cols: list[str] = []
+    for pn, prefix in variants:
+        out_cols.extend(_v2_variant_columns((float(pn),), prefix))
+
+    roster_df = _prepare_roster(roster)
+    targets = _cutoff_frame(roster_df, cutoff_mt)
+    if targets.height == 0:
+        return pl.DataFrame({
+            "mint": pl.Series([], dtype=pl.String),
+            **{c: pl.Series([], dtype=pl.Float64) for c in out_cols},
+        })
+
+    wkeys = (
+        roster_df.select("wallet").unique().sort("wallet")
+        .with_row_index("wid").with_columns(pl.col("wid").cast(pl.Int64))
+    )
+    roster_df = roster_df.join(wkeys, on="wallet", how="left")
+    n_w = wkeys.height
+    by_mint = {
+        part["mint"][0]: (part["wid"].to_numpy(), part["sol"].to_numpy())
+        for part in roster_df.partition_by("mint", as_dict=False)
+    }
+
+    lab_mints, lab_mts, lab_mxs = _prepare_labels(labels)
+    targets = targets.sort(["cutoff_mt", "mint"])
+    t_mints = targets["mint"].to_numpy()
+    t_cuts = _label_cutoffs(targets["cutoff_mt"].to_numpy(), enforce_day_embargo)
+
+    appear = np.zeros(n_w, dtype=np.int64)
+    hit3 = np.zeros(n_w, dtype=np.int64)
+    hit5 = np.zeros(n_w, dtype=np.int64)
+    hit8 = np.zeros(n_w, dtype=np.int64)
+
+    gn = gh3 = gh5 = gh8 = 0
+    j = 0
+    n_lab = len(lab_mints)
+    out = np.zeros((len(t_mints), len(out_cols)), dtype=np.float64)
+    prior_alpha = GLOBAL_PRIOR_ALPHA
+
+    for i in range(len(t_mints)):
+        cut = t_cuts[i]
+        while j < n_lab and lab_mts[j] <= cut:
+            mx = lab_mxs[j]
+            w = by_mint.get(lab_mints[j])
+            if w is not None:
+                np.add.at(appear, w[0], 1)
+                if mx >= 3.0:
+                    np.add.at(hit3, w[0], 1)
+                if mx >= 5.0:
+                    np.add.at(hit5, w[0], 1)
+                if mx >= 8.0:
+                    np.add.at(hit8, w[0], 1)
+            gn += 1
+            if mx >= 3.0:
+                gh3 += 1
+            if mx >= 5.0:
+                gh5 += 1
+            if mx >= 8.0:
+                gh8 += 1
+            j += 1
+
+        p5 = (gh5 + 1.0) / (gn + prior_alpha)
+        p8 = (gh8 + 1.0) / (gn + prior_alpha)
+        pc5 = (gh5 + 1.0) / (gh3 + prior_alpha)
+        pc8 = (gh8 + 1.0) / (gh3 + prior_alpha)
+
+        w = by_mint.get(t_mints[i])
+        row_vals: list[float] = []
+        if w is None or len(w[0]) == 0:
+            for pn, _ in variants:
+                pn_f = float(pn)
+                row_vals.extend([
+                    p5, _beta_prior_var(p5, pn_f), 0.0,
+                    p8, _beta_prior_var(p8, pn_f), 0.0,
+                    pc5, pc8,
+                ])
+            out[i] = row_vals
+            continue
+
+        wid, sol = w
+        ap = appear[wid].astype(np.float64)
+        h3 = hit3[wid].astype(np.float64)
+        h5 = hit5[wid].astype(np.float64)
+        h8 = hit8[wid].astype(np.float64)
+        weights = np.sqrt(np.maximum(sol, 0.0))
+        w_sum = max(float(weights.sum()), 1e-9)
+        total_n = float(ap.sum())
+
+        for pn, _ in variants:
+            pn_f = float(pn)
+            m5, v5 = beta_binomial_posterior(h5, ap, p5, pn_f)
+            m8, v8 = beta_binomial_posterior(h8, ap, p8, pn_f)
+            c5, _ = beta_binomial_posterior(h5, h3, pc5, pn_f)
+            c8, _ = beta_binomial_posterior(h8, h3, pc8, pn_f)
+            row_vals.extend([
+                float(np.dot(m5, weights) / w_sum),
+                float(np.dot(v5, weights) / w_sum),
+                total_n,
+                float(np.dot(m8, weights) / w_sum),
+                float(np.dot(v8, weights) / w_sum),
+                total_n,
+                float(np.dot(c5, weights) / w_sum),
+                float(np.dot(c8, weights) / w_sum),
+            ])
+        out[i] = row_vals
+
+    res = pl.DataFrame(out, schema=out_cols, orient="row").select(
+        [pl.col(c).cast(pl.Float64) for c in out_cols]
+    )
+    return res.with_columns(pl.Series("mint", t_mints)).select(["mint", *out_cols])
+
+
+def wallet_posterior_features(
+    roster: pl.DataFrame,
+    labels: pl.DataFrame,
+    cutoff_mt: int | pl.DataFrame | dict[str, int],
+    prior_ns: tuple[float, ...] = REP_V2_DEFAULT_PRIOR_NS,
+    prefix: str = "repb",
+    enforce_day_embargo: bool = True,
+) -> pl.DataFrame:
+    """Public low-shrink Beta-Binomial posterior wallet reputation block."""
+    variants = tuple((float(pn), prefix) for pn in prior_ns)
+    return _wallet_posterior_frame(
+        roster=roster,
+        labels=labels,
+        cutoff_mt=cutoff_mt,
+        variants=variants,
+        enforce_day_embargo=enforce_day_embargo,
+    )
+

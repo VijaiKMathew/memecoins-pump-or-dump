@@ -125,8 +125,8 @@ def run_fold(df: pl.DataFrame, cfg: dict, day: str, feat_cols: list[str]) -> dic
             tp[row] = best_lv
     else:
         ev_best = np.minimum(ev_a, ev_b)
-        j = ev_best.argmax(axis=0)
-        best = ev_best.max(axis=0)
+        j = ev_best.argmax(axis=1)
+        best = ev_best.max(axis=1)
         tp = np.where(best > float(cfg["tau_star"]), np.array(levels)[j], 0.0)
 
     mx = ev["max_x"].cast(pl.Float64).to_numpy()

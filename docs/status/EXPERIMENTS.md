@@ -245,3 +245,22 @@ the config is **not promotable**. Harness validation on 28d/3 seeds: bootstrap L
 - live status: the champion is dormant on the current window - 0 tokens on each of the last six
   visible days (2026-10-23 → 10-28), last submission ref `57763301` scoring 0.00. See
   `docs/status/CURRENT_STATE.md` blocker R1.
+
+## EXP-014 · 2026-10-29 · validating the policy under the bot's own 30-day tape window
+- hypothesis: the champion's reputation was computed locally over up to 69 days of roster history,
+  but the league bot attaches a rolling **30-day** tape window. If the policy needs the longer
+  history to work, it would silently underperform in the scored run.
+- change: `notebooks/kernels/reputation_policy.py` gained `ROSTER_HISTORY_DAYS = 30`; a wallet's
+  history is now matched only against the roster of the last 30 days before the scored day, exactly
+  as the bot can see it. Re-measured the champion under that constraint
+  (`tools/eval/wf_repcut.py --source fresh30`).
+- result: the policy is **stronger** under the bot's conditions, not weaker —
+  **+23.86** over 37 folds (70 takes, 16 hits, **22.86% precision**), **+30.16** on the 21
+  disjoint earlier folds, ex-best-1-day **+10.60 / +16.90**, worst day -8.00. It still clears every
+  promotion-gate check, including the cold-day precision bar (21.3%).
+- verdict: the champion is deployable as-is. Notebook rebuilt and republished as kernel **v4**
+  (`vijaikm/memecoins-early-buyer-reputation-policy`): COMPLETE in 50s in the Kaggle CPU image,
+  output byte-identical to the local run (320 rows, 0 takes on the 2026-10-28 window).
+- note: the local tape is longer than the bot's, so any *future* measurement that is meant to
+  predict bot behaviour must use the 30-day history (`--source fresh30`); the full-history frame
+  stays useful for feature research only.

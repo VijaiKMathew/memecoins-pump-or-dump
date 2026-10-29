@@ -219,7 +219,9 @@ def hawkes_feats(pumpfun: pl.DataFrame, pumpswap: pl.DataFrame) -> pl.DataFrame:
     if ev.height == 0:
         return pl.DataFrame({"mint": pl.Series([], dtype=pl.String)})
 
-    ev = ev.sort(["mint", "ts_rel"], maintain_order=True)
+    # Deterministic tie-breaking on (mint, ts_rel, is_buy, sol) guarantees exact
+    # permutation invariance when multiple swaps share the same integer second.
+    ev = ev.sort(["mint", "ts_rel", "is_buy", "sol"], descending=[False, False, True, True], maintain_order=True)
     ev = ev.with_columns(
         (pl.col("ts_rel") - DECISION_TS_REL).alias("_lag"),
         pl.col("ts_rel").diff().over("mint").alias("_dt"),

@@ -221,3 +221,89 @@ def test_cabal_wallet_features_propagates_to_burners():
     assert feats_prop.height > 0
     assert "learned_p5_weighted" in feats_prop.columns
 
+
+def test_hawkes_feats_permutation_and_future_deletion_invariant_on_all_ties():
+    """P-09 regression: exact row-order and future-row-deletion invariance when all swaps share a single timestamp."""
+    pf_base = pl.DataFrame({
+        "mint": ["M1"] * 4,
+        "ts_rel": [-10, -10, -10, -10],
+        "direction": ["buy", "sell", "buy", "sell"],
+        "sol": [1.5, 0.5, 2.0, 1.0],
+        "tok": [100.0, 30.0, 120.0, 60.0],
+        "failed": [0, 0, 0, 0],
+        "wallet": ["wB", "wA", "wD", "wC"],
+        "new_price": [1.0, 1.0, 1.0, 1.0],
+    })
+    ps_base = pl.DataFrame({
+        "mint": ["M1"] * 5,
+        "ts_rel": [12, 12, 12, 12, 12],
+        "direction": ["B", "S", "B", "S", "B"],
+        "base_token": ["M1"] * 5,
+        "sol": [3.0, 1.0, 2.5, 0.8, 4.0],
+        "tok": [300.0, 100.0, 250.0, 80.0, 400.0],
+        "signing_wallet": ["s3", "s1", "s2", "s5", "s4"],
+        "new_price": [1.2, 1.1, 1.3, 1.15, 1.4],
+        "pool_quote_token_reserves_after": [90.0] * 5,
+        "pool_base_token_reserves_after": [1e6] * 5,
+    })
+
+    h_orig = hawkes_feats(pf_base, ps_base)
+    rng = np.random.default_rng(2026)
+    for _ in range(5):
+        pf_perm = pf_base.sample(fraction=1.0, shuffle=True, seed=int(rng.integers(1, 10_000)))
+        ps_perm = ps_base.sample(fraction=1.0, shuffle=True, seed=int(rng.integers(1, 10_000)))
+        h_perm = hawkes_feats(pf_perm, ps_perm)
+        for col in h_orig.columns:
+            if col == "mint":
+                continue
+            np.testing.assert_allclose(
+                h_orig[col].to_numpy(),
+                h_perm[col].to_numpy(),
+                rtol=1e-12,
+                atol=1e-12,
+                err_msg=f"Permutation variance in {col}",
+            )
+
+    # Appending future swaps outside the observation window (ts_rel > 60 on AMM, ts_rel >= 0 on curve)
+    # must leave all Hawkes features identically unchanged.
+    pf_future = pl.concat([
+        pf_base,
+        pl.DataFrame({
+            "mint": ["M1"],
+            "ts_rel": [5],
+            "direction": ["sell"],
+            "sol": [50.0],
+            "tok": [5000.0],
+            "failed": [0],
+            "wallet": ["wFuture"],
+            "new_price": [0.1],
+        }),
+    ])
+    ps_future = pl.concat([
+        ps_base,
+        pl.DataFrame({
+            "mint": ["M1"],
+            "ts_rel": [61],
+            "direction": ["S"],
+            "base_token": ["M1"],
+            "sol": [99.0],
+            "tok": [9900.0],
+            "signing_wallet": ["sFuture"],
+            "new_price": [0.05],
+            "pool_quote_token_reserves_after": [10.0],
+            "pool_base_token_reserves_after": [2e6],
+        }),
+    ])
+    h_future = hawkes_feats(pf_future, ps_future)
+    for col in h_orig.columns:
+        if col == "mint":
+            continue
+        np.testing.assert_allclose(
+            h_orig[col].to_numpy(),
+            h_future[col].to_numpy(),
+            rtol=1e-12,
+            atol=1e-12,
+            err_msg=f"Future-deletion variance in {col}",
+        )
+
+

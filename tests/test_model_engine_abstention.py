@@ -52,11 +52,17 @@ def test_two_fits_with_same_seed_are_identical(setup):
 
 
 def test_no_fit_is_identity_no_gate(setup):
+    from qaggle.model_engine import AbstentionHead
+
     engine, _, test, _ = setup
     plain = decide(test, engine, 0.0)
     explicit_none = decide(test, engine, 0.0, abstention=None)
+    empty_head = AbstentionHead(levels=LEVELS, heads={}, threshold=0.5, seed=0)
+    with_empty_head = decide(test, engine, 0.0, abstention=empty_head)
     assert np.array_equal(plain, explicit_none)
+    assert np.array_equal(plain, with_empty_head)
     pred = predict(engine, test)
     ungated = np.where(pred["best_ev"].to_numpy() > 0.0,
                        pred["best_level"].to_numpy(), 0.0).astype(np.int64)
     assert np.array_equal(plain, ungated)
+

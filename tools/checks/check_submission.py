@@ -1,20 +1,31 @@
-"""Validate a submission CSV file."""
+"""Validate a submission CSV file and warn on stale rotating competition CSVs."""
 
 from __future__ import annotations
 
 import argparse
 from pathlib import Path
 
-from qaggle.package import validate_submission_file
-from qaggle.repo import repo_root
+from qaggle.package import check_data_freshness, validate_submission_file
+from qaggle.repo import data_root, repo_root
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--file", type=Path, required=True)
+    parser.add_argument("--data-dir", type=Path, default=None, help="optional override for competition data dir")
+    parser.add_argument("--strict-freshness", action="store_true", help="fail if rotating CSVs are older than newest day tape")
     args = parser.parse_args(argv)
     target = args.file if args.file.is_absolute() else repo_root() / args.file
-    problems = validate_submission_file(target)
+    comp_dir = args.data_dir if args.data_dir is not None else data_root()
+    sample_path = (comp_dir / "sample_submission.csv") if args.data_dir is not None else None
+
+    warnings = check_data_freshness(comp_dir)
+    for w in warnings:
+        print(w)
+
+    problems = validate_submission_file(target, sample_path=sample_path)
+    if args.strict_freshness and warnings:
+        problems.extend(warnings)
     if problems:
         print(f"Validation FAILED for {target}:")
         for p in problems:

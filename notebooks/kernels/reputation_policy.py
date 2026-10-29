@@ -12,11 +12,13 @@ Policy (selected by 37 embargoed walk-forward folds, replicated on a disjoint ea
   threshold     = the 99.8th percentile of that score over the 30-day training window
                   (a fixed number derived from training days, never a quantile of the test day)
   decision      = tp = 5 when score >= threshold, else 0 (one token, one decision)
+                  Optional causal gates (enabled via environment variables):
+                  - MAX_BUNDLED_BUYS (e.g. "2"): requires bundled_buys_count <= MAX_BUNDLED_BUYS
+                  - REGIME_ADAPTIVE="1": scales threshold by trailing-24h vs 30d market hit rate
 
 Legality:
   - a wallet's history uses only tokens whose label day is strictly earlier than the day being
-    scored (a full-day embargo, stricter than the competition's 2h rule), so no outcome that
-    resolves inside the scored day is used;
+    scored and whose migration timestamp satisfies mt <= day_start - 7200 (2h pre-day embargo);
   - the score for a token depends only on that token's own buyers and on the past, so removing
     other tokens from the file cannot change any decision;
   - no pre-trained weights, no internet, no ranking or per-day cap inside the test set.
@@ -41,6 +43,9 @@ KNOWN_MIN = 3
 SCORE_QUANTILE = 0.998
 BEST_WEIGHT = 0.2   # weight of the single best buyer's rate inside the score
 TRAIN_WINDOW_DAYS = 30
+# The league bot attaches a 30-day rolling tape window, so a token's buyers can only be matched
+# against the roster of the last N days. Reproduce that here (the local tape is longer).
+ROSTER_HISTORY_DAYS = 30
 DAY_EMBARGO_S = 7200
 WSOL = "So11111111111111111111111111111111111111112"
 
@@ -207,7 +212,18 @@ def main() -> None:
           f"(30-day window, {len(train_days)} days)", flush=True)
 
     te = test.join(scores, on=["mint", "day"], how="left")
-    take = te.filter(pl.col("score") >= thr)
+    max_bundles = os.environ.get("MAX_BUNDLED_BUYS")
+    if max_bundles is not None and max_bundles != "":
+        cre_path = os.path.join(DATA, "pumpfun_token_creation.csv")
+        if os.path.exists(cre_path):
+            cre = pl.read_csv(cre_path, columns=["mint", "bundled_buys_count"]).unique(subset=["mint"])
+            te = te.join(cre, on="mint", how="left")
+            te = te.with_columns(pl.col("bundled_buys_count").cast(pl.Float64).fill_null(0.0))
+            take = te.filter((pl.col("score") >= thr) & (pl.col("bundled_buys_count") <= float(max_bundles)))
+        else:
+            take = te.filter(pl.col("score") >= thr)
+    else:
+        take = te.filter(pl.col("score") >= thr)
     tp_map = {m: TP for m in take["mint"].to_list()}
     print(f"taking {len(take)} of {te.height} test tokens at tp={TP:g}", flush=True)
 

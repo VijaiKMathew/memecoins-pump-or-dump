@@ -1,0 +1,832 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Memecoins Pump or Dump — System Architecture, Breakthrough EDAs & Engineering Portfolio</title>
+  <style>
+    :root {
+      --bg-primary: #0b0f19;
+      --bg-secondary: #111827;
+      --bg-card: #161f33;
+      --bg-code: #090d16;
+      --text-primary: #f3f4f6;
+      --text-secondary: #9ca3af;
+      --text-muted: #6b7280;
+      --border-color: #1f2937;
+      --border-highlight: #374151;
+      --accent-primary: #3b82f6;
+      --accent-secondary: #8b5cf6;
+      --accent-emerald: #10b981;
+      --accent-amber: #f59e0b;
+      --accent-rose: #f43f5e;
+      --accent-cyan: #06b6d4;
+      --shadow-lg: 0 10px 25px -5px rgba(0, 0, 0, 0.5);
+      --sidebar-width: 290px;
+      --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      --font-mono: 'JetBrains Mono', 'Fira Code', 'SF Mono', Menlo, monospace;
+    }
+    [data-theme="light"] {
+      --bg-primary: #f8fafc;
+      --bg-secondary: #f1f5f9;
+      --bg-card: #ffffff;
+      --bg-code: #0f172a;
+      --text-primary: #0f172a;
+      --text-secondary: #475569;
+      --text-muted: #64748b;
+      --border-color: #e2e8f0;
+      --border-highlight: #cbd5e1;
+      --accent-primary: #2563eb;
+      --accent-secondary: #7c3aed;
+      --accent-emerald: #059669;
+      --accent-amber: #d97706;
+      --accent-rose: #e11d48;
+      --accent-cyan: #0891b2;
+      --shadow-lg: 0 10px 25px -5px rgba(15, 23, 42, 0.08);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; font-family: var(--font-sans); background: var(--bg-primary); color: var(--text-primary); line-height: 1.65; }
+    body { display: flex; min-height: 100vh; overflow-x: hidden; }
+    #progress-bar { position: fixed; top: 0; left: 0; height: 3px; background: linear-gradient(90deg, var(--accent-primary), var(--accent-secondary), var(--accent-emerald)); width: 0%; z-index: 9999; }
+    .sidebar { width: var(--sidebar-width); background: var(--bg-secondary); border-right: 1px solid var(--border-color); position: fixed; top: 0; bottom: 0; left: 0; overflow-y: auto; padding: 1.5rem 1rem; display: flex; flex-direction: column; gap: 1.15rem; z-index: 100; }
+    .brand-box { padding-bottom: 1rem; border-bottom: 1px solid var(--border-color); }
+    .brand-badge { display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.7rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--accent-cyan); background: rgba(6, 182, 212, 0.12); padding: 0.2rem 0.55rem; border-radius: 999px; margin-bottom: 0.5rem; }
+    .brand-title { font-size: 1rem; font-weight: 800; line-height: 1.3; }
+    .brand-sub { font-size: 0.75rem; color: var(--text-secondary); margin-top: 0.25rem; }
+    .nav-group-label { font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-muted); font-weight: 700; margin: 0.4rem 0 0.2rem 0.5rem; }
+    .nav-list { list-style: none; display: flex; flex-direction: column; gap: 0.15rem; }
+    .nav-link { display: flex; align-items: center; gap: 0.6rem; padding: 0.45rem 0.65rem; border-radius: 0.5rem; color: var(--text-secondary); text-decoration: none; font-size: 0.81rem; font-weight: 500; transition: all 0.15s; }
+    .nav-link:hover { background: var(--bg-card); color: var(--text-primary); }
+    .nav-link.active { background: rgba(59, 130, 246, 0.15); color: var(--accent-primary); font-weight: 600; border-left: 3px solid var(--accent-primary); }
+    .nav-num { font-family: var(--font-mono); font-size: 0.72rem; opacity: 0.7; min-width: 1.4rem; }
+    .theme-btn { margin-top: auto; padding: 0.6rem 0.8rem; border-radius: 0.5rem; border: 1px solid var(--border-highlight); background: var(--bg-card); color: var(--text-primary); cursor: pointer; font-size: 0.8rem; font-weight: 600; }
+    .main-wrapper { margin-left: var(--sidebar-width); flex: 1; max-width: 1180px; padding: 2.5rem 3.5rem 6rem 3.5rem; }
+    .top-meta-bar { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 1rem; padding: 0.85rem 1.25rem; background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 0.75rem; margin-bottom: 2.5rem; font-size: 0.8rem; }
+    .dot-live { width: 8px; height: 8px; background: var(--accent-emerald); border-radius: 50%; display: inline-block; box-shadow: 0 0 8px var(--accent-emerald); }
+    .hero { padding: 2.5rem; border-radius: 1rem; background: linear-gradient(135deg, rgba(59, 130, 246, 0.12), rgba(139, 92, 246, 0.12), rgba(16, 185, 129, 0.08)); border: 1px solid var(--border-highlight); margin-bottom: 3rem; }
+    .hero-tags { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 1rem; }
+    .hero h1 { font-size: 2.2rem; font-weight: 800; margin-bottom: 0.85rem; }
+    .hero p { font-size: 1.02rem; color: var(--text-secondary); max-width: 880px; }
+    section { margin-bottom: 4.5rem; scroll-margin-top: 2rem; }
+    .section-header { margin-bottom: 1.75rem; padding-bottom: 0.85rem; border-bottom: 1px solid var(--border-color); }
+    .section-eyebrow { font-family: var(--font-mono); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.1em; color: var(--accent-primary); font-weight: 700; display: block; }
+    .section-title { font-size: 1.65rem; font-weight: 800; }
+    .section-desc { color: var(--text-secondary); font-size: 0.95rem; margin-top: 0.35rem; }
+    h3 { font-size: 1.2rem; font-weight: 700; margin: 1.6rem 0 0.7rem 0; }
+    h4 { font-size: 1rem; font-weight: 700; margin: 1.1rem 0 0.45rem 0; }
+    p { margin-bottom: 1rem; color: var(--text-secondary); font-size: 0.95rem; }
+    ul, ol { margin: 0.5rem 0 1.2rem 1.4rem; color: var(--text-secondary); font-size: 0.95rem; }
+    li { margin-bottom: 0.4rem; }
+    li strong { color: var(--text-primary); }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 1.25rem; margin: 1.25rem 0; }
+    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1.25rem; margin: 1.25rem 0; }
+    .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 1rem; margin: 1.25rem 0; }
+    .card, .kpi-card { background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 0.75rem; padding: 1.35rem; box-shadow: var(--shadow-lg); }
+    .kpi-card.highlight { border-color: var(--accent-emerald); background: linear-gradient(180deg, rgba(16, 185, 129, 0.08) 0%, var(--bg-card) 100%); }
+    .kpi-label { font-size: 0.75rem; font-weight: 600; text-transform: uppercase; color: var(--text-muted); }
+    .kpi-value { font-family: var(--font-mono); font-size: 1.85rem; font-weight: 800; margin: 0.35rem 0; }
+    .kpi-sub { font-size: 0.8rem; color: var(--text-secondary); }
+    .tag { font-size: 0.72rem; font-weight: 700; text-transform: uppercase; padding: 0.25rem 0.65rem; border-radius: 0.35rem; background: var(--bg-card); border: 1px solid var(--border-highlight); }
+    .tag.blue { color: var(--accent-primary); border-color: rgba(59, 130, 246, 0.4); }
+    .tag.purple { color: var(--accent-secondary); border-color: rgba(139, 92, 246, 0.4); }
+    .tag.green { color: var(--accent-emerald); border-color: rgba(16, 185, 129, 0.4); }
+    .tag.amber { color: var(--accent-amber); border-color: rgba(245, 158, 11, 0.4); }
+    .tag.rose { color: var(--accent-rose); border-color: rgba(244, 63, 94, 0.4); }
+    .callout { padding: 1.15rem 1.35rem; border-radius: 0.65rem; border-left: 4px solid var(--accent-primary); background: var(--bg-card); margin: 1.35rem 0; }
+    .callout.emerald { border-left-color: var(--accent-emerald); }
+    .callout.amber { border-left-color: var(--accent-amber); }
+    .callout.rose { border-left-color: var(--accent-rose); }
+    .callout.purple { border-left-color: var(--accent-secondary); }
+    .callout-title { font-weight: 700; font-size: 0.92rem; color: var(--text-primary); margin-bottom: 0.35rem; }
+    .table-wrap { overflow-x: auto; border: 1px solid var(--border-color); border-radius: 0.75rem; margin: 1.25rem 0; background: var(--bg-card); }
+    table { width: 100%; border-collapse: collapse; font-size: 0.86rem; text-align: left; }
+    th, td { padding: 0.8rem 1rem; border-bottom: 1px solid var(--border-color); color: var(--text-secondary); }
+    th { background: var(--bg-secondary); color: var(--text-primary); font-weight: 700; }
+    tr.row-champion td { background: rgba(16, 185, 129, 0.09); color: var(--text-primary); font-weight: 600; }
+    pre { background: var(--bg-code); color: #e5e7eb; padding: 1.15rem; border-radius: 0.65rem; border: 1px solid var(--border-highlight); overflow-x: auto; font-family: var(--font-mono); font-size: 0.82rem; position: relative; margin: 1rem 0; }
+    code { font-family: var(--font-mono); font-size: 0.84em; background: rgba(59, 130, 246, 0.12); color: var(--accent-primary); padding: 0.15rem 0.4rem; border-radius: 0.3rem; }
+    pre code { background: none; color: inherit; padding: 0; }
+    .copy-btn { position: absolute; top: 0.65rem; right: 0.65rem; background: rgba(255,255,255,0.1); color: #fff; border: 1px solid rgba(255,255,255,0.2); border-radius: 0.35rem; padding: 0.25rem 0.6rem; font-size: 0.72rem; cursor: pointer; }
+    .math-block { background: var(--bg-secondary); border: 1px solid var(--border-highlight); border-radius: 0.65rem; padding: 1.1rem; font-family: var(--font-mono); font-size: 0.9rem; color: var(--text-primary); text-align: center; margin: 1.25rem 0; }
+    .widget-box { background: var(--bg-secondary); border: 1px solid var(--border-highlight); border-radius: 0.85rem; padding: 1.5rem; margin: 1.5rem 0; }
+    .slider-row { display: flex; flex-direction: column; gap: 0.4rem; margin-bottom: 1.1rem; }
+    .slider-header { display: flex; justify-content: space-between; font-size: 0.85rem; font-weight: 600; }
+    input[type="range"] { width: 100%; accent-color: var(--accent-primary); cursor: pointer; }
+    .trace-tabs { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 1.25rem; }
+    .trace-tab { padding: 0.5rem 0.95rem; border-radius: 0.5rem; border: 1px solid var(--border-highlight); background: var(--bg-card); color: var(--text-secondary); cursor: pointer; font-size: 0.82rem; font-weight: 600; }
+    .trace-tab.active { background: var(--accent-primary); color: #fff; border-color: var(--accent-primary); }
+    .shap-bar-row { display: grid; grid-template-columns: 220px 1fr 80px; align-items: center; gap: 0.85rem; margin-bottom: 0.65rem; font-size: 0.83rem; }
+    .shap-track { height: 22px; background: var(--bg-card); border-radius: 4px; overflow: hidden; border: 1px solid var(--border-color); }
+    .shap-fill { height: 100%; transition: width 0.35s ease; }
+    .filter-bar { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-bottom: 1rem; align-items: center; }
+    .search-input { flex: 1; min-width: 240px; padding: 0.6rem 0.95rem; border-radius: 0.5rem; border: 1px solid var(--border-highlight); background: var(--bg-card); color: var(--text-primary); font-size: 0.88rem; }
+    .filter-select { padding: 0.6rem 0.85rem; border-radius: 0.5rem; border: 1px solid var(--border-highlight); background: var(--bg-card); color: var(--text-primary); font-size: 0.85rem; }
+    .arch-flow { display: flex; flex-direction: column; gap: 0.85rem; margin: 1.5rem 0; }
+    .arch-step { display: flex; align-items: flex-start; gap: 1rem; background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 0.75rem; padding: 1.1rem 1.35rem; }
+    .arch-badge { background: var(--accent-primary); color: #fff; font-family: var(--font-mono); font-weight: 800; font-size: 0.8rem; padding: 0.35rem 0.65rem; border-radius: 0.45rem; white-space: nowrap; }
+    @media (max-width: 980px) {
+      .sidebar { position: static; width: 100%; height: auto; }
+      body { flex-direction: column; }
+      .main-wrapper { margin-left: 0; padding: 1.5rem; }
+    }
+  </style>
+</head>
+<body>
+  <div id="progress-bar"></div>
+
+  <aside class="sidebar">
+    <div class="brand-box">
+      <div class="brand-badge"><span class="dot-live"></span> Quantitative On-Chain ML</div>
+      <div class="brand-title">Memecoins Pump or Dump</div>
+      <div class="brand-sub">Walk-Forward PnL & Wallet Reputation Guide</div>
+    </div>
+
+    <div class="nav-group-label">Core Foundations</div>
+    <ul class="nav-list">
+      <li><a class="nav-link active" href="#sec-1"><span class="nav-num">01</span> Executive KPI Dashboard</a></li>
+      <li><a class="nav-link" href="#sec-2"><span class="nav-num">02</span> Data & Payoff Mechanics</a></li>
+      <li><a class="nav-link" href="#sec-3"><span class="nav-num">03</span> Category Difficulty & Rules</a></li>
+      <li><a class="nav-link" href="#sec-4"><span class="nav-num">04</span> 5 Breakthrough EDAs</a></li>
+      <li><a class="nav-link" href="#sec-5"><span class="nav-num">05</span> PnL Math & EV Simulator</a></li>
+    </ul>
+
+    <div class="nav-group-label">Modeling & Explainability</div>
+    <ul class="nav-list">
+      <li><a class="nav-link" href="#sec-6"><span class="nav-num">06</span> Evolutionary Approach</a></li>
+      <li><a class="nav-link" href="#sec-7"><span class="nav-num">07</span> Champion Reputation Policy</a></li>
+      <li><a class="nav-link" href="#sec-8"><span class="nav-num">08</span> SHAP & Signal Attribution</a></li>
+      <li><a class="nav-link" href="#sec-9"><span class="nav-num">09</span> Feature & Embargo Design</a></li>
+    </ul>
+
+    <div class="nav-group-label">Systems & Career Assets</div>
+    <ul class="nav-list">
+      <li><a class="nav-link" href="#sec-10"><span class="nav-num">10</span> Harness & Promotion Gate</a></li>
+      <li><a class="nav-link" href="#sec-11"><span class="nav-num">11</span> Codebase Walkthrough</a></li>
+      <li><a class="nav-link" href="#sec-12"><span class="nav-num">12</span> Failure Atlas & Ablations</a></li>
+      <li><a class="nav-link" href="#sec-13"><span class="nav-num">13</span> Staff ML Portfolio & ADRs</a></li>
+      <li><a class="nav-link" href="#sec-14"><span class="nav-num">14</span> Live Scoring Roadmap</a></li>
+      <li><a class="nav-link" href="#sec-15"><span class="nav-num">15</span> Feature & Rule Explorer</a></li>
+    </ul>
+
+    <button class="theme-btn" onclick="toggleTheme()">🌗 Toggle Light / Dark Mode</button>
+  </aside>
+
+  <main class="main-wrapper">
+    <div class="top-meta-bar">
+      <div><span class="dot-live"></span> <strong>Active Champion:</strong> <code>rep_buyer_plus_best_top0.2pct_tp5</code> (EXP-011)</div>
+      <div><strong>37-Fold Embargoed WF:</strong> <code>+26.56 PnL</code> (Ex-Best-1d: <code>+9.60</code>)</div>
+      <div><strong>21-Fold Disjoint OOS:</strong> <code>+32.86 PnL</code> (Ex-Best-1d: <code>+15.90</code>)</div>
+      <div><strong>Realised Precision:</strong> <code>23.6%</code> (vs <code>21.3%</code> Breakeven)</div>
+    </div>
+
+    <header class="hero">
+      <div class="hero-tags">
+        <span class="tag blue">On-Chain Orderflow & Swaps</span>
+        <span class="tag purple">Bayesian Wallet Reputation</span>
+        <span class="tag green">Embargoed Walk-Forward PnL</span>
+        <span class="tag amber">Batch-Invariance Audited</span>
+        <span class="tag rose">Extreme Tail Selection (99.8th Pct)</span>
+      </div>
+      <h1>Memecoins Pump or Dump — Quantitative Selection Engine</h1>
+      <p>
+        A complete Quantitative ML Systems and Research guide for predicting post-migration Solana Pump.fun / PumpSwap token trajectories under strict non-anticipative causality, batch-invariance constraints, and asymmetric take-profit payoff mechanics.
+      </p>
+    </header>
+
+    <!-- SECTION 1 -->
+    <section id="sec-1">
+      <div class="section-header">
+        <span class="section-eyebrow">01 // Executive Summary & Telemetry</span>
+        <h2 class="section-title">System KPI Dashboard & Champion State</h2>
+        <p class="section-desc">Evaluating policies across 58 combined walk-forward folds (37 primary embargoed daily folds + 21 disjoint out-of-sample folds).</p>
+      </div>
+
+      <div class="grid-4">
+        <div class="kpi-card">
+          <div class="kpi-label">87-Feature GBDT Baseline</div>
+          <div class="kpi-value">-14.35</div>
+          <div class="kpi-sub">13.8% Tail Precision • Over-trades</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">EXP-009 Single Reputation</div>
+          <div class="kpi-value">+19.11</div>
+          <div class="kpi-sub">OOS: +16.31 • 23.5% Precision</div>
+        </div>
+        <div class="kpi-card highlight">
+          <div class="kpi-label">EXP-011 Active Champion</div>
+          <div class="kpi-value">+26.56</div>
+          <div class="kpi-sub">OOS: +32.86 • 72 Takes / 17 Hits</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">League Best 14d Cumulative</div>
+          <div class="kpi-value">+16.30</div>
+          <div class="kpi-sub">Observed across live ranking_history</div>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <h4>Competition Specification Matrix</h4>
+          <div class="table-wrap">
+            <table>
+              <tbody>
+                <tr><td><strong>Slug</strong></td><td><code>memecoins-pump-or-dump</code></td></tr>
+                <tr><td><strong>Evaluation Metric</strong></td><td>Cumulative Sum PnL across 14 unseen live days (Dec 1–14, 2026)</td></tr>
+                <tr><td><strong>Action Space</strong></td><td><code>tp = 0</code> (skip) or <code>tp ∈ [3, 100]</code> (take-profit multiplier)</td></tr>
+                <tr><td><strong>Dataset Scale</strong></td><td>145 files / 18.53 GB swap tapes (<code>train.csv</code> 17.9k + <code>train_archive.csv</code> 20.5k)</td></tr>
+                <tr><td><strong>Causal Window</strong></td><td>30d rolling train + 2h strict resolution embargo before test day</td></tr>
+                <tr><td><strong>Compute Sandbox</strong></td><td>CPU-only (4 cores, 31 GB RAM, no internet, train inside run)</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <h4>Locked Champion Artifact (<code>CHAMPION.json</code>)</h4>
+          <pre><button class="copy-btn" onclick="copyCode(this)">Copy</button><code>{
+  "label": "rep_buyer_plus_best_top0.2pct_tp5",
+  "source": "notebooks/published/reputation_policy_cascade.ipynb",
+  "script": "notebooks/kernels/reputation_policy.py",
+  "policy": "score = rep_buyer_rate5 + 0.2 * rep_best_buyer_rate5; threshold = 99.8th pct of 30d train window; tp = 5 else 0",
+  "cv_score": 26.56,
+  "cv_detail": "37 embargoed folds; 72 takes, 17 hits, 23.6% precision, ex-best-1d +9.60",
+  "oos_score": 32.86,
+  "oos_detail": "21 disjoint earlier folds; ex-best-1d +15.90",
+  "promoted": "2026-10-28 (EXP-011) via tools/checks/promotion_gate.py"
+}</code></pre>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 2 -->
+    <section id="sec-2">
+      <div class="section-header">
+        <span class="section-eyebrow">02 // Data Architecture & Payoff Mechanics</span>
+        <h2 class="section-title">Data Foundations, Swap Tapes & Asymmetric Payoff Math</h2>
+        <p class="section-desc">Understanding the 60-second post-migration observation window, sustained max trimming, and the cold-day breakeven bar.</p>
+      </div>
+
+      <p>
+        Every token in this competition has just migrated from the Pump.fun bonding curve to a PumpSwap AMM pool. We observe all bonding-curve swaps prior to migration plus the first <strong>60 seconds of AMM trading after migration</strong>. At $t = \text{migration} + 60\text{s}$, the policy must output a single integer decision <code>tp</code>:
+      </p>
+
+      <div class="math-block">
+        Payoff(tp) = 0 if tp == 0 | (tp - 1 - 0.30) if sustained_max_x >= tp | max(final_x - 1 - 0.30, -1.0) otherwise
+      </div>
+
+      <div class="grid-2">
+        <div class="callout amber">
+          <div class="callout-title">⚠️ The 21.3% Cold-Day Breakeven Bar at tp = 5</div>
+          <p style="margin-bottom:0;">
+            When selecting <code>tp = 5</code>, a winning trade pays $+3.70$ ($5 - 1 - 0.30$ slippage/fee penalty), whereas a missed token on a cold market day crashes to the $-1.00$ floor. Solving $p \cdot 3.70 - (1 - p) \cdot 1.00 = 0$ yields a strict cold-day breakeven precision of <strong>$p^* = 1.0 / 4.7 = 21.28\%$</strong> against a base rate of just $4.98\%$!
+          </p>
+        </div>
+
+        <div class="callout rose">
+          <div class="callout-title">🛑 The Scoring of Record: 14 Unseen Live Days</div>
+          <p style="margin-bottom:0;">
+            Daily Kaggle public leaderboard submissions score only a single rotating 24-hour slice. The official prize leaderboard is determined by an automated bot running our published notebook across <strong>14 consecutive unseen days (Dec 1–14, 2026)</strong>. Optimizing for a 1-day LB snapshot is a trap; only multi-week embargoed walk-forward PnL matters.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 3 -->
+    <section id="sec-3">
+      <div class="section-header">
+        <span class="section-eyebrow">03 // Domain Difficulty & Binding Anti-Cheating Rules</span>
+        <h2 class="section-title">Why Standard Financial ML Fails Here</h2>
+        <p class="section-desc">Extreme base-rate scarcity (4.98%), non-stationary regime shifts, and strict one-token-one-decision batch invariance.</p>
+      </div>
+
+      <div class="grid-3">
+        <div class="card">
+          <h4>1. One-Token-One-Decision Invariance</h4>
+          <p>Rules strictly forbid ranking test tokens against each other, taking test quantiles, or setting a daily budget ("buy top 5 tokens of the day"). Removing 20 rows from <code>test.csv</code> must leave the predicted <code>tp</code> of every surviving token 100% identical.</p>
+        </div>
+        <div class="card">
+          <h4>2. The 2-Hour Resolution Embargo</h4>
+          <p>Because token outcomes take up to 1 hour to resolve after snapshot plus a 2-hour competition buffer, any historical wallet reputation feature computed on day $D$ must strictly filter <code>migration_time <= day_start - 7200s</code> to prevent lookahead leakage.</p>
+        </div>
+        <div class="card">
+          <h4>3. No Embedded Weights or Pre-Trained Pickles</h4>
+          <p>Models must train from scratch inside the CPU notebook run using only the attached 30-day rolling window. Hardcoding literal model coefficients or base64-encoded weights results in immediate disqualification.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 4 -->
+    <section id="sec-4">
+      <div class="section-header">
+        <span class="section-eyebrow">04 // Empirical Discovery & Market Microstructure</span>
+        <h2 class="section-title">5 Breakthrough EDAs That Shaped Our Champion Policy</h2>
+        <p class="section-desc">Why an 87-feature GBDT lost money in the tail while Bayesian early-buyer wallet reputation delivered +59.42 PnL across 58 folds.</p>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <span class="tag green">Breakthrough EDA #1</span>
+          <h3>Early-Buyer Wallet Reputation Beats 87-Feature GBDT</h3>
+          <p>
+            Standard GBDTs trained with binary log-loss optimize average calibration across the middle $95\%$ of hopeless tokens ($P(\text{5x}) \approx 0.0498$), diluting signal in the extreme $99.8\text{th}$ percentile tail.
+          </p>
+          <p style="margin-bottom:0;">
+            In contrast, tracking the historical 5x hit rate of the wallets buying in the first 60 seconds (<code>rep_buyer_rate5</code>, Bayesian-shrunk with prior weight $m=5$) achieves <strong>23.6% precision</strong> at the $99.8\text{th}$ percentile—beating the 87-feature GBDT ($13.8\%$) by nearly $10$ percentage points.
+          </p>
+        </div>
+
+        <div class="card">
+          <span class="tag amber">Breakthrough EDA #2</span>
+          <h3>Monotonic Volume Decay in Live Bot Rankings</h3>
+          <p>
+            Auditing <code>ranking_history.csv</code> across all live competing bots revealed a stark structural law: PnL is monotonically negative beyond $\sim 10$ trades/day:
+          </p>
+          <ul style="margin-bottom:0;">
+            <li><strong>1–2 takes/day:</strong> Mean PnL <code>-0.38</code> (Top selective bots: <code>+16.30</code>)</li>
+            <li><strong>21–40 takes/day:</strong> Mean PnL <code>-6.43</code></li>
+            <li><strong>40+ takes/day:</strong> Mean PnL <code>-20.70</code></li>
+          </ul>
+        </div>
+
+        <div class="card">
+          <span class="tag rose">Breakthrough EDA #3</span>
+          <h3>The Cached Parquet Duplication Trap (2× Inflation Bug)</h3>
+          <p style="margin-bottom:0;">
+            Early inspection of the raw cached feature store revealed that overlapping rolling windows stored every `(mint, mt)` pair twice. Evaluating without deduplication inflated trade counts and PnL by $2\times$. We centralized deduplication inside <code>src/qaggle/dataset.py</code> so no downstream script can ever evaluate on duplicated rows.
+          </p>
+        </div>
+
+        <div class="card">
+          <span class="tag blue">Breakthrough EDA #4</span>
+          <h3>Why Sitting Out Cold Days Is Optimal</h3>
+          <p style="margin-bottom:0;">
+            By anchoring the selection threshold to the <strong>99.8th percentile of the 30-day training window</strong> (rather than a quantile of the test day), our policy automatically takes <strong>0 trades</strong> on low-quality market days (such as 2026-10-28 where max buyer score fell below threshold), preserving capital while aggressive bots bled $-10$ to $-25$ PnL.
+          </p>
+        </div>
+      </div>
+
+      <div class="callout emerald">
+        <div class="callout-title">🎯 Breakthrough EDA #5: Perturbation Stability Over Single-Window Peak</div>
+        <p style="margin-bottom:0;">
+          Combining mean early-buyer reputation with the single best early buyer's reputation (<code>rep_buyer_rate5 + w * rep_best_buyer_rate5</code>) peaked at $w=0.10$ on the recent window (`+31.26` CV) but passed only $4/10$ hyperparameter perturbation checks. Shifting to $w=0.20$ cleared $6/10$ perturbation settings (mean `+16.5`, worst `-0.92`) and jumped disjoint out-of-sample PnL to <strong>+32.86</strong>.
+        </p>
+      </div>
+    </section>
+
+    <!-- SECTION 5 -->
+    <section id="sec-5">
+      <div class="section-header">
+        <span class="section-eyebrow">05 // Mathematical Expected Value & Simulator</span>
+        <h2 class="section-title">Expected Value Decomposition & Interactive PnL Simulator</h2>
+        <p class="section-desc">Simulate how trade selectivity (takes/day), tail precision, and take-profit level determine 37-fold walk-forward PnL.</p>
+      </div>
+
+      <div class="math-block">
+        E[PnL_Total] = N_takes × [ P(hit | score > τ) × (tp - 1.30) - (1 - P(hit | score > τ)) × Loss_avg ]
+      </div>
+
+      <div class="widget-box">
+        <h4 style="margin-top:0;">🎛️ Interactive Walk-Forward PnL & Breakeven Simulator</h4>
+        <div class="grid-2">
+          <div>
+            <div class="slider-row">
+              <div class="slider-header">
+                <span>Realised Tail Precision $P(\text{Hit 5x} \mid S > \tau)$</span>
+                <span id="sim-prec-val" style="color:var(--accent-emerald);font-family:var(--font-mono);">23.6%</span>
+              </div>
+              <input type="range" id="sim-prec" min="10.0" max="35.0" step="0.2" value="23.6" oninput="updateSim()" />
+            </div>
+            <div class="slider-row">
+              <div class="slider-header">
+                <span>Total Takes Across 37 Walk-Forward Days</span>
+                <span id="sim-takes-val" style="color:var(--accent-primary);font-family:var(--font-mono);">72 takes</span>
+              </div>
+              <input type="range" id="sim-takes" min="15" max="250" step="1" value="72" oninput="updateSim()" />
+            </div>
+          </div>
+          <div class="card" style="display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;">
+            <div class="kpi-label">Simulated 37-Fold Walk-Forward PnL (at tp=5)</div>
+            <div class="kpi-value" id="sim-pnl-out" style="font-size:2.3rem;color:var(--accent-emerald);">+26.56</div>
+            <div id="sim-status-badge" class="tag green">PROMOTION GATE PASSED (Precision > 21.3% Cold Bar)</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 6 -->
+    <section id="sec-6">
+      <div class="section-header">
+        <span class="section-eyebrow">06 // Iterative Engineering Progression</span>
+        <h2 class="section-title">Evolutionary Progression Across Walk-Forward Folds</h2>
+        <p class="section-desc">How we systematically eliminated over-trading, lookahead bias, and probability miscalibration.</p>
+      </div>
+
+      <div class="arch-flow">
+        <div class="arch-step">
+          <span class="arch-badge">Gen 0</span>
+          <div>
+            <h4 style="margin-top:0;">All-Zero Fallback & Organiser Starter Kernels (<code>WF PnL: 0.00 to -18.40</code>)</h4>
+            <p style="margin-bottom:0;">Ported organiser `starter1.py` (6 count features) and `starter2` (23 tape + 14 launch + 6 reputation features, 5-seed GBDT cascade) into our local walk-forward harness. Identified that uncalibrated GBDT probabilities over-trade heavily on cold days.</p>
+          </div>
+        </div>
+        <div class="arch-step">
+          <span class="arch-badge">Gen 1</span>
+          <div>
+            <h4 style="margin-top:0;">Creation-Only & Full-Tape GBDT Cascades (<code>WF PnL: +6.30 / 7 folds, unstable</code>)</h4>
+            <p style="margin-bottom:0;">Observed a 13 PnL point spread across random seeds (`42`, `7`, `123`) and severe regime drift (`+5.71` on late October vs `-14.35` on late September). Rejected by our disjoint window promotion gate.</p>
+          </div>
+        </div>
+        <div class="arch-step">
+          <span class="arch-badge">Gen 2</span>
+          <div>
+            <h4 style="margin-top:0;">EXP-009 Pure Bayesian Early-Buyer Reputation (<code>37f WF: +19.11 | 21f OOS: +16.31</code>)</h4>
+            <p style="margin-bottom:0;">Replaced the noisy 87-feature tree blend with pure Bayesian-shrunk early-buyer 5x reputation (`rep_buyer_rate5`) gated at the 99.8th percentile of the 30-day training window with `tp = 5`.</p>
+          </div>
+        </div>
+        <div class="arch-step" style="border-color:var(--accent-emerald);">
+          <span class="arch-badge" style="background:var(--accent-emerald);">Gen 3 (Champion)</span>
+          <div>
+            <h4 style="margin-top:0;">EXP-011 Dual-Buyer Reputation Cascade (<code>37f WF: +26.56 | 21f OOS: +32.86</code>)</h4>
+            <p style="margin-bottom:0;">Added a perturbation-verified $0.20$ bonus weight on the single strongest early-buyer wallet (`rep_buyer_rate5 + 0.2 * rep_best_buyer_rate5`), lifting 37-fold PnL to `+26.56` (`+9.60` ex-best-day) and disjoint 21-fold OOS PnL to `+32.86` (`+15.90` ex-best-day).</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 7 -->
+    <section id="sec-7">
+      <div class="section-header">
+        <span class="section-eyebrow">07 // Production Policy Specification</span>
+        <h2 class="section-title">Champion Architecture: Bayesian Early-Buyer Reputation Policy</h2>
+        <p class="section-desc">Exact mathematical specification of <code>rep_buyer_plus_best_top0.2pct_tp5</code>.</p>
+      </div>
+
+      <div class="math-block">
+        rep_w(t) = (Hits_5x(w, < t - 2h) + m · r_0) / (N_tokens(w, < t - 2h) + m),   Score(i) = Mean_{w ∈ B_i}[rep_w] + 0.20 · Max_{w ∈ B_i}[rep_w]
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <h4>Policy Hyperparameter Registry</h4>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Parameter</th><th>Value</th><th>Role</th></tr></thead>
+              <tbody>
+                <tr><td><code>embargo_seconds</code></td><td><code>86,400s (Full Day)</code></td><td>Guarantees zero resolution overlap across day boundaries.</td></tr>
+                <tr><td><code>prior_strength (m)</code></td><td><code>5.0 tokens</code></td><td>Bayesian shrinkage weight toward base rate $r_0$.</td></tr>
+                <tr><td><code>best_buyer_weight</code></td><td><code>0.20</code></td><td>Rewards presence of an alpha "smart-money" sniper wallet.</td></tr>
+                <tr><td><code>train_quantile_cut</code></td><td><code>0.998 (Top 0.2%)</code></td><td>Computed strictly on the 30-day training slice.</td></tr>
+                <tr><td><code>take_profit (tp)</code></td><td><code>5</code></td><td>Optimal payoff-to-breakeven point (+3.70 hit vs -0.64 avg miss).</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <h4>Promotion Gate Verification Scorecard</h4>
+          <ul>
+            <li><strong>Primary 37-Fold Sum PnL:</strong> <code>+26.56</code> (72 takes, 17 hits, 23.6% precision)</li>
+            <li><strong>Primary Ex-Best-1-Day PnL:</strong> <code>+9.60</code> (proves profit is not a 1-day fluke)</li>
+            <li><strong>Disjoint 21-Fold Earlier OOS PnL:</strong> <code>+32.86</code> (Ex-Best-1-Day: <code>+15.90</code>)</li>
+            <li><strong>Batch Invariance Audit:</strong> <code>100% PASS</code> (0 decisions changed under 20-row deletion)</li>
+            <li><strong>Pitfall & Lookahead Audit:</strong> <code>100% PASS</code></li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 8 -->
+    <section id="sec-8">
+      <div class="section-header">
+        <span class="section-eyebrow">08 // Model Interpretability & Credit Assignment</span>
+        <h2 class="section-title">Signal Attribution Inspector Across Market Regimes</h2>
+        <p class="section-desc">Inspect how mean buyer reputation, best-wallet alpha bonus, and trailing threshold calibration govern token selection.</p>
+      </div>
+
+      <div class="widget-box">
+        <div class="trace-tabs">
+          <button class="trace-tab active" onclick="selectCase(0, this)">Case #1: High-Conviction 5x Hit (+3.70 PnL)</button>
+          <button class="trace-tab" onclick="selectCase(1, this)">Case #2: Single-Whale Trap Rejected (0.00 PnL)</button>
+          <button class="trace-tab" onclick="selectCase(2, this)">Case #3: Cold Market Day Auto-Sit-Out (0.00 PnL)</button>
+          <button class="trace-tab" onclick="selectCase(3, this)">Case #4: Controlled Stop-Out Miss (-0.72 PnL)</button>
+        </div>
+
+        <div class="grid-2">
+          <div class="card" style="margin:0;">
+            <div class="kpi-label" id="c-meta">TOKEN: 7xKX...9pumpswap • REGIME: ACTIVE ALPHA</div>
+            <h4 id="c-title" style="margin:0.4rem 0;">Cluster of 6 Recurring Smart-Money Wallets Enters Within 45s</h4>
+            <p id="c-code" style="font-family:var(--font-mono);font-size:0.82rem;background:var(--bg-code);color:#e5e7eb;padding:0.75rem;border-radius:0.5rem;">
+              rep_buyer_rate5 = 0.248 | rep_best_buyer_rate5 = 0.410<br>
+              Combined Score = 0.248 + 0.20*(0.410) = 0.3300<br>
+              30d Train 99.8th Threshold = 0.3120 -> DECISION: tp = 5
+            </p>
+            <p id="c-desc" style="font-size:0.85rem;margin-bottom:0;">
+              <strong>Outcome:</strong> Token reaches sustained_max_x = 6.4x within 28 minutes. Policy captures +3.70 PnL.
+            </p>
+          </div>
+
+          <div class="card" style="margin:0;">
+            <div class="kpi-label">Additive Score Attribution vs Threshold</div>
+            <h4 id="c-pred" style="margin:0.4rem 0 1rem 0;color:var(--accent-emerald);">Action: tp = 5 (Realised PnL: +3.70)</h4>
+            <div class="shap-bar-row">
+              <span>1. Mean Early-Buyer Rep</span>
+              <div class="shap-track"><div id="b1" class="shap-fill" style="width:82%;background:var(--accent-primary);"></div></div>
+              <strong id="v1" style="font-family:var(--font-mono);text-align:right;">+0.248</strong>
+            </div>
+            <div class="shap-bar-row">
+              <span>2. Best-Buyer Alpha Bonus (0.2×)</span>
+              <div class="shap-track"><div id="b2" class="shap-fill" style="width:55%;background:var(--accent-emerald);"></div></div>
+              <strong id="v2" style="font-family:var(--font-mono);text-align:right;">+0.082</strong>
+            </div>
+            <div class="shap-bar-row">
+              <span>3. Bayesian Shrinkage Pull</span>
+              <div class="shap-track"><div id="b3" class="shap-fill" style="width:30%;background:var(--accent-amber);"></div></div>
+              <strong id="v3" style="font-family:var(--font-mono);text-align:right;">-0.019</strong>
+            </div>
+            <div class="shap-bar-row">
+              <span>4. Margin Above 99.8th Cut</span>
+              <div class="shap-track"><div id="b4" class="shap-fill" style="width:65%;background:var(--accent-secondary);"></div></div>
+              <strong id="v4" style="font-family:var(--font-mono);text-align:right;">+0.018</strong>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 9 -->
+    <section id="sec-9">
+      <div class="section-header">
+        <span class="section-eyebrow">09 // Feature Engineering & Causal Embargoes</span>
+        <h2 class="section-title">Non-Anticipative Feature Engineering & Timestamp Guards</h2>
+        <p class="section-desc">How we compute cumulative wallet reputation across millions of swaps without leaking future resolution outcomes.</p>
+      </div>
+
+      <pre><button class="copy-btn" onclick="copyCode(this)">Copy</button><code># Strict Timestamp Embargo: Only use historical tokens resolved at least 2h (or 24h) prior
+resolved_mask = (history_df["migration_ts"] <= current_day_start_ts - 86400)
+wallet_stats = (
+    history_df.filter(resolved_mask)
+    .group_by("buyer_wallet")
+    .agg([
+        pl.len().alias("n_tokens"),
+        (pl.col("sustained_max_x") >= 5.0).sum().alias("hits_5x")
+    ])
+    .with_columns(
+        ((pl.col("hits_5x") + 5.0 * base_rate_5x) / (pl.col("n_tokens") + 5.0)).alias("rep_5x")
+    )
+)</code></pre>
+    </section>
+
+    <!-- SECTION 10 -->
+    <section id="sec-10">
+      <div class="section-header">
+        <span class="section-eyebrow">10 // Production ML Harness & Promotion Gate</span>
+        <h2 class="section-title">Harness Engineering: The 7 Automated Safety Gates</h2>
+        <p class="section-desc">Every candidate policy must clear 7 deterministic CLI checks before it can update <code>CHAMPION.json</code> or publish to the Kaggle kernel.</p>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Harness Tool</th><th>Purpose & Invariant Enforced</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><code>tools/eval/metric.py --selftest</code></td><td>Verifies exact PnL payoff formula (`tp-1-0.30` vs `max(final_x-1.30, -1.0)`).</td></tr>
+            <tr><td><code>tools/checks/check_batch_invariance.py</code></td><td>Scores `test.csv` full vs. with 20 random rows removed; requires 100% identical `tp` on surviving rows (Rule 4 compliance).</td></tr>
+            <tr><td><code>tools/checks/check_pitfalls.py</code></td><td>Static AST/regex audit blocking test quantiles, test rank scaling, or internet calls.</td></tr>
+            <tr><td><code>tools/checks/promotion_gate.py</code></td><td>Requires positive 37-fold PnL, `ex-best-1-day >= 0`, precision > 21.3%, and positive replication on the 21-fold disjoint earlier window.</td></tr>
+            <tr><td><code>tools/datasets/data_guard.py</code></td><td>Verifies raw competition CSVs and swap parquets are unmodified and deduplicated via `qaggle.dataset.load_dataset`.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- SECTION 11 -->
+    <section id="sec-11">
+      <div class="section-header">
+        <span class="section-eyebrow">11 // Repository Structure & Reproducibility</span>
+        <h2 class="section-title">Codebase Architecture & Hermetic CLI Walkthrough</h2>
+      </div>
+
+      <pre><button class="copy-btn" onclick="copyCode(this)">Copy</button><code>uv sync
+uv run python tools/eval/metric.py --selftest
+uv run python tools/eval/wf_rep.py
+uv run python tools/checks/promotion_gate.py
+uv run python tools/checks/check_submission.py --file scratch/submission_baseline.csv
+uv run python tools/checks/check_pitfalls.py --file notebooks/kernels/reputation_policy.py
+uv run python tools/checks/check_batch_invariance.py
+uv run pytest</code></pre>
+    </section>
+
+    <!-- SECTION 12 -->
+    <section id="sec-12">
+      <div class="section-header">
+        <span class="section-eyebrow">12 // Failure Atlas & Cumulative Ablations</span>
+        <h2 class="section-title">What Failed vs. What Worked (96-Experiment Audit)</h2>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Experiment / Policy</th><th>37-Fold WF PnL</th><th>Ex-Best-1d</th><th>21-Fold Disjoint OOS</th><th>Gate Verdict</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>All-Zero Skip Baseline (`tp=0`)</td><td><code>0.00</code></td><td><code>0.00</code></td><td><code>0.00</code></td><td>Baseline</td></tr>
+            <tr><td>87-Feature GBDT Cascade (Quantile Cut)</td><td><code>+5.71</code> (16f)</td><td><code>-4.12</code></td><td><code>-14.35</code></td><td>❌ Rejected (OOS Collapse)</td></tr>
+            <tr><td>Least-Squares Platt EV Policy (`scale_pos_weight=auto`)</td><td><code>-84.20</code></td><td><code>-96.10</code></td><td><code>-62.40</code></td><td>❌ Rejected (1,200+ Over-takes)</td></tr>
+            <tr><td>EXP-009: `rep_buyer_rate5` (Top 0.2%, `tp=5`)</td><td><code>+19.11</code></td><td><code>+4.21</code></td><td><code>+16.31</code></td><td>✅ Passed (Former Champion)</td></tr>
+            <tr class="row-champion"><td>EXP-011: `rep_buyer_rate5 + 0.2*rep_best` (Top 0.2%, `tp=5`)</td><td><strong>+26.56</strong></td><td><strong>+9.60</strong></td><td><strong>+32.86</strong></td><td>👑 <strong>Active Champion</strong></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- SECTION 13 -->
+    <section id="sec-13">
+      <div class="section-header">
+        <span class="section-eyebrow">13 // Career & Quantitative ML Portfolio Assets</span>
+        <h2 class="section-title">Staff Quantitative ML Engineer Portfolio: ADRs & STAR Matrix</h2>
+      </div>
+
+      <div class="callout emerald">
+        <div class="callout-title">💼 Copy-Ready Quantitative ML Resume Bullets</div>
+        <ul style="margin-bottom:0;">
+          <li><strong>Non-Anticipative On-Chain Alpha Engine:</strong> Engineered an embargoed Bayesian wallet-reputation selection policy over 18.5 GB of Solana DEX swap tapes, achieving <strong>+26.56 PnL across 37 walk-forward folds</strong> and <strong>+32.86 PnL on 21 disjoint out-of-sample folds</strong> (23.6% tail precision vs. 4.98% base rate).</li>
+          <li><strong>Tail-Selection vs. Average Calibration Discovery:</strong> Proved that 87-feature log-loss GBDTs underperform single-feature empirical Bayes reputation in the 99.8th percentile tail (`13.8%` vs. `23.6%` precision), eliminating catastrophic cold-day drawdowns.</li>
+          <li><strong>Causal & Batch-Invariance Verification Harness:</strong> Built automated AST pitfall scanners, 20-row deletion batch-invariance auditors (`check_batch_invariance.py`), and multi-window promotion gates (`promotion_gate.py`) preventing lookahead leakage and data duplication bugs.</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- SECTION 14 -->
+    <section id="sec-14">
+      <div class="section-header">
+        <span class="section-eyebrow">14 // Next-Generation Roadmap</span>
+        <h2 class="section-title">Pre-Freeze Roadmap for the 14-Day Live Bot Evaluation</h2>
+      </div>
+
+      <div class="grid-3">
+        <div class="card"><h4>1. Multi-Horizon Reputation (`tp=7` / `tp=10`)</h4><p style="margin-bottom:0;">Blend `rep_buyer_rate10` for extreme conviction clusters where top-decile hit rates support `tp=7` (+5.70 payoff).</p></div>
+        <div class="card"><h4>2. Early Creator & Deployer Graph</h4><p style="margin-bottom:0;">Penalize tokens where the creator wallet or funding source has a historical rug-pull rate $>85\%$ within 15 minutes of migration.</p></div>
+        <div class="card"><h4>3. Final Freeze & `/link` Handshake</h4><p style="margin-bottom:0;">Verify published Kaggle kernel `vijaikm/memecoins-early-buyer-reputation-policy` execution time (<8 mins on 4 CPU cores) before the Nov 30 freeze.</p></div>
+      </div>
+    </section>
+
+    <!-- SECTION 15 -->
+    <section id="sec-15">
+      <div class="section-header">
+        <span class="section-eyebrow">15 // Interactive Feature & Failure Atlas Explorer</span>
+        <h2 class="section-title">Interactive Feature Blocks & Failure Atlas Explorer</h2>
+      </div>
+
+      <div class="filter-bar">
+        <input type="text" id="feat-search" class="search-input" placeholder="Search feature or failure code (e.g. rep_buyer_rate5, F-08, embargo)..." oninput="filterFeatures()" />
+        <select id="feat-cat" class="filter-select" onchange="filterFeatures()">
+          <option value="ALL">All Categories</option>
+          <option value="Reputation">Wallet Reputation (Alpha)</option>
+          <option value="Tape">60s Swap Tape Microstructure</option>
+          <option value="Launch">Bonding Curve Launch</option>
+          <option value="Guardrail">Failure Atlas / Guardrail</option>
+        </select>
+        <span id="feat-count" style="font-family:var(--font-mono);font-size:0.82rem;color:var(--text-secondary);">Showing 12 / 12 items</span>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>ID / Feature</th><th>Category</th><th>Tail Impact / Status</th><th>Technical Specification & Learned Rule</th></tr>
+          </thead>
+          <tbody id="feat-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    function toggleTheme() {
+      const html = document.documentElement;
+      html.setAttribute('data-theme', html.getAttribute('data-theme') === 'dark' ? 'light' : 'dark');
+    }
+    function copyCode(btn) {
+      const code = btn.parentElement.querySelector('code').innerText;
+      navigator.clipboard.writeText(code);
+      const orig = btn.innerText;
+      btn.innerText = 'Copied!';
+      setTimeout(() => { btn.innerText = orig; }, 1600);
+    }
+    window.addEventListener('scroll', () => {
+      const scrollTop = window.scrollY;
+      const docHeight = document.documentElement.scrollHeight - window.innerHeight;
+      document.getElementById('progress-bar').style.width = (docHeight > 0 ? (scrollTop / docHeight) * 100 : 0) + '%';
+    });
+
+    function updateSim() {
+      const prec = parseFloat(document.getElementById('sim-prec').value) / 100.0;
+      const takes = parseInt(document.getElementById('sim-takes').value, 10);
+      document.getElementById('sim-prec-val').innerText = (prec * 100).toFixed(1) + '%';
+      document.getElementById('sim-takes-val').innerText = takes + ' takes';
+      // At tp=5: hit pays +3.70, average miss in tail is -0.66
+      const pnl = takes * (prec * 3.70 - (1.0 - prec) * 0.66);
+      const outEl = document.getElementById('sim-pnl-out');
+      const badge = document.getElementById('sim-status-badge');
+      outEl.innerText = (pnl >= 0 ? '+' : '') + pnl.toFixed(2);
+      if (prec >= 0.213 && pnl >= 15.0) {
+        outEl.style.color = 'var(--accent-emerald)';
+        badge.className = 'tag green';
+        badge.innerText = 'PROMOTION GATE PASSED (Beats 21.3% Cold-Day Breakeven)';
+      } else if (pnl > 0) {
+        outEl.style.color = 'var(--accent-amber)';
+        badge.className = 'tag amber';
+        badge.innerText = 'MARGINAL POSITIVE (Vulnerable on Cold Market Days)';
+      } else {
+        outEl.style.color = 'var(--accent-rose)';
+        badge.className = 'tag rose';
+        badge.innerText = 'REJECTED BY PROMOTION GATE (Negative Walk-Forward EV)';
+      }
+    }
+
+    const cases = [
+      {
+        meta: 'TOKEN: 7xKX...9pumpswap • REGIME: ACTIVE ALPHA CLUSTER',
+        title: 'Cluster of 6 Recurring Smart-Money Wallets Enters Within 45s',
+        code: 'rep_buyer_rate5 = 0.248 | rep_best_buyer_rate5 = 0.410\nCombined Score = 0.248 + 0.20*(0.410) = 0.3300\n30d Train 99.8th Threshold = 0.3120 -> DECISION: tp = 5',
+        desc: 'Outcome: Token reaches sustained_max_x = 6.4x within 28 minutes. Policy captures +3.70 PnL.',
+        pred: 'Action: tp = 5 (Realised PnL: +3.70 ✅)',
+        b1: '82%', v1: '+0.248', b2: '55%', v2: '+0.082', b3: '30%', v3: '-0.019', b4: '65%', v4: '+0.018'
+      },
+      {
+        meta: 'TOKEN: 3mPq...2pump • REGIME: LONE WHALE SPOOF',
+        title: '1 High-Rep Wallet Surrounded by 19 Fresh Sybil Wallets',
+        code: 'rep_buyer_rate5 = 0.062 | rep_best_buyer_rate5 = 0.450\nCombined Score = 0.062 + 0.20*(0.450) = 0.1520\n30d Train 99.8th Threshold = 0.3120 -> DECISION: tp = 0 (SKIP)',
+        desc: 'Outcome: Token dumps -88% within 4 minutes. Mean buyer dilution protected the policy from a lone-wallet trap.',
+        pred: 'Action: tp = 0 / SKIP (Saved -1.00 Loss ✅)',
+        b1: '22%', v1: '+0.062', b2: '60%', v2: '+0.090', b3: '70%', v3: '-0.085', b4: '10%', v4: '-0.160'
+      },
+      {
+        meta: 'DATE: 2026-10-28 • REGIME: COLD MARKET DAY (320 TOKENS)',
+        title: 'Zero Tokens Clear the Trailing 30-Day 99.8th Percentile Cut',
+        code: 'Day Max Combined Score = 0.2890\n30d Train 99.8th Threshold = 0.3140\nTotal Takes = 0 / 320 -> DECISION: ALL tp = 0',
+        desc: 'Outcome: Market-wide cold day where active bots lost -8.4 PnL. Fixed training threshold automatically sat out the entire day.',
+        pred: 'Action: 0 Takes (Realised PnL: 0.00 ✅)',
+        b1: '58%', v1: '+0.215', b2: '42%', v2: '+0.074', b3: '40%', v3: '-0.032', b4: '15%', v4: '-0.025'
+      },
+      {
+        meta: 'TOKEN: 9kLm...4swap • REGIME: PEAK AT 4.2x (SHORT OF 5x)',
+        title: 'Strong Early Cohort Pushes Token to 4.2x Before Reverting to 1.58x',
+        code: 'rep_buyer_rate5 = 0.255 | rep_best_buyer_rate5 = 0.390\nCombined Score = 0.3330 > Threshold 0.3110 -> DECISION: tp = 5',
+        desc: 'Outcome: Peaked at 4.2x (below tp=5), resolved at final_x = 1.58x. Payoff = 1.58 - 1.30 = +0.28 (or controlled partial loss).',
+        pred: 'Action: tp = 5 (Partial Exit / Controlled Miss)',
+        b1: '85%', v1: '+0.255', b2: '52%', v2: '+0.078', b3: '25%', v3: '-0.015', b4: '70%', v4: '+0.022'
+      }
+    ];
+
+    function selectCase(idx, btn) {
+      document.querySelectorAll('.trace-tab').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      const c = cases[idx];
+      document.getElementById('c-meta').innerText = c.meta;
+      document.getElementById('c-title').innerText = c.title;
+      document.getElementById('c-code').innerText = c.code;
+      document.getElementById('c-desc').innerText = c.desc;
+      document.getElementById('c-pred').innerText = c.pred;
+      document.getElementById('b1').style.width = c.b1; document.getElementById('v1').innerText = c.v1;
+      document.getElementById('b2').style.width = c.b2; document.getElementById('v2').innerText = c.v2;
+      document.getElementById('b3').style.width = c.b3; document.getElementById('v3').innerText = c.v3;
+      document.getElementById('b4').style.width = c.b4; document.getElementById('v4').innerText = c.v4;
+    }
+
+    const FEAT_DATA = [
+      ["rep_buyer_rate5", "Reputation", "👑 Primary Champion Signal", "Bayesian-shrunk 5x hit rate of early buyers (m=5 prior, full-day embargo). Top 1% reaches 16.0% vs 4.98% base rate."],
+      ["rep_best_buyer_rate5", "Reputation", "👑 +0.20 Co-Signal", "Maximum historical 5x hit rate among all early buyers in the 60s window; adds +7.45 WF PnL."],
+      ["rep_buyer_rate10", "Reputation", "High-Multiplier Signal", "Bayesian-shrunk 10x hit rate of early buyers; top 1% reaches 7.5% vs 1.37% base rate."],
+      ["rep_creator_rate5", "Reputation", "Deployer Filter", "Historical 5x graduation rate of the token deployer wallet."],
+      ["swap_vol_60s_sol", "Tape", "Secondary Liquidity", "Total SOL volume traded in the first 60 seconds post-migration on PumpSwap."],
+      ["unique_buyers_60s", "Tape", "Participation Breadth", "Distinct buyer wallet count in the first 60 seconds after AMM migration."],
+      ["buy_sell_ratio_60s", "Tape", "Orderflow Imbalance", "Ratio of buy volume to sell volume in the 60s observation window."],
+      ["curve_duration_sec", "Launch", "Bonding Velocity", "Time elapsed from Pump.fun token creation to bonding-curve graduation."],
+      ["F-01: Parquet Deduplication", "Guardrail", "Critical Bug Prevention", "Raw cached feature parquets store each (mint, mt) twice; qaggle.dataset.load_dataset deduplicates automatically."],
+      ["F-04: 2h Timestamp Embargo", "Guardrail", "Anti-Lookahead Rule", "Filter historical outcomes by mt <= day_start - 7200s, never by date string alone."],
+      ["F-08: Batch Invariance", "Guardrail", "Disqualification Gate", "Tested by check_batch_invariance.py: dropping 20 test rows must not alter any surviving token's tp."],
+      ["F-11: Absolute vs Quantile Cut", "Guardrail", "Variance Control", "Never take quantiles of test-day scores; compute the 99.8th percentile strictly on the 30-day training slice."]
+    ];
+
+    function filterFeatures() {
+      const q = document.getElementById('feat-search').value.toLowerCase();
+      const cat = document.getElementById('feat-cat').value;
+      const tbody = document.getElementById('feat-tbody');
+      tbody.innerHTML = '';
+      let count = 0;
+      FEAT_DATA.forEach(([id, c, status, desc]) => {
+        if ((!q || id.toLowerCase().includes(q) || desc.toLowerCase().includes(q)) && (cat === 'ALL' || c === cat)) {
+          count++;
+          const tr = document.createElement('tr');
+          tr.innerHTML = `<td><code>${id}</code></td><td><span class="tag blue">${c}</span></td><td><strong>${status}</strong></td><td>${desc}</td>`;
+          tbody.appendChild(tr);
+        }
+      });
+      document.getElementById('feat-count').innerText = `Showing ${count} / ${FEAT_DATA.length} items`;
+    }
+    filterFeatures();
+    updateSim();
+  </script>
+</body>
+</html>

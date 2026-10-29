@@ -145,12 +145,16 @@ def build_day_full(d: str, rebuild: bool = False) -> tuple[str, bool]:
     test = pl.read_csv(r / "test.csv", schema_overrides={"mt": pl.Int64}).with_columns(
         pl.from_epoch(pl.col("mt"), time_unit="s").dt.date().dt.to_string("%Y-%m-%d").alias("day")
     ).filter(pl.col("day") == d).select(["mint", "mt"])
-    rows = pl.concat([day_labels.select(["mint", "mt"]), test])
-    if rows.height == 0:
+    mt_rows = pl.concat([
+        day_labels.select(["mint", "mt"]).with_columns(pl.lit(0).alias("is_test")),
+        test.select(["mint", "mt"]).with_columns(pl.lit(1).alias("is_test")),
+    ]).unique(subset=["mint", "mt"], keep="first", maintain_order=True)
+    if mt_rows.height == 0:
         return d, False
 
+    rows = mt_rows.select(["mint", "mt"])
     snap = build_day(
-        rows.select(["mint", "mt"]),
+        rows,
         r / f"day_{d}_pumpfun_all_swaps.parquet",
         r / f"day_{d}_pumpswap_all_swaps.parquet",
         r / "pumpfun_token_creation.csv",
@@ -166,10 +170,11 @@ def build_day_full(d: str, rebuild: bool = False) -> tuple[str, bool]:
     career = creator_career_features(tok, lab_creator.select(["mint", "creator", "mt", "max_x"]))
 
     full = (
-        snap.join(breadth, on="mint", how="left")
+        snap.join(mt_rows, on=["mint", "mt"], how="left")
+        .join(breadth, on="mint", how="left")
         .join(career, on="mint", how="left")
         .join(day_labels, on=["mint", "mt"], how="left")
-        .with_columns(pl.lit(d).alias("day"), pl.lit(0).alias("is_test"))
+        .with_columns(pl.lit(d).alias("day"))
     )
     full.write_parquet(out)
     return d, True

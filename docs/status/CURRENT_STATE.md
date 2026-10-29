@@ -19,9 +19,10 @@ and the contradiction must be recorded in `EXPERIMENTS.md`.
 |---|---|
 | Champion | `rep_buyer_plus_best_top0.2pct_tp5` (EXP-011) |
 | Champion artifact | `notebooks/published/reputation_policy_cascade.ipynb` |
-| Published kernel | `vijaikm/memecoins-early-buyer-reputation-policy` (v3, runs in 46s in the Kaggle CPU image) |
-| Champion evidence | +26.56 sum PnL over 37 embargoed folds; **+32.86** on 21 disjoint earlier folds; 23.6% precision against a 21.3% cold-day break-even; ex-best-1-day +9.60 / +15.90 |
+| Published kernel | `vijaikm/memecoins-early-buyer-reputation-policy` (**v4**, runs in 50s in the Kaggle CPU image, output byte-identical to local) |
+| Champion evidence | Under the bot's own 30-day tape window (EXP-014): **+23.86** over 37 embargoed folds, **+30.16** on 21 disjoint earlier folds, **22.9% precision** against a 21.3% cold-day break-even, ex-best-1-day +10.60 / +16.90. With the full local history: +26.56 / +32.86, 23.6% precision |
 | Last Kaggle submission | ref `57763301`, 2026-10-28 window, **0.00** (the policy took 0 of 320 tokens) |
+| `/link` handshake | already done — ref `57759508`, description `5767115` (COMPLETE) |
 | Kaggle team | `zoro-in-action` (`vijaikm`) |
 | Harness | 74 tests green; metric, submission, pitfalls and batch-invariance gates green; promotion gate enforced in CI-style use |
 | Repository | single branch `main`, all worktrees merged, working tree clean |
@@ -96,6 +97,11 @@ For a token that misses, `final_x` is usually ~0.05, so the -1.0 floor binds. Pr
 bleeds to 0.4 instead of 0" is worth more than another point of hit rate. The miss-recovery
 regressor exists (`wf_ev2.py`) but the EV policy built on it measured negative.
 *Exit criterion:* a miss-recovery model whose calibration survives the shrinkage test.
+
+### R7 — Measurement must match the bot's window
+The local tape is 69 days; the bot sees 30. A measurement meant to predict bot behaviour must use
+the 30-day roster history (`--source fresh30`), or it will overstate the policy. Handled in EXP-014
+and in the shipped notebook.
 
 ### R5 — Operational: the data rotates daily
 `test.csv` moved from 454 rows (10-26) to 427 (10-27) to **320 (10-28)** inside one working

@@ -46,13 +46,19 @@ def main(argv: list[str] | None = None) -> int:
                     help="extra exclusion: drop tokens in the top fraction of this column "
                          "(e.g. a_late_buy_share, whose highest bucket is the worst)")
     ap.add_argument("--drop-frac", type=float, default=0.0)
+    ap.add_argument("--max-bundled-buys", type=float, default=None,
+                    help="optional bundle-overhang gate (e.g. 2 to require bundled_buys_count <= 2)")
     ap.add_argument("--regime-adaptive", action="store_true",
                     help="scale threshold by causal trailing-24h vs 30d market hit rate (fixes F-26 dormancy)")
-    ap.add_argument("--source", default="cache", choices=("cache", "fresh"),
+    ap.add_argument("--source", default="cache", choices=("cache", "fresh", "fresh30"),
                     help="cache = the shared feature dataset; fresh = the rebuilt reputation frame")
     args = ap.parse_args(argv)
     if args.source == "fresh":
         df = pl.read_parquet(repo_root() / "data" / "processed" / "rep_clean.parquet")
+        cre_path = repo_root() / "data" / "competition" / "pumpfun_token_creation.csv"
+        if args.max_bundled_buys is not None and "bundled_buys_count" not in df.columns and cre_path.is_file():
+            cre = pl.read_csv(cre_path, columns=["mint", "bundled_buys_count"]).unique(subset=["mint"])
+            df = df.join(cre, on="mint", how="left")
         print(f"source: fresh reputation frame, rows={len(df)}")
     else:
         df = load_dataset()
@@ -73,6 +79,12 @@ def main(argv: list[str] | None = None) -> int:
         days = labeled_days[int(a) if a else None:int(b) if b else None]
     else:
         days = labeled_days[-args.folds:]
+
+    bundles = (
+        df["bundled_buys_count"].cast(pl.Float64).fill_null(0.0).to_numpy()
+        if "bundled_buys_count" in df.columns
+        else None
+    )
 
     rows = []
     for day in days:
@@ -99,6 +111,8 @@ def main(argv: list[str] | None = None) -> int:
             if len(tr_c) > 50:
                 cut = float(np.quantile(tr_c, 1 - args.drop_frac))
                 drop_mask = np.isfinite(col) & (col >= cut)
+        if args.max_bundled_buys is not None and bundles is not None:
+            drop_mask = drop_mask | (bundles > float(args.max_bundled_buys))
         for q in QUANTS:
             if args.regime_adaptive:
                 thr = regime_conditioned_threshold(
@@ -119,16 +133,31 @@ def main(argv: list[str] | None = None) -> int:
                              "pnl": round(float(pnl.sum()), 2)})
     R = pd.DataFrame(rows)
     R.to_csv(f"scratch/{args.out_prefix}_rows.csv", index=False)
-    agg = R.groupby(["q", "tp"]).agg(folds=("day", "nunique"), takes=("takes", "sum"),
-                                     hits=("hits", "sum"), total=("pnl", "sum"),
-                                     worst=("pnl", "min"),
-                                     green=("pnl", lambda s: int((s > 0).sum()))).reset_index()
+    agg = R.groupby(["q", "tp"]).agg(
+        folds=("day", "nunique"),
+        takes=("takes", "sum"),
+        hits=("hits", "sum"),
+        total=("pnl", "sum"),
+        worst=("pnl", "min"),
+        best=("pnl", "max"),
+        green=("pnl", lambda s: int((s > 0).sum())),
+    ).reset_index()
     eb = []
     for (q, L), g in R.groupby(["q", "tp"]):
         s = g["pnl"].sort_values(ascending=False)
-        eb.append(dict(q=q, tp=L, ex_best1=g.pnl.sum() - s.iloc[0],
-                       ex_best2=g.pnl.sum() - s.iloc[:2].sum()))
+        act = g[g["takes"] > 0]
+        worst_idx = g["pnl"].idxmin()
+        eb.append(dict(
+            q=q, tp=L,
+            ex_best1=round(float(g.pnl.sum() - s.iloc[0]), 2),
+            ex_best2=round(float(g.pnl.sum() - s.iloc[:2].sum()), 2),
+            green_active=int((act["pnl"] > 0).sum()),
+            active_days=int(len(act)),
+            worst_day_takes=int(g.loc[worst_idx, "takes"]),
+        ))
     agg = agg.merge(pd.DataFrame(eb), on=["q", "tp"])
+    agg["preset"] = "rep"
+    agg["rule"] = "rep"
     agg["takes_day"] = (agg.takes / agg.folds).round(2)
     agg["prec"] = (100 * agg.hits / agg.takes.clip(lower=1)).round(2)
     agg["pnl_per_take"] = (agg.total / agg.takes.clip(lower=1)).round(4)

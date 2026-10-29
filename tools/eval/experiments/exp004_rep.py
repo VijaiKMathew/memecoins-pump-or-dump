@@ -135,8 +135,11 @@ def build_roster(days: list[str]) -> pl.DataFrame:
 
 
 def reputation_for_day(roster: pl.DataFrame, labels: pl.DataFrame, d: str) -> pl.DataFrame:
-    """Per-mint reputation features as of day d (labels strictly before d)."""
-    hist = labels.filter(pl.col("day") < d)
+    """Per-mint reputation features as of day d (labels strictly before d with 2h embargo)."""
+    day_ts = int(pl.Series([d]).str.to_datetime("%Y-%m-%d").dt.epoch("s")[0])
+    day_start = (day_ts // 86400) * 86400
+    cutoff = day_start - 7200
+    hist = labels.filter((pl.col("day") < d) & (pl.col("mt") <= cutoff))
     prior = {
         L: float((hist["max_x"] >= L).mean()) if hist.height else 0.0 for L in LEVELS
     }
@@ -191,10 +194,9 @@ def reputation_for_day(roster: pl.DataFrame, labels: pl.DataFrame, d: str) -> pl
     )
     mx = mkt["ts"].to_numpy() if mkt.height else np.array([])
     h5 = (mkt["max_x"] >= 5).to_numpy() if mkt.height else np.array([])
-    day_ts = int(pl.Series([d]).str.to_datetime("%Y-%m-%d").dt.epoch("s")[0])
     reg = {}
     for label, secs in (("6h", 6 * 3600), ("24h", 86400), ("3d", 3 * 86400)):
-        mask = mx >= (day_ts - secs)
+        mask = mx >= (cutoff - secs)
         reg[f"mkt_n_{label}"] = float(mask.sum())
         reg[f"mkt_hit5_{label}"] = float(h5[mask].mean()) if mask.sum() else prior[5]
     feats = feats.with_columns([pl.lit(v).alias(k) for k, v in reg.items()])
