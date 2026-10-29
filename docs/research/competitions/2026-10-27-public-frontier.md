@@ -1,4 +1,6 @@
 # Public frontier notes — notes for a top-10 (memecoins-pump-or-dump)
+> **Historical snapshot** (written 2026-10-28); the current picture is [`docs/status/CURRENT_STATE.md`](../../status/CURRENT_STATE.md).
+
 
 **Created:** 2026-10-27. Sources: Kaggle leaderboard (2026-10-27), all 4
 discussion topics, 12 public notebooks (full sources in

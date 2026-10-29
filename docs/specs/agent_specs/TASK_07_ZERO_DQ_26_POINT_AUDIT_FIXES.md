@@ -1,4 +1,6 @@
 # Task 07: 26-Point Failure Atlas Remediation (`F-20`, `F-23`, `F-25`, `is_test` Integrity) (Flash / Worker Model Spec)
+> **Current state:** [`docs/status/CURRENT_STATE.md`](../../status/CURRENT_STATE.mdCURRENT_STATE.md) — champion, evidence, ranked roadblocks, next steps. Where this document disagrees with it, CURRENT_STATE wins.
+
 
 ## Target Files
 1. `tools/eval/wf_rep.py`

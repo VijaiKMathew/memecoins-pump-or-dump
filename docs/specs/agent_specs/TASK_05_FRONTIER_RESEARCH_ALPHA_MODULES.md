@@ -1,4 +1,6 @@
 # Task 05: Frontier Research Alpha Modules — Cross-Venue Inventory, AMM Physics, Hawkes & PPMI Graph (Small/Medium Model Spec)
+> **Current state:** [`docs/status/CURRENT_STATE.md`](../../status/CURRENT_STATE.mdCURRENT_STATE.md) — champion, evidence, ranked roadblocks, next steps. Where this document disagrees with it, CURRENT_STATE wins.
+
 
 ## Target Files
 1. `src/qaggle/features.py` (Add Cross-Venue Inventory Exit, Constant-Product AMM Physics, and $O(N)$ Bivariate Hawkes Order-Flow features)

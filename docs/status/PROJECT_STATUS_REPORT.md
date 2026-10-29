@@ -1,4 +1,6 @@
 # Master Project Status & Progress Tracker
+> **Current state:** [`docs/status/CURRENT_STATE.md`](../status/CURRENT_STATE.md) — champion, evidence, ranked roadblocks, next steps. Where this document disagrees with it, CURRENT_STATE wins.
+
 
 **Target Competition:** Memecoins Pump or Dump (`memecoins-pump-or-dump`)  
 **Freeze Deadline:** 2026-11-30 23:59 UTC  

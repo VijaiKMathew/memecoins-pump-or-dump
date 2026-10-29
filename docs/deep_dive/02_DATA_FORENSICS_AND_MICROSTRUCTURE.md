@@ -1,4 +1,6 @@
 # Deep Dive 2: Complete Data Forensics & Microstructure Tape Anatomy
+> **Historical snapshot** (written 2026-10-28); the current picture is [`docs/status/CURRENT_STATE.md`](../../status/CURRENT_STATE.md).
+
 
 **Target Competition:** [Memecoins Pump or Dump](https://www.kaggle.com/competitions/memecoins-pump-or-dump)  
 **Style:** ELI25 (Quantitative microstructure, order book mechanics, causal integrity)  

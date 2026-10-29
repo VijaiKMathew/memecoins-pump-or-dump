@@ -5,6 +5,8 @@
 > 3. **Burner Sybil Cabal Blindness:** Single-wallet top-k buyer lists miss fresh burner wallets funded by common deployers or co-buying in bundles.
 
 # Top-50 Current Issues and Roadblocks
+> **Current state:** [`docs/status/CURRENT_STATE.md`](../status/CURRENT_STATE.md) — champion, evidence, ranked roadblocks, next steps. Where this document disagrees with it, CURRENT_STATE wins.
+
 
 **Assessment date:** 2026-10-28  
 **Competition:** Memecoins Pump or Dump  

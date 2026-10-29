@@ -1,4 +1,6 @@
 # Deep Dive 3: The Complete Production Pipeline & Evaluation Engine
+> **Historical snapshot** (written 2026-10-28); the current picture is [`docs/status/CURRENT_STATE.md`](../../status/CURRENT_STATE.md).
+
 
 **Target Competition:** [Memecoins Pump or Dump](https://www.kaggle.com/competitions/memecoins-pump-or-dump)  
 **Style:** ELI25 (Software architecture, distributed workflows, quantitative evaluation)  

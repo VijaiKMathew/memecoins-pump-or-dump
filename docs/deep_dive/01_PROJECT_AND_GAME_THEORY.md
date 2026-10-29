@@ -1,4 +1,6 @@
 # Deep Dive 1: Project Master Architecture & The Mathematical Game
+> **Historical snapshot** (written 2026-10-28); the current picture is [`docs/status/CURRENT_STATE.md`](../../status/CURRENT_STATE.md).
+
 
 **Target Competition:** [Memecoins Pump or Dump](https://www.kaggle.com/competitions/memecoins-pump-or-dump)  
 **Style:** ELI25 (Clear, quantitative, mathematically rigorous, no hand-waving)  

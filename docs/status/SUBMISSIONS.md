@@ -1,4 +1,6 @@
 # Submissions ledger (append-only)
+> **Current state:** [`docs/status/CURRENT_STATE.md`](../status/CURRENT_STATE.md) — champion, evidence, ranked roadblocks, next steps. Where this document disagrees with it, CURRENT_STATE wins.
+
 
 | date | source | file | checks | walk-fwd | kafka/bot | notes |
 |---|---|---|---|---|---|---|

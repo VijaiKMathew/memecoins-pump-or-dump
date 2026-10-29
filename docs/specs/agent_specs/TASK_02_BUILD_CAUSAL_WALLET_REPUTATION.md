@@ -1,4 +1,6 @@
 # Task 02: Build Causal Point-in-Time Wallet & Creator Reputation (Small/Medium Model Spec)
+> **Current state:** [`docs/status/CURRENT_STATE.md`](../../status/CURRENT_STATE.mdCURRENT_STATE.md) — champion, evidence, ranked roadblocks, next steps. Where this document disagrees with it, CURRENT_STATE wins.
+
 
 ## Target File
 `src/qaggle/reputation.py` (New module to create)

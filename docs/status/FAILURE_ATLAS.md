@@ -1,4 +1,6 @@
 # Failure atlas (append-only; one entry per observed failure mode)
+> **Current state:** [`docs/status/CURRENT_STATE.md`](../status/CURRENT_STATE.md) — champion, evidence, ranked roadblocks, next steps. Where this document disagrees with it, CURRENT_STATE wins.
+
 
 Causal patterns of "what breaks" for trading-style submissions. Seed from
 public notebooks' self-reports; add your own rows as EXPs land.

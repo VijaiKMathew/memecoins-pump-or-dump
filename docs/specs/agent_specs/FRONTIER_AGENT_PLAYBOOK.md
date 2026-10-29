@@ -1,4 +1,6 @@
 # Frontier Agent Playbook: Steering to Win *Memecoins Pump or Dump*
+> **Current state:** [`docs/status/CURRENT_STATE.md`](../../status/CURRENT_STATE.mdCURRENT_STATE.md) — champion, evidence, ranked roadblocks, next steps. Where this document disagrees with it, CURRENT_STATE wins.
+
 
 This playbook defines **what and how to ask ultra-intelligent frontier reasoning models** (e.g., **Gemini Argon / Pro**, **Fable**, **Claude 3.5 Opus**, **OpenAI o1/o3**) to architect, audit, and push past the **Gold Medal Cutoff** in the Kaggle competition `memecoins-pump-or-dump`.
 

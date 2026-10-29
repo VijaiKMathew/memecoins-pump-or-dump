@@ -1,4 +1,6 @@
 # Frontier Agent Playbook — Complete Execution Results (2026-10-29 Gold Medal Edition)
+> **Current state:** [`docs/status/CURRENT_STATE.md`](../../status/CURRENT_STATE.mdCURRENT_STATE.md) — champion, evidence, ranked roadblocks, next steps. Where this document disagrees with it, CURRENT_STATE wins.
+
 
 **Source Playbook:** [`docs/specs/agent_specs/FRONTIER_AGENT_PLAYBOOK.md`](file:///Users/vijaikm/Documents/Other-AI-stuff/kaggle/memecoins-pump-or-dump/docs/specs/agent_specs/FRONTIER_AGENT_PLAYBOOK.md)  
 **Executed:** 2026-10-29  

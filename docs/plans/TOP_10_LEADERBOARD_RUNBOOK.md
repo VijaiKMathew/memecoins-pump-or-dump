@@ -40,7 +40,9 @@ The public leaderboard displays only **one single 455-token test day** (cutoff f
    - `tools/checks/check_batch_invariance.py`: Verified passing (one-token-one-decision audit).
 3. **Published Submissions & Handshake:**
    - Kernel published at `vijaikm/memecoins-tp10-cascade` (completes in 251s on Kaggle CPU).
-   - Champion ledger currently set to `baseline_all_zero` (protecting against negative PnL until a real out-of-sample winner clears the promotion gate).
+   - Champion ledger now set to `rep_buyer_plus_best_top0.2pct_tp5` (EXP-011), which cleared the
+     promotion gate: +26.56 over 37 embargoed folds, +32.86 on a disjoint earlier window, 23.6%
+     precision. The all-zero fallback is retained only as the do-no-harm floor.
 
 ---
 

@@ -1,3 +1,5 @@
+
+> **Current state:** [`docs/status/CURRENT_STATE.md`](../docs/status/CURRENT_STATE.md).
 # Notebooks
 
 All league notebooks must:

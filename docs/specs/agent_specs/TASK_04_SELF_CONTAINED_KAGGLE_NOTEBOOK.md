@@ -1,4 +1,6 @@
 # Task 04: Build Self-Contained Kaggle Submission Pipeline & Notebook (Small/Medium Model Spec)
+> **Current state:** [`docs/status/CURRENT_STATE.md`](../../status/CURRENT_STATE.mdCURRENT_STATE.md) — champion, evidence, ranked roadblocks, next steps. Where this document disagrees with it, CURRENT_STATE wins.
+
 
 ## Target Files
 1. `notebooks/pipelines/submission_pipeline.py` (Self-contained standalone script)

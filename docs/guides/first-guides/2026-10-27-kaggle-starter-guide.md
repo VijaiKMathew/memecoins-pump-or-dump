@@ -1,4 +1,6 @@
 # Memecoins Pump or Dump — starter guide
+> **Historical snapshot** (written 2026-10-27); the current picture is [`docs/status/CURRENT_STATE.md`](../../status/CURRENT_STATE.md).
+
 
 **Created:** 2026-10-27
 **Last updated:** 2026-10-27

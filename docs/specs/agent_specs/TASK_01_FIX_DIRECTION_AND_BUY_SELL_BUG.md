@@ -1,4 +1,6 @@
 # Task 01: Fix Trade Direction, WSOL Inversion & Leakage Bugs (Small/Medium Model Spec)
+> **Current state:** [`docs/status/CURRENT_STATE.md`](../../status/CURRENT_STATE.mdCURRENT_STATE.md) — champion, evidence, ranked roadblocks, next steps. Where this document disagrees with it, CURRENT_STATE wins.
+
 
 ## Target Files
 1. `src/qaggle/features.py`
