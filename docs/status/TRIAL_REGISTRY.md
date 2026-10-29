@@ -1,4 +1,6 @@
 # Trial registry (append-only)
+> **Current state:** see [`docs/status/CURRENT_STATE.md`](../status/CURRENT_STATE.md) — champion, evidence, ranked roadblocks, next steps. This document is a snapshot from its date; where it disagrees with CURRENT_STATE, CURRENT_STATE wins.
+
 
 Every `qaggle.registry.record_trial` call appends one row here and one line to
 `docs/status/trials.jsonl`. Failures are recorded too: the deflated check is only

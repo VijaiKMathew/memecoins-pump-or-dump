@@ -1,4 +1,6 @@
 # How People Solve Similar Problems: Research Papers, Kaggle Winners & Transfer Blueprint
+> **Current state:** see [`docs/status/CURRENT_STATE.md`](../status/CURRENT_STATE.md) — champion, evidence, ranked roadblocks, next steps. This document is a snapshot from its date; where it disagrees with CURRENT_STATE, CURRENT_STATE wins.
+
 
 **Competition:** *Memecoins: Pump or Dump* (`memecoins-pump-or-dump`)  
 **Repository:** `/Users/vijaikm/Documents/Other-AI-stuff/kaggle/memecoins-pump-or-dump`  

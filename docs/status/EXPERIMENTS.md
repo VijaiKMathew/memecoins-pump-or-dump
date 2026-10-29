@@ -231,3 +231,17 @@ policy: take the single highest-`p_5` token per day (`--policy budget --budget 1
 Sign flips between adjacent windows (and flips again after the reputation fix), so
 the config is **not promotable**. Harness validation on 28d/3 seeds: bootstrap LCB
 −17.06, PBO 0.80, deflated_ok false. Champion stays all-zero.
+
+## EXP-013 · 2026-10-29 · ledger reconciliation (no new experiment)
+- purpose: EXP-012's closing line says "Champion stays all-zero", which was written before the
+  reputation policy was promoted. This entry supersedes that statement without rewriting the
+  append-only record above it.
+- current champion: **`rep_buyer_plus_best_top0.2pct_tp5`** (EXP-011) — +26.56 over 37 embargoed
+  folds, +32.86 on 21 disjoint earlier folds, 23.6% precision against a 21.3% cold-day
+  break-even, worst fold -8.00, ex-best-1-day +9.60 / +15.90.
+- EXP-012's own conclusion stands on its own terms: the *budget* policy (top-N per day) is
+  illegal under Rules section 4 and did not replicate out-of-sample. It was never promotable and
+  is now guarded (`decide_budget` raises unless `--i-know-budget-is-illegal` is passed; F-22).
+- live status: the champion is dormant on the current window - 0 tokens on each of the last six
+  visible days (2026-10-23 → 10-28), last submission ref `57763301` scoring 0.00. See
+  `docs/status/CURRENT_STATE.md` blocker R1.

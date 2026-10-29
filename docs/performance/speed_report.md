@@ -1,4 +1,6 @@
 # Speed report — memecoins-pump-or-dump
+> **Current state:** see [`docs/status/CURRENT_STATE.md`](../status/CURRENT_STATE.md) — champion, evidence, ranked roadblocks, next steps. This document is a snapshot from its date; where it disagrees with CURRENT_STATE, CURRENT_STATE wins.
+
 
 **Generated:** 2026-10-28 · harness `tools/bench/bench_speed.py` · host:
 macOS arm64, 10 cores, Python 3.12 · **shared machine** (a second agent session

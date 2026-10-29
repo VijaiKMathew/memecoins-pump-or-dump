@@ -114,7 +114,7 @@ flowchart TD
     C5 -->|Pass| C6{"Check 6: Out-of-Sample Window Replication"}
     
     C6 -->|Pass (Recent > 0 AND OOS > 0)| Promoted["PROMOTABLE -> Champion Promotion"]
-    C1 -->|Fail| Rejected["REJECTED -> Champion stays all-zero"]
+    C1 -->|Fail| Rejected["REJECTED -> champion unchanged"]
     C2 -->|Fail| Rejected
     C3 -->|Fail| Rejected
     C4 -->|Fail| Rejected

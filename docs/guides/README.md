@@ -1,4 +1,6 @@
 # Guides · memecoins-pump-or-dump
+> **Current state:** see [`docs/status/CURRENT_STATE.md`](../status/CURRENT_STATE.md) — champion, evidence, ranked roadblocks, next steps. This document is a snapshot from its date; where it disagrees with CURRENT_STATE, CURRENT_STATE wins.
+
 
 Date-prefixed guides, newest first. The **first guides** are the onboarding
 set; later entries are status or post-mortem notes.

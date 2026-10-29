@@ -63,6 +63,16 @@ use the embargoed walk-forward as the promotion gate. Two Kaggle submissions sti
 two: the one `/link` handshake submission (the bot's code as the description, before the freeze) and
 at most one final smoke test that the notebook produces a valid file in the real image.
 
+## Current Champion
+
+`rep_buyer_plus_best_top0.2pct_tp5` (EXP-011): score = `rep_buyer_rate5 + 0.2 * rep_best_buyer_rate5`
+(early-buyer wallet reputation, Bayesian-shrunk rate of reaching 5x, full-day embargo); take at
+`tp = 5` when the score clears the 99.8th percentile of the 30-day training window.
+**+26.56** over 37 embargoed folds, **+32.86** on 21 disjoint earlier folds, 23.6% precision
+against a 21.3% cold-day break-even. Notebook: `notebooks/published/reputation_policy_cascade.ipynb`
+→ kernel `vijaikm/memecoins-early-buyer-reputation-policy`.
+Authoritative snapshot, ranked roadblocks and next steps: `docs/status/CURRENT_STATE.md`.
+
 ## Validation
 
 - `tools/eval/metric.py`: PnL math + selftest.
@@ -109,6 +119,9 @@ at most one final smoke test that the notebook produces a valid file in the real
 
 ## Failure Log / Learned Rules
 
+- The competition window rotates daily: re-download `train.csv`, `test.csv`, `sample_submission.csv`,
+  `train_archive.csv`, `ranking_history.csv` and the new day's two parquets before every
+  submission or notebook run. A stale row count returns `SubmissionStatus.ERROR`.
 - Never evaluate on the raw cached feature parquet: every token is stored twice (`qaggle.dataset.load_dataset` dedupes on `mint,mt`). The duplication inflated per-day token counts and every walk-forward PnL total by ~2x and made one lucky day look like a trend.
 - Always enforce strict timestamp embargoes (`mt <= day_start - 7200`) on historical reputation aggregates, not just date string filters (`day < d`): tokens migrating between 23:00 and 23:59:59 on day d-1 resolve inside the 1-hour window on day d and trigger lookahead warnings on automated bot code reviews.
 - When uploading a new verified version to the Telegram bot, always send `/use <version>` (e.g. `/use v3`); otherwise the bot continues running the previously pinned version.

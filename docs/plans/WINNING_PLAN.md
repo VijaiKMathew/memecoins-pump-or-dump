@@ -1,4 +1,6 @@
 # Master Plan to Win *Memecoins: Pump or Dump* (`memecoins-pump-or-dump`)
+> **Current state:** see [`docs/status/CURRENT_STATE.md`](../status/CURRENT_STATE.md) — champion, evidence, ranked roadblocks, next steps. This document is a snapshot from its date; where it disagrees with CURRENT_STATE, CURRENT_STATE wins.
+
 
 **Date:** 2026-10-28  
 **Repository:** `/Users/vijaikm/Documents/Other-AI-stuff/kaggle/memecoins-pump-or-dump`  

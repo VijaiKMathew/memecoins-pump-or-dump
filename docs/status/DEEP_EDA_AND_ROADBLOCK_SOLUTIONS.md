@@ -1,4 +1,6 @@
 # Deep Data Analysis & Top-50 Roadblock Resolution Report
+> **Current state:** see [`docs/status/CURRENT_STATE.md`](../status/CURRENT_STATE.md) — champion, evidence, ranked roadblocks, next steps. This document is a snapshot from its date; where it disagrees with CURRENT_STATE, CURRENT_STATE wins.
+
 
 **Generated:** 2026-10-28  
 **Competition:** `memecoins-pump-or-dump`  

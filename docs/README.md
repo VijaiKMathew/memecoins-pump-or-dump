@@ -9,6 +9,7 @@ Root policy files stay at the repository root:
 
 | Document | Read it for |
 |---|---|
+| [`status/CURRENT_STATE.md`](status/CURRENT_STATE.md) | **Authoritative snapshot**: champion, evidence, ranked roadblocks, next steps |
 | [`plans/TOP_50_LEADERBOARD_PLAN.md`](plans/TOP_50_LEADERBOARD_PLAN.md) | Current dual-track execution plan, calendar, and promotion gates |
 | [`status/TOP_50_ROADBLOCKS.md`](status/TOP_50_ROADBLOCKS.md) | Current blockers, evidence integrity issues, and go/no-go checklist |
 | [`status/EXPERIMENTS.md`](status/EXPERIMENTS.md) | Append-only experiment history and measured outcomes |
@@ -16,6 +17,10 @@ Root policy files stay at the repository root:
 | [`status/NEXT_STEPS.md`](status/NEXT_STEPS.md) | Rolling next-action list |
 | [`status/TRACKER.md`](status/TRACKER.md) | Leaderboard watch and champion progression |
 | [`status/FAILURE_ATLAS.md`](status/FAILURE_ATLAS.md) | Known failure modes and countermeasures |
+| [`status/TRIAL_REGISTRY.md`](status/TRIAL_REGISTRY.md) | Append-only trial log with multiple-comparison reporting |
+| [`status/PROJECT_STATUS_REPORT.md`](status/PROJECT_STATUS_REPORT.md) | Milestone-by-milestone progress |
+| [`status/IMPLEMENTATION_STATUS_2026-10-28.md`](status/IMPLEMENTATION_STATUS_2026-10-28.md) | Snapshot of the six-workstream implementation status |
+| [`status/VALIDATION_20261028T171606Z.md`](status/VALIDATION_20261028T171606Z.md) | Seeds, block bootstrap, PBO/DSR and the confirmation block |
 
 ## Directory Guide
 
@@ -26,6 +31,7 @@ Root policy files stay at the repository root:
 | [`research/`](research/) | Public-frontier notes, similar-competition research, and transfer blueprints |
 | [`status/`](status/) | Experiments, submissions, leaderboard tracker, roadblocks, and failure atlas |
 | [`specs/agent_specs/`](specs/agent_specs/) | Agent task contracts and implementation/audit records |
+| [`deep_dive/`](deep_dive/) | Long-form project, data-forensics and pipeline analysis |
 
 ## Status vs. Plan
 

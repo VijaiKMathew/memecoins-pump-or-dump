@@ -1,4 +1,6 @@
 # Master Execution Plan: Reaching Top 50 (and Path to Top 10) on the Leaderboard
+> **Current state:** see [`docs/status/CURRENT_STATE.md`](../status/CURRENT_STATE.md) — champion, evidence, ranked roadblocks, next steps. This document is a snapshot from its date; where it disagrees with CURRENT_STATE, CURRENT_STATE wins.
+
 
 **Target Competition:** Memecoins Pump or Dump (`memecoins-pump-or-dump`)  
 **Target Rank:** Top 50 ($\ge 0.0$ SOL cumulative) $\to$ Top 20 ($> +3.8$ SOL) $\to$ Top 10 ($> +12.0$ SOL)  

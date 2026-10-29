@@ -11,7 +11,10 @@ All league notebooks must:
 
 | File | Role |
 |---|---|
-| `published/tp10_abs035_published.ipynb` | Published Kaggle kernel source: `vijaikm/memecoins-tp10-cascade` |
+| **`published/reputation_policy_cascade.ipynb`** | **CHAMPION** — early-buyer reputation policy (tp=5, absolute cut at the 99.8th percentile of the score over the 30-day training window). Published as `vijaikm/memecoins-early-buyer-reputation-policy` (v3) |
+| `kernels/reputation_policy.py` | Same logic as a plain script; writes `submission.csv` for the live window |
+| `published/starter2_cascade_corrected.ipynb` | Earlier corrected-feature cascade (all-zero on the live window) — kept for provenance |
+| `published/tp10_abs035_published.ipynb` | Superseded: published as `vijaikm/memecoins-tp10-cascade` |
 | `kernels/starter2_cascade.ipynb` | Self-contained local cascade notebook, `tp=10` absolute cut |
 | `kernels/starter2_kernel.py` | Plain-Python source for the cascade and atomic submission path |
 | `pipelines/submission_pipeline.py` | Self-contained submission pipeline used by the dry-run tests |

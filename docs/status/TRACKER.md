@@ -58,19 +58,10 @@ Refresh with: `kaggle competitions leaderboard memecoins-pump-or-dump --download
   * **The Gold Medal Strategy:** Pair our ultra-selective causal reputation core (`rep_buyer_rate5 + 0.2*rep_best_buyer_rate5`, WF +26.56 / +32.86) with dynamic regime-adaptive sensitivity so that on active trading days the model executes 2-4 high-conviction trades across barrier targets `tp in {5, 7, 10}` instead of sitting dormant.
   * Public notebooks cap at ~6.7–8 — the leaders' edge is selection volume with sustained precision, not unconditional gambling.
 
-## 2026-10-28 · champion update
+### 2026-10-28 · champion progression (EXP-009 → EXP-011)
 
-| Policy | Walk-forward | Out-of-sample | Precision | LB | Status |
-|---|---:|---:|---:|---|---|
-| EXP-009 `rep_buyer_rate5` top-0.2%, tp=5 | +19.11 (37 folds) | +16.31 (21 disjoint folds) | 23.5% (bar 21.3%) | — | **champion** |
-| EXP-008 two-stage / EV policies | -14.35 (OOS) | — | <=17% | — | rejected |
-| all-zero | 0.0 | 0.0 | — | 0.00 (ref 57723410) | fallback |
-
-The champion takes 0 tokens on the 2026-10-27 window by design (best score 0.089 vs a 0.135
-threshold), so its Kaggle number would be 0.00 until an exceptional token appears. The score of
-record is the bot's 14-day window, where the policy is expected to trade ~1.8 times a day.
-
-### 2026-10-28 · champion promotion (EXP-011)
+EXP-009 was the first promotable policy and was superseded the same day by EXP-011; the
+intermediate table is kept in `EXPERIMENTS.md`. Current champion:
 
 | Policy | Walk-forward (37 folds) | Out-of-sample (21 folds) | Precision | LB | Status |
 |---|---:|---:|---:|---|---|
@@ -81,6 +72,9 @@ record is the bot's 14-day window, where the policy is expected to trade ~1.8 ti
 | all-zero | 0.0 | 0.0 | — | 0.00 (ref 57723410) | fallback |
 
 Champion kernel: `vijaikm/memecoins-early-buyer-reputation-policy` (v3, 46s in the Kaggle image).
-The policy takes 0 tokens on the 2026-10-27 window (day max 0.089 vs threshold 0.184) and has
-taken nothing for the last five visible folds — the reputation distribution has been falling since
-2026-10-23. That is the metric to watch before the freeze.
+Last submission: ref `57763301` (2026-10-28 window), **0.00** — the policy took 0 of 320 tokens
+(day max 0.089 vs a 0.184 threshold) and has now taken nothing for six consecutive visible days:
+the early-buyer reputation distribution has been falling since 2026-10-23. That is the metric to
+watch before the freeze, and it is blocker **R1** in `docs/status/CURRENT_STATE.md`.
+
+Authoritative snapshot: [`docs/status/CURRENT_STATE.md`](CURRENT_STATE.md).

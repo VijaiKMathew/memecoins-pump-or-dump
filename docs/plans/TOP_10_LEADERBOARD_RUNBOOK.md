@@ -1,4 +1,6 @@
 # Master Strategy & Execution Runbook: Top-10 Leaderboard Path
+> **Current state:** see [`docs/status/CURRENT_STATE.md`](../status/CURRENT_STATE.md) — champion, evidence, ranked roadblocks, next steps. This document is a snapshot from its date; where it disagrees with CURRENT_STATE, CURRENT_STATE wins.
+
 
 **Target Competition:** Memecoins Pump or Dump (`memecoins-pump-or-dump`)  
 **Target Rank:** Top 10 (Cutoff: ~31.38 PnL; Leaders: 62.69–199.27 PnL)  

@@ -1,4 +1,6 @@
 # Implementation status — 2026-10-28 (post spec-suite)
+> **Current state:** see [`docs/status/CURRENT_STATE.md`](../status/CURRENT_STATE.md) — champion, evidence, ranked roadblocks, next steps. This document is a snapshot from its date; where it disagrees with CURRENT_STATE, CURRENT_STATE wins.
+
 
 Six workstreams were implemented in isolated worktrees by subagents, merged to
 `main`, and verified. 66 tests pass. Nothing was promoted: no policy has a

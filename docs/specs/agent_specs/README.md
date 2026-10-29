@@ -1,4 +1,6 @@
 # AI Agent Workflow Suite: Winning *Memecoins Pump or Dump* (`docs/specs/agent_specs/`)
+> **Current state:** see [`docs/status/CURRENT_STATE.md`](../status/CURRENT_STATE.md) — champion, evidence, ranked roadblocks, next steps. This document is a snapshot from its date; where it disagrees with CURRENT_STATE, CURRENT_STATE wins.
+
 
 This directory contains the complete operational specifications, master prompts, and surgical micro-task contracts to execute a **Two-Tier AI Quantitative Engineering System** for the Kaggle competition `memecoins-pump-or-dump`.
 

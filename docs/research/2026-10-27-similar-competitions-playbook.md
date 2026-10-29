@@ -1,4 +1,6 @@
 # Prepared 2026-10-27 from public Kaggle writeups + host substack.
+> **Current state:** see [`docs/status/CURRENT_STATE.md`](../status/CURRENT_STATE.md) — champion, evidence, ranked roadblocks, next steps. This document is a snapshot from its date; where it disagrees with CURRENT_STATE, CURRENT_STATE wins.
+
 
 Shipped notes.
 

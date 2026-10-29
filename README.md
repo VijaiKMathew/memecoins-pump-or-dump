@@ -10,6 +10,7 @@ Kaggle competition workspace for the 2026 *Memecoins Pump or Dump* league.
 
 | Document | Purpose |
 |---|---|
+| [`docs/status/CURRENT_STATE.md`](docs/status/CURRENT_STATE.md) | **Start here** — champion, evidence, roadblocks, next steps |
 | [`AGENTS.md`](AGENTS.md) | Binding repository rules, data policy, failure log |
 | [`docs/README.md`](docs/README.md) | Documentation map and canonical sources |
 | [`docs/plans/TOP_50_LEADERBOARD_PLAN.md`](docs/plans/TOP_50_LEADERBOARD_PLAN.md) | Current execution plan and promotion gates |
@@ -18,14 +19,23 @@ Kaggle competition workspace for the 2026 *Memecoins Pump or Dump* league.
 | [`docs/status/SUBMISSIONS.md`](docs/status/SUBMISSIONS.md) | Submission and live-result ledger |
 | [`notebooks/README.md`](notebooks/README.md) | Notebook policy and current league notebooks |
 
+## Current Champion
+
+`rep_buyer_plus_best_top0.2pct_tp5` (EXP-011) — buy at `tp = 5` when the token's early buyers
+have a track record of reaching 5x, and only in the top 0.2% of the 30-day training window.
+**+26.56** over 37 embargoed walk-forward folds, **+32.86** on a disjoint earlier window, 23.6%
+precision against a 21.3% cold-day break-even.
+Notebook: [`notebooks/published/reputation_policy_cascade.ipynb`](notebooks/published/reputation_policy_cascade.ipynb)
+→ published as `vijaikm/memecoins-early-buyer-reputation-policy`.
+
 ## Repository Layout
 
 | Path | Role |
 |---|---|
 | `src/qaggle/` | Shared library: metrics, features, reputation, EV engine, submission packaging |
-| `tools/eval/` | Baselines, walk-forward evaluators, calibration and experiment runners |
+| `tools/eval/` | Baselines, walk-forward evaluators (`wf_rep`, `wf_stage2`, `wf_repcut`, `wf_ev2`), calibration sweeps and experiment runners |
 | `tools/eval/experiments/` | Snapshot, reputation, and benchmark experiment runners |
-| `tools/checks/` | Submission, pitfall, and batch-invariance gates |
+| `tools/checks/` | Submission, pitfall, batch-invariance and **promotion** gates |
 | `tools/datasets/` | Data download, validation, and feature preparation |
 | `notebooks/` | Notebook policy and categorised league notebooks |
 | `notebooks/analysis/` | EDA and forensic analysis notebooks |

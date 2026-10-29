@@ -1,6 +1,28 @@
 # Next steps (rolling; append, never rewrite history)
+> **Current state:** see [`docs/status/CURRENT_STATE.md`](../status/CURRENT_STATE.md) — champion, evidence, ranked roadblocks, next steps. This document is a snapshot from its date; where it disagrees with CURRENT_STATE, CURRENT_STATE wins.
 
-**Last updated:** 2026-10-27
+
+**Last updated:** 2026-10-29
+
+## Current open items (2026-10-29)
+
+Full detail and exit criteria in [`CURRENT_STATE.md`](CURRENT_STATE.md).
+
+- [ ] **Owner action — `/link`**: send `notebooks/published/reputation_policy_cascade.ipynb` to
+      @pumpfun_competition_bot, send `/link`, then make one Kaggle submission with the bot's code
+      as the description. Without it the entry is scored but cannot be paid. (Blocker R6.)
+- [ ] **R1 live dormancy**: find a second score that still separates in the current regime; the
+      reputation signal reaches 25.0% precision at its best depth but nothing clears the absolute
+      threshold any more. Screen every feature on the *last 20 folds only*.
+- [ ] **R2 multi-barrier**: fit P(reach 7 | reach 5) on the resolved subpopulation and step up only
+      above the 69% continuation gate.
+- [ ] **R3 creator head**: rebuild the deployer track record so it separates; `rep_creator_rate5`
+      currently has no lift.
+- [ ] **R4 miss-recovery calibration**: verify the shrinkage weight out-of-sample before using the
+      EV policy.
+- [ ] **R5 daily data refresh**: re-download the five small CSVs and the new day's parquets before
+      every submission (the window moved 454 → 427 → 320 rows inside one session).
+- [x] Champion promoted (EXP-011), notebook published, promotion gate enforced.
 
 ## Now (Week-1 closures, see first-4-weeks plan)
 
@@ -72,7 +94,8 @@ Conclusion: **no threshold/margin tuning can fix this**; coverage must grow.
       of migrations in last 1h/6h.
 - [ ] Re-run the AUC gate (`tools/eval/feature_auc.py --level 5`) and only
       then the 14-day WF. Target: best AUC ≥0.72 before expecting positive EV.
-- [ ] Keep champion = all-zero until a policy has positive WF; the +2.70
+- [x] Keep champion = all-zero until a policy has positive WF — satisfied by EXP-011
+      (+26.56 / +32.86); the +2.70
       (ref 57709532, other session, 2 takes) is day-luck, not a champion.
 
 ## 2026-10-28 · starter-kernel ports + league notebook

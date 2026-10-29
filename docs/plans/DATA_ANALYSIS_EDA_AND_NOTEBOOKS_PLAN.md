@@ -1,4 +1,6 @@
 # Comprehensive Data Analysis, EDA & 5-Notebook Architecture Plan
+> **Current state:** see [`docs/status/CURRENT_STATE.md`](../status/CURRENT_STATE.md) — champion, evidence, ranked roadblocks, next steps. This document is a snapshot from its date; where it disagrees with CURRENT_STATE, CURRENT_STATE wins.
+
 
 **Project:** Memecoins Pump or Dump (`memecoins-pump-or-dump`)  
 **Target:** Top 50 Leaderboard Finish (Operational target: Top 15–25)  
