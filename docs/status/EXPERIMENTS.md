@@ -264,3 +264,35 @@ the config is **not promotable**. Harness validation on 28d/3 seeds: bootstrap L
 - note: the local tape is longer than the bot's, so any *future* measurement that is meant to
   predict bot behaviour must use the 30-day history (`--source fresh30`); the full-history frame
   stays useful for feature research only.
+
+## EXP-015 · 2026-10-29 · measurement-source audit (Revision 3; no new policy)
+- purpose: re-derive the champion and the bundle gate from the current codebase and record the
+  contradictions introduced by Revision 3 of `docs/plans/TOP_50_LEADERBOARD_PLAN.md`.
+- finding (F-27): `tools/eval/wf_repcut.py` accepts `--source fresh30` but only branches on
+  `fresh`, so EXP-014's run silently used the cached full-history frame. The file
+  `data/processed/rep_clean_30dhist.parquet` exists but is never read, and its builder is not
+  committed.
+- re-measure (30-day-history frame, current 37 folds ending 10-27 / 21 earlier folds):
+  **+25.56 / +26.46**, 73 takes, 17 hits, **23.29% precision**, ex-best-1 **+9.60**, worst day
+  −4.30. Prior 37-fold window (09-20 → 10-26): **+30.96 / +31.86**, 77/19, 24.68%, ex-best-1
+  +15.00. Cached frame, prior window: +23.86 / +30.16, 22.86%, worst −8.00.
+- fold-window lesson: an early check that included the unlabeled 10-28 test day as a zero fold
+  shifted the 37-day window and produced +27.56; the legal 37 labeled folds give +25.56 (current)
+  and +30.96 (prior). Always build folds from labeled days.
+- bundle gate `<=2`: cached **+32.46 / +32.46** (26.92%, worst −2.00); 30-day frame **+31.46 /
+  +31.46** on the prior window (+0.50 over champion) and **+25.06 / +25.06** on the current window
+  (−0.50), both at 24–26% precision and worst −2.00. It is a **risk overlay**, not the +8.6 leap.
+- recent regime: last 28d **−1.20** (20 takes, 4 hits), last 14d **+0.70** (4 takes, 1 hit),
+  last 6d 0 takes. The historical total is carried by earlier folds.
+- rejected in the same audit: the implemented `regime_adaptive` threshold (current 37d **+10.24**,
+  prior **+11.64**, last14d −1.30) and the tree-search dynamic `tp=7` (+34.36 raw but 21.1%
+  precision and ex-best-1 +4.80 → pruned). The only tree node labelled a "leap" is the bundle gate
+  on the cached frame; it does not replicate as alpha on the 30-day frame.
+- harness: **79 tests pass**; `tools/harness/run_tree_search.py` added; `two_window_gate.py`
+  exists; tree-search nodes are not yet in `trials.jsonl`.
+- verdict: **no promotion.** Champion stays v4 (`rep_buyer_plus_best_top0.2pct_tp5`). Record the
+  source-path bug as **F-27** and fix it before any further bot-window claim. This entry supersedes
+  EXP-013's “current champion +26.56 / +32.86” line: that pair was the older cached/window result,
+  not the legal current-window number.
+- mechanism: an accepted-but-unimplemented source flag is a silent evidence bug; two frames of the
+  same policy can differ enough to flip a gate, so every quoted number must name its frame.

@@ -1,8 +1,8 @@
-> **Status update 2026-10-29:** P0-1 (trusted positive champion) is **CLOSED** by EXP-011 (`rep_buyer_rate5 + 0.2*rep_best_buyer_rate5`, +26.56 over 37 folds, +32.86 OOS, 23.6% precision; kernel v3 published). P0-2, P0-3, P0-4 (tooling), P0-5 and P1-1/P1-2/P1-4 are all closed.
-> **Current Gold Medal Bottleneck (Top 10 Target: > 31.38 PnL):** 
-> 1. **Regime Distribution Shift & Live Dormancy:** Fixed 30-day thresholding (99.8th percentile) yields 0 takes on recent market days (2026-10-23 to 10-29) because early-buyer reputation scores drifted lower.
-> 2. **Multi-Barrier Scaling (`tp in {5, 7, 10}`):** Single-fixed `tp=5` caps upside. Leaders reaching 60-199 PnL capture 7x-10x sustained barriers with >15% precision.
-> 3. **Burner Sybil Cabal Blindness:** Single-wallet top-k buyer lists miss fresh burner wallets funded by common deployers or co-buying in bundles.
+> **Status update 2026-10-29 (Revision 3):** P0-1 (trusted positive champion) is **CLOSED** by the reputation policy, re-measured on the 30-day-history frame at **+25.56 / +26.46 on the current 37 folds**, **+30.96 / +31.86 on the prior window**, 23–25% precision, worst day −4.30 (cached prior +23.86 / +30.16). Tooling P0-2/P0-3/P0-4/P0-5 and P1-1/P1-2/P1-4 are closed. The binding constraint is now **R1 recent-regime decay**: last 28d −1.20, last 14d +0.70. The bundle gate is a risk overlay (+31.46 prior / +25.06 current on the 30-day frame), not alpha. Full detail: `docs/plans/TOP_50_LEADERBOARD_PLAN.md` Revision 3.
+> **Current Top-10 gap:** +11.44 cumulative in the bot league (+31.38 on the visible Kaggle day); the champion's historical +25.56 is not forward evidence while the policy takes 4 tokens per 14 days (+0.70).
+> 1. **Regime decay and live dormancy:** fixed 99.8th-percentile thresholding takes nothing on recent days (2026-10-23 → 10-29).
+> 2. **Multi-barrier scaling (`tp in {5, 7, 10}`):** naive dynamic `tp=7` fails precision/ex-best; a fitted `P(7|5)` head is required.
+> 3. **Burner Sybil cabal blindness:** top-k buyer lists miss fresh wallets funded by a common deployer or co-buying in bundles.
 
 # Top-50 Current Issues and Roadblocks
 > **Current state:** [`docs/status/CURRENT_STATE.md`](../status/CURRENT_STATE.md) — champion, evidence, ranked roadblocks, next steps. Where this document disagrees with it, CURRENT_STATE wins.

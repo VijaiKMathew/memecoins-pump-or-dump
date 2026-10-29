@@ -1,8 +1,8 @@
 # Current State — memecoins-pump-or-dump
 
 **Created:** 2026-10-29  
-**Last updated:** 2026-10-29 (UTC)  
-**Version:** 1.0  
+**Last updated:** 2026-10-29 (UTC; Revision 3)  
+**Version:** 1.1  
 **Competition:** [memecoins-pump-or-dump](https://www.kaggle.com/competitions/memecoins-pump-or-dump)  
 **Metric:** sum of simulated PnL over 14 unseen daily windows (2026-12-01 → 2026-12-14)  
 **Freeze:** 2026-11-30 23:59 UTC  
@@ -10,6 +10,25 @@
 
 This is the authoritative snapshot. If any other document disagrees with this one, this one wins
 and the contradiction must be recorded in `EXPERIMENTS.md`.
+
+### Revision 3 corrections (2026-10-29)
+
+`docs/plans/TOP_50_LEADERBOARD_PLAN.md` (Revision 3) re-measured the champion against the current
+codebase. These corrections supersede the matching lines below until this snapshot is refreshed:
+
+- **Current 37-fold window (ending 10-27): +25.56 / +26.46**, 23.29% precision, ex-best-1 +9.60,
+  worst day −4.30. **Prior 37-fold window (09-20 → 10-26): +30.96 / +31.86**, 24.68%, ex-best-1
+  +15.00, worst −4.30. Cached full-history frame, prior window: +23.86 / +30.16.
+- The one-day window shift moves the total by 5.4; fold windows must be built from labeled days
+  only (an earlier draft's +27.56 came from counting the unlabeled 10-28 test day as a zero fold).
+- EXP-014's `--source fresh30` is currently a no-op alias for the cache; the 30-day frame is
+  `data/processed/rep_clean_30dhist.parquet` and is not wired into `wf_repcut.py` (**F-27**). Its
+  builder is also uncommitted, so re-verify the 30-day truncation before quoting it as final.
+- Bundle gate `<=2`: +32.46 on the cache; **+31.46 on the prior 30-day window (+0.50 over champion)**
+  and **+25.06 on the current window (−0.50)**; worst day −2.00. A risk overlay, not alpha.
+- Last 28d = **−1.20** (20 takes, 4 hits); last 14d = **+0.70** (4 takes, 1 hit); last 6d = 0 takes.
+  The binding constraint remains **R1**.
+- Harness: **79 tests pass**; `CHAMPION.json` still carries the pre-Revision-3 +26.56 / +32.86 numbers.
 
 ---
 
@@ -20,11 +39,11 @@ and the contradiction must be recorded in `EXPERIMENTS.md`.
 | Champion | `rep_buyer_plus_best_top0.2pct_tp5` (EXP-011) |
 | Champion artifact | `notebooks/published/reputation_policy_cascade.ipynb` |
 | Published kernel | `vijaikm/memecoins-early-buyer-reputation-policy` (**v4**, runs in 50s in the Kaggle CPU image, output byte-identical to local) |
-| Champion evidence | Under the bot's own 30-day tape window (EXP-014): **+23.86** over 37 embargoed folds, **+30.16** on 21 disjoint earlier folds, **22.9% precision** against a 21.3% cold-day break-even, ex-best-1-day +10.60 / +16.90. With the full local history: +26.56 / +32.86, 23.6% precision |
+| Champion evidence | 30-day-history frame, current 37 folds (→10-27): **+25.56**, OOS **+26.46**, **23.29% precision**, ex-best-1 +9.60, worst day −4.30. Prior 37 folds (09-20 → 10-26): **+30.96 / +31.86**, 24.68%, ex-best-1 +15.00. Cached full-history frame, prior window: +23.86 / +30.16. (The old “EXP-014 fresh30” +23.86 path is F-27.) |
 | Last Kaggle submission | ref `57763301`, 2026-10-28 window, **0.00** (the policy took 0 of 320 tokens) |
 | `/link` handshake | already done — ref `57759508`, description `5767115` (COMPLETE) |
 | Kaggle team | `zoro-in-action` (`vijaikm`) |
-| Harness | 74 tests green; metric, submission, pitfalls and batch-invariance gates green; promotion gate enforced in CI-style use |
+| Harness | **79 tests green**; metric, submission, pitfalls, feature- and batch-invariance gates green; promotion and two-window gates used as manual promotion gates |
 | Repository | single branch `main`, all worktrees merged, working tree clean |
 
 ### The policy in one line
@@ -48,18 +67,19 @@ decision     = tp = 5 where score >= threshold, else 0
 - The 87-feature GBDT blend is **worse** in the tail than that one feature (13.8% vs 16.0% at 5x):
   logloss optimisation does not care about the extreme tail a selection policy lives in.
 - At `tp = 5` a trade needs **21.3% precision** to break even on a cold day (misses floored at
-  -1.0) or 17.35% when misses average -0.78. The champion reaches 23.6%.
+  -1.0) or 17.35% when misses average -0.78. The champion reaches **23.29% current / 24.68% prior**.
 - Only the **0.2% depth** clears the precision bar across threshold windows. At 0.5% the precision
   is 17.8% and no exclusion filter rescues it.
-- The policy **dominates the all-zero fallback**: on the last 12 folds it took nothing and scored
-  exactly 0.00, never worse, while over the full history it made +26.6 / +32.9.
+- The policy **dominates the all-zero fallback on total**: it made +25.56 / +26.46 current and
+  +30.96 / +31.86 prior, but the recent 14d is only +0.70, so the advantage over skipping is thin
+  in the current regime.
 
 **Not established — do not claim it.**
 
 - The edge is *not* significant in the statistical sense: 15-18 hits across 37 folds. It is
   consistent across windows and survives out-of-sample replication, but the confidence interval
   still touches the break-even line.
-- The bonus weight 0.1 scored higher (+31.26) than the shipped 0.2 (+26.56). The peak was
+- The bonus weight 0.1 scored higher on the selection window than the shipped 0.2. The peak was
   selected on the same folds and is upward-biased; 0.2 was chosen because it survives more
   hyperparameter perturbations (6/10 vs 4/10) and no configuration of it collapses.
 - Nothing has been validated at the `tp in {5, 7, 10}` multi-barrier level.
@@ -69,12 +89,14 @@ decision     = tp = 5 where score >= threshold, else 0
 ## 3. Roadblocks (ranked by how much they cost)
 
 ### R1 — Live dormancy (the binding one)
-The policy has taken **0 tokens on six consecutive visible days** (2026-10-23 → 10-28). The cause
-is not threshold drift: shorter threshold windows (5/10/15/20d) are dormant on 11-12 of the last 12
-folds too, and the reputation signal still hits **25.0% precision** at its best depth in the
-current regime. Today's tokens are genuinely *less reputable* than the last ten days' best, so
-declining them is correct behaviour — but if the regime does not recover before 1 December, the
-bot scores **0.00 on all fourteen scored days** and the ranking is decided by the other teams.
+The policy has taken **0 tokens on six consecutive visible days** (2026-10-23 → 10-28). The recent
+walk-forward shows it is flat rather than compounding: **last 28d = −1.20** (20 takes, 4 hits) and
+**last 14d = +0.70** (4 takes, 1 hit). The cause is not threshold drift: shorter threshold windows
+(5/10/15/20d) are dormant on 11-12 of the last 12 folds too, and the reputation signal still hits
+**25.0% precision** at its best depth in the current regime. Today's tokens are genuinely *less
+reputable* than the last ten days' best, so declining them is correct behaviour — but if the
+regime does not recover before 1 December, the bot scores around **+0.7 over fourteen scored days**,
+far below the +11.44 Top-10 line, and the ranking is decided by the other teams.
 *Exit criterion:* a second, independent score that still separates in the current regime, or
 evidence that the reputation distribution is recovering.
 
@@ -100,8 +122,11 @@ regressor exists (`wf_ev2.py`) but the EV policy built on it measured negative.
 
 ### R7 — Measurement must match the bot's window
 The local tape is 69 days; the bot sees 30. A measurement meant to predict bot behaviour must use
-the 30-day roster history (`--source fresh30`), or it will overstate the policy. Handled in EXP-014
-and in the shipped notebook.
+the 30-day roster history. **Open defect F-27:** `wf_repcut.py` accepts `--source fresh30` but
+falls through to the cache; the 30-day frame is `data/processed/rep_clean_30dhist.parquet` and is
+not wired. The shipped notebook is bot-conditioned because the bot attaches only 30 days, but the
+constant `ROSTER_HISTORY_DAYS = 30` is currently dead code. Do not quote a `fresh30` number until
+the flag is fixed.
 
 ### R5 — Operational: the data rotates daily
 `test.csv` moved from 454 rows (10-26) to 427 (10-27) to **320 (10-28)** inside one working
@@ -125,25 +150,30 @@ notebook must reach the bot before the freeze. **Owner: the human account holder
 2. Make the `/link` submission (one submission, the bot's code as the description).
 3. Pin the version with `/use vN` once the trial run returns.
 
+**Measurement integrity (do first)**
+
+4. Fix `wf_repcut.py --source fresh30` so it reads `rep_clean_30dhist.parquet` (F-27); re-run the
+   champion and the bundle gate on that frame; update `CHAMPION.json` from the result.
+
 **Research, in priority order**
 
-4. **A second score for the current regime** (R1). Screen every feature for precision on the
+5. **A second score for the current regime** (R1). Screen every feature for precision on the
    *last 20 folds only*; anything that clears 21.3% at tp=5 in the current regime is a candidate to
    combine with the reputation score. The screening harness is `tools/eval/wf_repcut.py --score`.
-5. **Continuation-gated multi-barrier** (R2): fit P(reach L | reach 5) on the resolved
+6. **Continuation-gated multi-barrier** (R2): fit P(reach L | reach 5) on the resolved
    subpopulation, step up only above the 69% gate, and validate on the disjoint window.
-6. **Creator-level head** (R3): rebuild the deployer track record so it actually separates, then
+7. **Creator-level head** (R3): rebuild the deployer track record so it actually separates, then
    re-run the full-feature scan.
-7. **Miss-recovery calibration** (R4): check the shrinkage weight on a held-out slice; only use it
+8. **Miss-recovery calibration** (R4): check the shrinkage weight on a held-out slice; only use it
    if the calibrated EV beats the fixed tp=5 rule out-of-sample.
 
 **Engineering hygiene (keep doing)**
 
-8. Re-run `tools/checks/promotion_gate.py` on every candidate — a positive walk-forward number
+9. Re-run `tools/checks/promotion_gate.py` on every candidate — a positive walk-forward number
    alone is not a promotion.
-9. Re-run the whole 37-fold + OOS suite after any feature change; a one-day window shift moved a
-   config by 25 PnL points.
-10. Refresh the data before every submission and notebook run (R5).
+10. Re-run the whole 37-fold + OOS suite after any feature change; a one-day window shift moved a
+    config by 25 PnL points.
+11. Refresh the data before every submission and notebook run (R5).
 
 ---
 
