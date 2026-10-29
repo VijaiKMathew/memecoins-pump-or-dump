@@ -49,6 +49,9 @@ def sample_submission_path() -> Path:
 
 
 def processed_root() -> Path:
+    override = os.environ.get("QAGGLE_DATA_ROOT")
+    if override:
+        return Path(override).expanduser().resolve() / "processed"
     return repo_root() / "data" / "processed"
 
 
