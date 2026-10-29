@@ -24,13 +24,77 @@ import polars as pl
 from qaggle.dataset import load_dataset
 from qaggle.metric import pnl_vectorized
 from qaggle.reputation import regime_conditioned_threshold
-from qaggle.repo import repo_root
+from qaggle.repo import data_root, processed_root
 
 DAY = 86400
 LEVELS = (5.0, 7.0, 10.0, 15.0)
 SCORE = "rep_buyer_rate5"
 # training quantiles of the score, i.e. "keep the top q% of training tokens"
 QUANTS = (0.002, 0.005, 0.01, 0.02, 0.05, 0.10)
+
+SOURCE_FILES = {
+    "fresh": "rep_clean.parquet",
+    "fresh30": "rep_clean_30dhist.parquet",
+}
+
+
+def load_source_frame(source: str, root: Path | None = None) -> pl.DataFrame:
+    """Load the frame a `--source` choice names (F-27: never silently fall through).
+
+    `fresh` and `fresh30` are distinct on-disk reputation frames; `cache` is the
+    deduplicated shared dataset. An explicit `root` resolves to `<root>/data/processed`
+    (used by tests); otherwise the QAGGLE_DATA_ROOT-aware `processed_root()` is used.
+    """
+    if source == "cache":
+        return load_dataset()
+    if source not in SOURCE_FILES:
+        raise ValueError(f"unknown source: {source!r}")
+    processed = (root / "data" / "processed") if root is not None else processed_root()
+    path = processed / SOURCE_FILES[source]
+    df = pl.read_parquet(path)
+    print(f"source: {source} reputation frame, path={path}, rows={len(df)}", flush=True)
+    return df
+
+
+def attach_bundle_column(
+    df: pl.DataFrame,
+    max_bundled_buys: float | None,
+    data_dir: Path | None = None,
+) -> pl.DataFrame:
+    """Attach ``bundled_buys_count`` from the creation CSV when a gate is requested.
+
+    ``max_bundled_buys=None`` or an already-present column is a no-op. The CSV is
+    resolved through :func:`qaggle.repo.data_root` (honouring ``QAGGLE_DATA_ROOT``),
+    so a run without a local ``data/competition`` copy cannot silently skip the
+    gate. A missing file or an unjoinable column raises instead of skipping.
+    """
+    if max_bundled_buys is None:
+        return df
+    if "bundled_buys_count" in df.columns:
+        return df
+
+    creation_path = (data_dir or data_root()) / "pumpfun_token_creation.csv"
+    if not creation_path.is_file():
+        raise FileNotFoundError(
+            f"bundle gate requested but creation CSV not found: {creation_path}"
+        )
+    print(f"bundle gate: creation path={creation_path}", flush=True)
+
+    try:
+        cre = pl.read_csv(creation_path, columns=["mint", "bundled_buys_count"])
+    except pl.exceptions.ColumnNotFoundError as exc:
+        raise ValueError(
+            f"bundle gate requested but {creation_path} lacks a required "
+            "mint/bundled_buys_count column"
+        ) from exc
+    cre = cre.unique(subset=["mint"])
+    out = df.join(cre, on="mint", how="left")
+    if "bundled_buys_count" not in out.columns:
+        raise ValueError(
+            f"bundle gate requested but bundled_buys_count is missing after "
+            f"joining {creation_path}"
+        )
+    return out
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -51,20 +115,11 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--regime-adaptive", action="store_true",
                     help="scale threshold by causal trailing-24h vs 30d market hit rate (fixes F-26 dormancy)")
     ap.add_argument("--source", default="cache", choices=("cache", "fresh", "fresh30"),
-                    help="cache = the shared feature dataset; fresh = 69d rep frame; fresh30 = 30d-history rep frame")
+                    help="cache = the shared feature dataset; fresh = the rebuilt reputation frame; "
+                         "fresh30 = the 30-day-history reputation frame (rep_clean_30dhist.parquet)")
     args = ap.parse_args(argv)
-    if args.source in ("fresh", "fresh30"):
-        fname = "rep_clean_30dhist.parquet" if args.source == "fresh30" else "rep_clean.parquet"
-        src_path = repo_root() / "data" / "processed" / fname
-        df = pl.read_parquet(src_path)
-        cre_path = repo_root() / "data" / "competition" / "pumpfun_token_creation.csv"
-        if args.max_bundled_buys is not None and "bundled_buys_count" not in df.columns and cre_path.is_file():
-            cre = pl.read_csv(cre_path, columns=["mint", "bundled_buys_count"]).unique(subset=["mint"])
-            df = df.join(cre, on="mint", how="left")
-        print(f"source: {args.source} ({src_path.name}), rows={len(df)}")
-    else:
-        df = load_dataset()
-        print(f"source: cache (features_30s.parquet), rows={len(df)}")
+    df = load_source_frame(args.source)
+    df = attach_bundle_column(df, args.max_bundled_buys)
     mt = df["mt"].cast(pl.Int64).to_numpy()
     mx = df["max_x"].cast(pl.Float64).to_numpy()
     fx = df["final_x"].cast(pl.Float64).to_numpy()
