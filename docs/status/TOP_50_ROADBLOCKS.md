@@ -1,6 +1,8 @@
-> **Status update 2026-10-28:** P0-2, P0-3, P0-4 (tooling), P0-5 and P1-1/P1-2/P1-4 are
-> closed or tooled — see `docs/status/IMPLEMENTATION_STATUS_2026-10-28.md` for evidence.
-> P0-1 and P0-6 remain open: no policy has a positive 14-day walk-forward.
+> **Status update 2026-10-29:** P0-1 (trusted positive champion) is **CLOSED** by EXP-011 (`rep_buyer_rate5 + 0.2*rep_best_buyer_rate5`, +26.56 over 37 folds, +32.86 OOS, 23.6% precision; kernel v3 published). P0-2, P0-3, P0-4 (tooling), P0-5 and P1-1/P1-2/P1-4 are all closed.
+> **Current Gold Medal Bottleneck (Top 10 Target: > 31.38 PnL):** 
+> 1. **Regime Distribution Shift & Live Dormancy:** Fixed 30-day thresholding (99.8th percentile) yields 0 takes on recent market days (2026-10-23 to 10-29) because early-buyer reputation scores drifted lower.
+> 2. **Multi-Barrier Scaling (`tp in {5, 7, 10}`):** Single-fixed `tp=5` caps upside. Leaders reaching 60-199 PnL capture 7x-10x sustained barriers with >15% precision.
+> 3. **Burner Sybil Cabal Blindness:** Single-wallet top-k buyer lists miss fresh burner wallets funded by common deployers or co-buying in bundles.
 
 # Top-50 Current Issues and Roadblocks
 

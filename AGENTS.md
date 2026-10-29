@@ -54,6 +54,15 @@ uv run pytest
 4. CPU only. Must finish in bot budget.
 5. Published Kaggle notebook. All versions become public. Prize review window.
 
+## Scoring of Record
+
+Kaggle submissions are a **sandbox only**. The official score is the bot re-running the published
+notebook on the 14 unseen days (2026-12-01 to 12-14); a Kaggle number is one day, scored once, and
+never feeds the final table. Therefore: stop spending the 5/day Kaggle quota on policy iteration —
+use the embargoed walk-forward as the promotion gate. Two Kaggle submissions still matter and only
+two: the one `/link` handshake submission (the bot's code as the description, before the freeze) and
+at most one final smoke test that the notebook produces a valid file in the real image.
+
 ## Validation
 
 - `tools/eval/metric.py`: PnL math + selftest.
@@ -62,6 +71,11 @@ uv run pytest
 - `tools/checks/check_pitfalls.py`: no rank-in-test, no test scaling, no internet/pre-trained patterns.
 - `tools/checks/check_batch_invariance.py`: refits on train, scores the test set twice (full vs 20 rows removed) and requires identical `tp` for surviving tokens — the mechanical one-token-one-decision audit (failure atlas F-08).
 - `tools/eval/lift_analysis.py` + `tools/eval/honest_tp_sweep.py`: calibration research; the latter uses per-fold thresholds from calibration days only, so it is the honest cut x tp sweep.
+- `tools/eval/wf_rep.py` / `tools/eval/wf_stage2.py`: the legal walk-forward evaluators (30-day window, 2h embargo, thresholds from a trailing calibration slice, ex-best-day robustness). `wf_stage2.py --fold-range=-32:-16` runs a disjoint earlier window for out-of-sample validation.
+- `tools/eval/wf_ev.py`: per-token EV policy (Platt-calibrated multi-level heads, dual-critic SCRC-I gate, recency weighting).
+- `tools/eval/abs_threshold_sweep.py`: absolute probability cuts on out-of-fold predictions.
+- `tools/checks/promotion_gate.py`: the promotion gate (positive total, ex-best-1 >= 0, green folds, evidence count, out-of-sample replication).
+- `src/qaggle/dataset.py`: the only sanctioned loader for the cached feature dataset (it dedupes).
 - Champion updates require improved walk-forward sum-PnL (not single-day luck). Seed spread reported.
 
 ## Directory Layout
@@ -95,6 +109,14 @@ uv run pytest
 
 ## Failure Log / Learned Rules
 
+- Never evaluate on the raw cached feature parquet: every token is stored twice (`qaggle.dataset.load_dataset` dedupes on `mint,mt`). The duplication inflated per-day token counts and every walk-forward PnL total by ~2x and made one lucky day look like a trend.
+- A config chosen on the most recent fold window must be re-run on a disjoint earlier window before promotion: the same settings scored +5.71 on 2026-10-11..10-26 and -14.35 on 2026-09-25..10-10.
+- `tools/eval/wf_fast.py --quantile` is illegal (the threshold came from the evaluation day's own scores). Use `tools/eval/wf_rep.py` / `wf_stage2.py`, which take thresholds from a trailing calibration slice.
+- Promotion requires `tools/checks/promotion_gate.py` to pass: positive total, ex-best-1-day >= 0, green *active* days >= 1/3, realised precision above the cold-day break-even, enough takes/hits, and out-of-sample replication.
+- Never fit a Platt scaler by least squares in probability space and apply it through a sigmoid:
+  it collapses every calibrated probability to ~0.5 and makes EV policies select hopeless tokens.
+  Use `qaggle.ev_engine.fit_platt` (logistic log-loss).
+
 - Never use scale_pos_weight=auto (or P3-target EV tp bundles) on this PnL task: takes explode 50->1200+, precision collapses below breakeven, wf sum-PnL goes deeply negative.
 - Power-law P(reach L)=p^(log L/log tl) EV tp selection fails: precision drops to 0-7%; keep single fixed tp=5 until calibrated multi-level heads exist.
 - When seed spread (here ~13 PnL points across seeds 42/7/123) exceeds gaps between configs, do not promote; the creation-only plateau is wf sum ≈ +6.3/7 folds.
@@ -108,6 +130,20 @@ uv run pytest
 
 ## What Worked
 
+- **EXP-011 champion**: score tokens by `rep_buyer_rate5 + 0.2*rep_best_buyer_rate5` (the early buyers' Bayesian-shrunk rate of reaching 5x with a 20% bonus for the top individual buyer, full-day embargo), take at `tp = 5` when the score clears the 99.8th percentile of the 30-day training window. **+26.56 over 37 folds**, **+32.86 on a disjoint earlier window**, 23.6% precision against a 21.3% cold-day bar. It sits out cold days on purpose.
+- **EXP-009 champion**: score tokens by `rep_buyer_rate5` (the early buyers' Bayesian-shrunk rate
+  of reaching 5x, full-day embargo), take at `tp = 5` when the score clears the 99.8th percentile
+  of the 30-day training window. +19.11 over 37 folds, +16.31 on a disjoint earlier window,
+  23.5% precision against a 21.3% cold-day bar. It sits out most days on purpose.
+- The 87-feature GBDT is *worse* than that single feature in the tail (13.8% vs 16.0% at 5x):
+  logloss blends do not optimise the extreme tail a selection policy lives in.
+- `tools/eval/wf_stage2.py` two-stage design (reputation prefilter, then a per-level model with a
+  trailing-calibration threshold) is the cleanest legal evaluator built so far; `--fold-range`
+  makes out-of-sample validation a one-flag change.
+- The strongest single feature is early-buyer wallet reputation (`rep_buyer_rate5`): its top 1%
+  reaches 16.0% at 5x and 7.5% at 10x against base rates of 4.98% and 1.37%.
+- `tools/checks/promotion_gate.py` rejected every candidate that looked positive on a single
+  window, which is exactly the failure it exists to catch.
 - Frozen embargoed 7-fold wf evaluator (train on mt<day-2h, threshold from trailing-3d cal) gives honest daily-variance picture (-9 to +18.6/day); single 80/20 split thresholds are unstable across round counts.
 - Selectivity wins at tp=5: ~7 takes/day at 22% precision beats every higher-recall variant tried (96 loop evals).
 - Port the organisers' kernels into the harness before tuning: `tools/eval/starter1.py` (6 count features) and `tools/eval/starter2_features.py` + `starter2_model.py` (23 tape + 14 launch + 6 reputation features, 5-seed cascade) reproduce the published pipeline; the reputation block is the only component the docs call a clear gain.

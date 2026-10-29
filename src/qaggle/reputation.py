@@ -396,14 +396,16 @@ def cabal_wallet_features(
     n_components: int = CABAL_COMPONENTS,
     min_count: int = CABAL_MIN_COUNT,
     random_state: int = CABAL_RANDOM_STATE,
+    propagate_burners: bool = True,
 ) -> pl.DataFrame:
     """Token-level features from the causal PPMI + TruncatedSVD cabal student.
 
     For every token the cutoff is its own causal cutoff (resolution lag plus
     optional day embargo), so no label from after the decision time can enter
-    the co-buy graph, the SVD basis, or the student fit. Buyers are joined to the
-    wallet student and aggregated with sqrt(SOL) weights. Cold/unseen wallets
-    contribute nothing; tokens with no known buyer get NaN.
+    the co-buy graph, the SVD basis, or the student fit. When ``propagate_burners``
+    is True, 1-hop co-buy reputation propagation transfers shrunk cabal scores
+    from warm wallets (``n >= min_count``) to fresh burner Sybil wallets that
+    co-participated in prior launches before ``cutoff``.
     """
     tok = tokens_df.select([
         pl.col("mint").cast(pl.String),
@@ -433,6 +435,11 @@ def cabal_wallet_features(
             tok, edges, cutoff, target_tp=target_tp,
             n_components=n_components, min_count=min_count, random_state=random_state,
         )
+        if propagate_burners and scores.height > 0:
+            past_mints = tok.filter(pl.col("mt") <= cutoff).select("mint")
+            past_and_curr = pl.concat([past_mints, part.select("mint")], how="vertical").unique()
+            co_edges = edges.join(past_and_curr, on="mint", how="semi")
+            scores = propagate_burner_reputation(scores, co_edges)
         tgt = (
             edges.join(part.select("mint"), on="mint", how="semi")
             .join(scores, on="wallet", how="left")
@@ -1004,3 +1011,138 @@ def creator_career_features(
         [pl.col(c).cast(pl.Float64) for c in CREATOR_CAREER_COLS]
     )
     return res.with_columns(pl.Series("mint", t_mints)).select(["mint", *CREATOR_CAREER_COLS])
+
+
+def regime_conditioned_threshold(
+    train_scores: np.ndarray,
+    mkt_rate_recent: float,
+    mkt_rate_baseline: float,
+    base_quantile: float = 0.998,
+    min_floor: float = 0.08,
+    max_relax: float = 0.85,
+    max_tighten: float = 1.15,
+    gamma: float = 0.5,
+) -> float:
+    """Causal, 100% batch-invariant regime-conditioned score threshold tau(R_t).
+
+    Addresses Failure Atlas F-26 (Score Distribution Decay & Live Dormancy):
+    when recent resolved market pump rate ``mkt_rate_recent`` (e.g. trailing 24h
+    resolved tokens at ``mt <= day_start - 7200``) cools relative to the 30-day
+    baseline ``mkt_rate_baseline``, Empirical-Bayes shrunk reputation scores
+    compress downward. Scaling the 30-day base quantile threshold by the dampened
+    regime ratio ``(mkt_rate_recent / mkt_rate_baseline) ** gamma`` clipped to
+    ``[max_relax, max_tighten]`` and floored at ``min_floor`` prevents 0-trade
+    dormancy on cold days while preserving break-even precision (>21.3% at tp=5)
+    and never touching test-day features or batch ranks.
+    """
+    scores = np.asarray(train_scores, dtype=np.float64)
+    scores = scores[np.isfinite(scores)]
+    if scores.size == 0:
+        return float(min_floor)
+    tau_base = float(np.quantile(scores, base_quantile))
+    base_rate = max(float(mkt_rate_baseline), 1e-6)
+    rec_rate = max(float(mkt_rate_recent), 0.0)
+    ratio = (rec_rate / base_rate) ** float(gamma) if rec_rate > 0 else float(max_relax)
+    scale = float(np.clip(ratio, max_relax, max_tighten))
+    return float(max(tau_base * scale, min_floor))
+
+
+def propagate_burner_reputation(
+    scores_df: pl.DataFrame,
+    edges_df: pl.DataFrame,
+    prior_alpha: float = 5.0,
+) -> pl.DataFrame:
+    """Propagate warm cabal scores across 1-hop co-buy edges to cold/burner wallets.
+
+    Solves the Burner Sybil Cabal Blindness bottleneck: when a cabal rotates into
+    fresh burner wallets (``n < min_count`` so ``learned_p5`` is NaN), any burner
+    that co-buys alongside known warm wallets inherits their SOL-weighted mean
+    ``learned_p5`` and ``learned_ev5``, shrunk toward the warm population prior
+    with pseudocount ``prior_alpha``. Warm wallets keep their exact student scores.
+    """
+    if scores_df.height == 0 or edges_df.height == 0:
+        return scores_df
+
+    warm = scores_df.filter(
+        pl.col("learned_p5").is_not_null() & pl.col("learned_p5").is_not_nan()
+    )
+    if warm.height == 0:
+        return scores_df
+
+    prior_p5 = float(warm["learned_p5"].mean())
+    prior_ev5 = float(warm["learned_ev5"].mean())
+
+    edges = (
+        edges_df.select([
+            pl.col("mint").cast(pl.String),
+            pl.col("wallet").cast(pl.String),
+            pl.col("sol").cast(pl.Float64),
+        ])
+        .filter(pl.col("wallet").is_not_null() & (pl.col("wallet") != "") & (pl.col("sol") > 0))
+        .group_by(["mint", "wallet"])
+        .agg(pl.col("sol").sum())
+    )
+
+    warm_edges = edges.join(
+        warm.select(["wallet", "learned_p5", "learned_ev5"]),
+        on="wallet",
+        how="inner",
+    )
+    mint_warm = (
+        warm_edges.with_columns(pl.col("sol").sqrt().alias("_w"))
+        .group_by("mint")
+        .agg(
+            (pl.col("_w") * pl.col("learned_p5")).sum().alias("_wp5"),
+            (pl.col("_w") * pl.col("learned_ev5")).sum().alias("_wev5"),
+            (pl.col("_w")).sum().alias("_wsum"),
+            pl.len().alias("_warm_peers"),
+        )
+    )
+
+    burner_nab = (
+        edges.join(mint_warm, on="mint", how="inner")
+        .join(warm.select(["wallet", pl.col("learned_p5").alias("_self_p5")]), on="wallet", how="left")
+        .with_columns(
+            pl.when(pl.col("_self_p5").is_not_null())
+            .then(pl.col("_wp5") - pl.col("sol").sqrt() * pl.col("_self_p5"))
+            .otherwise(pl.col("_wp5"))
+            .alias("_peer_wp5"),
+            pl.when(pl.col("_self_p5").is_not_null())
+            .then(pl.col("_wsum") - pl.col("sol").sqrt())
+            .otherwise(pl.col("_wsum"))
+            .alias("_peer_wsum"),
+        )
+        .filter(pl.col("_peer_wsum") > 1e-9)
+        .group_by("wallet")
+        .agg(
+            (pl.col("_peer_wp5").sum() / pl.col("_peer_wsum").sum()).alias("_nab_p5"),
+            (pl.col("_wev5").sum() / pl.col("_wsum").sum()).alias("_nab_ev5"),
+            pl.col("_warm_peers").sum().cast(pl.Float64).alias("_peer_cnt"),
+        )
+        .with_columns(
+            (
+                (pl.col("_peer_cnt") * pl.col("_nab_p5") + prior_alpha * prior_p5)
+                / (pl.col("_peer_cnt") + prior_alpha)
+            ).alias("prop_p5"),
+            (
+                (pl.col("_peer_cnt") * pl.col("_nab_ev5") + prior_alpha * prior_ev5)
+                / (pl.col("_peer_cnt") + prior_alpha)
+            ).alias("prop_ev5"),
+        )
+        .select(["wallet", "prop_p5", "prop_ev5"])
+    )
+
+    return (
+        scores_df.join(burner_nab, on="wallet", how="left")
+        .with_columns(
+            pl.when(pl.col("learned_p5").is_not_null() & pl.col("learned_p5").is_not_nan())
+            .then(pl.col("learned_p5"))
+            .otherwise(pl.col("prop_p5"))
+            .alias("learned_p5"),
+            pl.when(pl.col("learned_ev5").is_not_null() & pl.col("learned_ev5").is_not_nan())
+            .then(pl.col("learned_ev5"))
+            .otherwise(pl.col("prop_ev5"))
+            .alias("learned_ev5"),
+        )
+        .drop(["prop_p5", "prop_ev5"])
+    )

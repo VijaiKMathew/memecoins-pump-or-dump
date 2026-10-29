@@ -162,13 +162,14 @@ def reputation_for_day(roster: pl.DataFrame, labels: pl.DataFrame, d: str) -> pl
             ((pl.col(f"h{int(L)}") + prior[L] * PRIOR_N) / (pl.col("hist_n") + PRIOR_N)).alias(f"rate{int(L)}")
         )
     wall = r.join(agg, on="wallet", how="left")
+    buyer_w = pl.when(pl.col("role") != "creator").then(pl.col("w")).otherwise(0.0)
     wall = wall.with_columns(
         pl.col("rate5").fill_null(prior[5]).alias("rate5f"),
         pl.col("rate3").fill_null(prior[3]).alias("rate3f"),
         pl.col("rate8").fill_null(prior[8]).alias("rate8f"),
         pl.col("mean_pay").fill_null(-0.5).alias("mean_payf"),
         (pl.col("hist_n").fill_null(0) >= 3).alias("known"),
-        (pl.col("w") / (pl.col("w").sum().over("mint") + 1e-9)).alias("share"),
+        (buyer_w / (buyer_w.sum().over("mint") + 1e-9)).alias("share"),
     )
     feats = wall.group_by("mint").agg(
         pl.col("hist_n").max().alias("rep_wallet_n_max"),

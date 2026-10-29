@@ -123,3 +123,101 @@ def test_decide_emits_level_on_profitable_agreement_and_skips_hopeless():
     assert out.shape == (2,)
     assert out[0] > 0
     assert out[1] == 0.0
+
+
+def test_regime_conditioned_threshold_batch_invariant_and_adaptive():
+    from qaggle.reputation import regime_conditioned_threshold
+
+    rng = np.random.default_rng(42)
+    train_scores = rng.beta(1.5, 20.0, size=5000)
+    tau_neutral = regime_conditioned_threshold(train_scores, mkt_rate_recent=0.05, mkt_rate_baseline=0.05)
+    tau_cold = regime_conditioned_threshold(train_scores, mkt_rate_recent=0.025, mkt_rate_baseline=0.05)
+    tau_hot = regime_conditioned_threshold(train_scores, mkt_rate_recent=0.10, mkt_rate_baseline=0.05)
+    assert 0.08 <= tau_cold < tau_neutral < tau_hot
+
+
+def test_propagate_burner_reputation_scores_sybil_co_buyers():
+    from qaggle.reputation import propagate_burner_reputation
+
+    tokens, edges = _cabal_frames()
+    scores = cabal_wallet_scores(tokens, edges, cutoff=10**9)
+    prop = propagate_burner_reputation(scores, edges)
+    cold_row = prop.filter(pl.col("wallet") == "cold_wallet")
+    assert cold_row.height == 1
+    assert np.isfinite(float(cold_row["learned_p5"][0]))
+    assert np.isfinite(float(cold_row["learned_ev5"][0]))
+
+
+def test_evt_gpd_tail_and_competing_risks_step_up():
+    from qaggle.ev_engine import competing_risks_step_up_tp, fit_evt_gpd_tail, gpd_tail_survival
+
+    rng = np.random.default_rng(7)
+    max_x = 1.0 + rng.pareto(a=2.2, size=2000) * 1.5
+    xi, sigma, p_u = fit_evt_gpd_tail(max_x, threshold_u=2.0)
+    assert -0.45 <= xi <= 0.85
+    assert sigma > 0.0 and 0.0 < p_u <= 1.0
+    surv = gpd_tail_survival((5.0, 7.0, 10.0, 15.0), 2.0, xi, sigma, p_u)
+    assert surv.shape == (4,)
+    assert np.all(np.diff(surv) <= 0.0)
+
+    # Strong continuation with low rug hazard steps up from 5 -> 7/10; high rug hazard stays at 5
+    p_strong = np.array([[0.35, 0.30, 0.25, 0.10], [0.35, 0.30, 0.25, 0.10]])
+    tps = competing_risks_step_up_tp(p_strong, levels=(5.0, 7.0, 10.0, 15.0), p_early_rug=np.array([0.0, 0.50]))
+    assert tps[0] >= 7.0
+    assert tps[1] == 5.0
+
+
+def test_joint_platt_monotonic_and_scrc_i_seed_and_pac_gates():
+    from qaggle.ev_engine import (
+        apply_platt_monotonic,
+        calibrate_scrc_i_pac_threshold,
+        estimate_competing_risks_hazards,
+        fit_platt_monotonic,
+        scrc_i_seed_gate,
+    )
+
+    rng = np.random.default_rng(101)
+    n = 400
+    z = rng.normal(size=n)
+    max_x = np.exp(1.2 + 0.9 * z)
+    levels = (3.0, 5.0, 7.0, 10.0)
+    raw = np.column_stack([1.0 / (1.0 + np.exp(-(z - 0.3 * k))) for k in range(len(levels))])
+    a, b = fit_platt_monotonic(raw, max_x, levels=levels)
+    assert 0.25 <= a <= 2.50 and b.shape == (4,)
+    cal = apply_platt_monotonic(raw, a, b)
+    assert cal.shape == (n, 4)
+    assert np.all(np.diff(cal, axis=1) <= 1e-12)
+
+    # Epistemic 5-seed abstention gate
+    ok_low_var, lcb_ok = scrc_i_seed_gate(np.array([0.40, 0.42, 0.38, 0.41, 0.39]), analogue_count=20)
+    bad_high_var, _ = scrc_i_seed_gate(np.array([0.40, -0.60, 1.20, -0.50, 0.50]), analogue_count=20)
+    bad_low_n, _ = scrc_i_seed_gate(np.array([0.40, 0.42, 0.38, 0.41, 0.39]), analogue_count=10)
+    assert ok_low_var is True and lcb_ok > 0.0
+    assert bad_high_var is False
+    assert bad_low_n is False
+
+    # PAC conformal threshold calibration
+    tau_pac = calibrate_scrc_i_pac_threshold(z, max_x, tp_level=5.0, min_analogues=15)
+    assert np.isfinite(tau_pac)
+
+    # Competing-risks hazard estimator
+    feat_df = pl.DataFrame({
+        "curve_inventory_exit_share": [0.05, 0.90],
+        "curve_whale3_exit_share": [0.0, 0.95],
+        "quote_reserve_depletion_rate": [0.02, 0.80],
+        "hawkes_obi_60s": [0.60, -0.70],
+        "amm_fresh_capital_ratio": [0.85, 0.10],
+    })
+    h_rug, h_run = estimate_competing_risks_hazards(feat_df)
+    assert h_rug[1] > h_rug[0]
+    assert h_run[0] > h_run[1]
+
+
+def test_cabal_wallet_features_propagates_to_burners():
+    from qaggle.reputation import cabal_wallet_features
+
+    tokens, edges = _cabal_frames()
+    feats_prop = cabal_wallet_features(tokens, edges, propagate_burners=True)
+    assert feats_prop.height > 0
+    assert "learned_p5_weighted" in feats_prop.columns
+

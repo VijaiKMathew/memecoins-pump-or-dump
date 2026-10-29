@@ -52,7 +52,10 @@ def _build_one_day(d: str) -> tuple[str, bool]:
         return d, False
     labels = E.load_labels().filter(pl.col("day") == d).select(["mint", "mt", "max_x", "final_x"])
     test = E.day_of_mt(pl.read_csv(root / "test.csv")).filter(pl.col("day") == d).select(["mint", "mt"])
-    mt_rows = pl.concat([labels.select(["mint", "mt"]), test]).with_columns(pl.lit(0).alias("is_test"))
+    mt_rows = pl.concat([
+        labels.select(["mint", "mt"]).with_columns(pl.lit(0).alias("is_test")),
+        test.select(["mint", "mt"]).with_columns(pl.lit(1).alias("is_test")),
+    ])
     if mt_rows.height == 0:
         return d, False
     from qaggle.features import build_day
@@ -116,6 +119,9 @@ def load_dataset(use_cache: bool = True) -> pl.DataFrame:
     roster = E.build_roster(days)
     rep = pl.concat([E.reputation_for_day(roster, labels, d) for d in days])
     df = base.join(rep, on=["mint", "day"], how="left")
+    before = df.height
+    df = df.unique(subset=["mint", "mt"], keep="first", maintain_order=True)
+    print(f"dataset: deduped {before} -> {df.height} rows", flush=True)
     df.write_parquet(cache)
     print(f"dataset: built {df.shape} in {time.time()-t0:.1f}s -> {cache.name}")
     return df
@@ -200,8 +206,14 @@ def fit_predict(cls, reg, X: np.ndarray, y: np.ndarray, final: np.ndarray,
     ev = np.stack(ev_cols)
     j = ev.argmax(axis=0)
     best = ev.max(axis=0)
-    thr = float(np.quantile(best, 1.0 - quantile)) if quantile else margin
-    return np.where(best > thr, np.array(LEVELS)[j], 0.0)
+    if quantile:
+        raise ValueError(
+            "quantile thresholds are illegal here: a quantile of the evaluation day's own "
+            "scores makes one token's tp depend on which other tokens are in the day "
+            "(failure atlas F-01/F-08). Use an absolute margin, or tools/eval/wf_rep.py, "
+            "which takes the threshold from a trailing calibration slice."
+        )
+    return np.where(best > margin, np.array(LEVELS)[j], 0.0)
 
 
 def _fold_task(args_tuple):

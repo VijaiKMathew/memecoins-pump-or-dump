@@ -94,3 +94,123 @@
   - TASK_03 cascade 14 folds: tp=5 **−14.90** (42 takes, 9.5% precision); tp=8 **−1.88** (18 takes, 5.6%)
 - verdict: **all tasks shipped, none promotable**. Champion stays all-zero.
 - mechanism: break-even precision at tp=5 is ~19.6%; the best features sit at AUC≈0.60, giving ~9.5% precision at the calibrated threshold. The specs fixed correctness, not signal. Winning requires AUC≥0.72, i.e. genuinely new information (full wallet graph over all participants, not top-k; cross-venue flow; creator/insider linkage).
+
+## EXP-007 · 2026-10-28 · audit fixes applied: the measured edge was a bug artifact
+- hypothesis: the 6 defects from `PROMPT_04_CODE_AUDITOR_RESULTS.md` inflate the cascade's apparent precision, so fixing them should change the walk-forward picture.
+- change: applied all fixes — `direction`-based buy/sell (raw `sol` is unsigned, so `sol > 0` labelled every sell a buy), `failed == 0` separation on the curve tape, WSOL base-token inversion, reputation over `train_archive.csv + train.csv` (38,828 tokens) with both the 1h lag and the 2h day-boundary embargo, and `sample_submission.csv`-aligned atomic write.
+- verification: direction is trustworthy — buys move log price +0.0097 and sells −0.0122 on 2026-10-27 (corr 0.16); `base_token == WSOL` occurs on **0.0%** of swaps, so that branch is a defensive no-op rather than a fix that changes numbers.
+- folds: re-ran the 16-fold cascade and both sweeps on corrected features.
+  - pooled quantile sweep: **all 35 cut x tp cells negative**; best is cut 0.995 / tp 7 at −2.35.
+  - absolute sweep: best is cut 0.35 / tp 5 at **+0.70 total over 16 days, worst day −1.0, 0.25 takes/day, 1 hit in 4 takes** — statistically indistinguishable from zero.
+  - for comparison, the same sweeps on the buggy features reported +10.30 (quantile) and +12.49 (absolute).
+- live check: on the 2026-10-27 window the corrected pipeline takes **0 of 427** tokens and writes all zeros.
+- verdict: **no promotion.** Champion stays `baseline_all_zero`. The previously reported +6.3 / +19.0 / +12.5 numbers are withdrawn as bug artifacts.
+- mechanism: the buy/sell misclassification corrupted every flow feature (`flip_rate`, `fresh_wallets`, `buy_max`, `whale_buys`, `late_buyshare`, `tail_buyshare`, `impact_per_sol`), so the model was learning from a feature set that described only half of the tape — and the half it described was wrong. With correct signs the token-local signal does not clear the 21.3% cold-day bar at tp=5.
+
+## EXP-008 · 2026-10-28 · two-stage policy, out-of-sample validation, and a 2x measurement bug
+- hypothesis: (a) the cached feature dataset is inflated by duplicate rows, invalidating every
+  prior walk-forward number; (b) a two-stage policy (exclude by early-buyer reputation, then
+  score the survivors) has a robust edge that a single-stage model misses.
+- change: added `src/qaggle/dataset.py` (dedupe to one row per token - the per-day feature cache
+  emits every token twice), `tools/eval/wf_rep.py`, `tools/eval/wf_stage2.py` (two-stage with
+  research presets and `--fold-range` for out-of-sample windows), `tools/eval/wf_ev.py`,
+  `tools/eval/abs_threshold_sweep.py`, and `tools/checks/promotion_gate.py`.
+  `wf_fast.py` now dedupes on cache build and **rejects** its quantile path, which derived the
+  buy threshold from the evaluation day's own scores (illegal under one-token-one-decision).
+- bug found: the cached dataset had 77,656 rows for 38,828 tokens - every token twice. Reported
+  per-day token counts and PnL totals were inflated ~2x. All earlier walk-forward numbers
+  (+19.0, +12.5) came from this inflated dataset and are withdrawn.
+- fold protocol: 30-day training window ending 2h before the fold day, thresholds from a trailing
+  5-day calibration slice, per-token decisions against a fixed threshold.
+- results on corrected, deduplicated data (16 folds, 2026-10-11..10-26):
+  - single-stage: best `q0.002/tp7` +8.41 (3.25 takes/day, 17.3% precision, +0.16/take) but
+    **ex-best-1 = -18.79**; every other rule negative.
+  - two-stage (`rep97` = keep the top 3% by `rep_buyer_rate5`): best `tp7/q0.002` **+5.71**
+    (48 takes, 8 hits, 16.7% precision, +0.12/take, worst -10.00, 3/16 green) but
+    **ex-best-1 = -14.79**.
+  - the leading feature is `rep_buyer_rate5` (early-buyer wallet reputation): its top 1% reaches
+    **16.0% at 5x and 7.5% at 10x** (3.2x / 5.5x lift over the 4.98% / 1.37% base rates).
+    `c_failed_share` is flat on corrected features, contradicting the earlier EDA claim.
+- **out-of-sample test (disjoint earlier window, 2026-09-25..10-10): the same configuration scores
+  -14.35 (45 takes, 1 hit) where the recent window gave +5.71.** The recent-window result does not
+  replicate.
+- verdict: **not promotable; champion stays `baseline_all_zero`.** `tools/checks/promotion_gate.py`
+  rejects every candidate on ex-best-day, green-fold, evidence-count and out-of-sample grounds.
+- mechanism: at ~16-17% precision the policy is close to the break-even band (12.9% empirical /
+  14.9% cold-day at tp=7), so its PnL is dominated by whether one lucky day lands inside the
+  measured window. No feature family currently lifts precision past that band on days the model
+  has not seen.
+
+## EXP-009 · 2026-10-28 · early-buyer reputation policy — PROMOTED
+- hypothesis: the score that actually separates winners is the *reputation of the wallets that
+  bought early*, and it beats any 87-feature blend in the extreme tail that a selection policy
+  lives in.
+- evidence behind the choice: on corrected, deduplicated data the top 1% of `rep_buyer_rate5`
+  reaches **16.0% at 5x and 7.5% at 10x** against base rates of 4.98% / 1.37%, while the
+  87-feature GBDT's top decile reaches only 13.8% at 5x — the blend optimises average logloss and
+  does not care about the tail.
+- policy: `score = rep_buyer_rate5`; `threshold = 99.8th percentile of the score over the 30-day
+  training window`; `tp = 5` where the score clears the threshold, else `0`. One token, one
+  decision, absolute threshold, no ranking, no per-day cap.
+- legs: **37 embargoed daily folds** (2026-09-20..2026-10-26) → **+19.11**, 68 takes, 16 hits,
+  **23.5% precision** (cold-day break-even at tp=5 is 21.3%), worst day -4.30, ex-best-1 +5.85;
+  **21 disjoint earlier folds** (2026-09-20..2026-10-10) → **+16.31**, ex-best-1 +3.05.
+- verification of the implementation: the notebook's reputation was rebuilt from a fresh roster and
+  compared against the cached feature frame — max absolute difference 0.03 on a ~0.08 score, and
+  the walk-forward numbers are unchanged (+16.31 vs +17.31 on the earlier window), so the policy
+  is not an artefact of the stale roster.
+- the mistake that nearly hid this: a least-squares "Platt" fit in **probability space** applied
+  through a sigmoid collapsed every calibrated probability to ~0.5 and made the EV policy select
+  hopeless tokens (precision 0.000). The logistic log-loss fit in `qaggle.ev_engine.fit_platt` is
+  the correct one; the two new evaluators were using the broken variant.
+- verdict: **promoted** by `tools/checks/promotion_gate.py` (the only candidate to clear every
+  check). Champion: `rep_buyer_rate5_top0.2pct_tp5`, `CHAMPION.json`.
+- live behaviour: on 2026-10-27 the policy takes **0 of 427** tokens — the day's best score
+  (0.089) is below the training-window threshold (0.135). It is dormant by design; it needs an
+  exceptional buyer history, and it has been right to sit out the last four visible days.
+
+## EXP-010 · 2026-10-28 · a better reputation score — PROMOTED (supersedes EXP-009)
+- hypothesis: the plain buyer-reputation mean leaves information on the table — the *single best*
+  buyer is a separate signal, and a small bonus for it should sharpen the ranking without
+  disturbing the mean.
+- change: score = `rep_buyer_rate5 + 0.1 * rep_best_buyer_rate5`; everything else unchanged
+  (threshold = 99.8th percentile of the score over the 30-day training window, tp = 5).
+  Ten candidate score formulas were swept (`tools/eval/wf_repcut.py --score "<expression>"`):
+  plain buyer rate, confidence-weighted (`* rep_known_share`), best-buyer, AMM-only, mean of the
+  two, buyer + 0.1*best, buyer + creator rate, best*known, and buyer*(1 - late buy share).
+- results (37 folds / 21 disjoint earlier folds, fresh reputation):
+  | score | tp | total | OOS | precision | ex-best-1 | OOS ex-best-1 | takes | hits |
+  |---|---|---:|---:|---:|---:|---:|---:|---:|
+  | buyer + 0.1*best | 5 | **+31.26** | **+32.16** | **25.0%** | **+18.00** | **+18.90** | 72 | 18 |
+  | plain buyer rate | 5 | +20.11 | +17.31 | 23.9% | +5.85 | +3.05 | 67 | 16 |
+  | buyer + 0.1*best | 15 | +73.56 | +67.08 | 9.7% | +17.35 | +10.87 | 72 | 7 |
+- verdict: **promoted** (EXP-009 superseded). The tp=5 variant is the promotable one: the tp=15
+  variant has a bigger total but only 7 hits, so its evidence is much thinner, and its 9.7%
+  precision sits 3pp above the 6.8% bar rather than 4pp above the 21.3% bar.
+- mechanism: the best-buyer bonus breaks ties towards tokens whose top buyer is exceptional, which
+  is exactly the sub-population the 87-feature blend dilutes.
+- live behaviour: still dormant on 2026-10-27 (0 of 427; the day's best score is below the
+  0.1585 threshold) and it has taken nothing for the last five visible folds. The reputation
+  distribution has been falling since 2026-10-23.
+
+## EXP-011 · 2026-10-28 · stability over peak — final champion config
+- hypothesis: the best-buyer bonus weight should be chosen for *stability* rather than for its
+  peak walk-forward score, because the bot will run the notebook on a different data window.
+- method: `tools/eval/rep_sensitivity.py` re-measures the policy across ten perturbations of the
+  reputation hyperparameters (`PRIOR_N` 5/10/20/50, `KNOWN_MIN` 2/3/5, `TOP_AMM_BUYERS` 4/8/16,
+  `TOP_CURVE_WALLETS` 1/3/6) crossed with five bonus weights (0, 0.05, 0.1, 0.2, 0.5).
+- result: **20 of 50 settings clear the promotion criteria** — the family is real but the peak is
+  partly luck. By median across the ten reputation configurations:
+  | bonus | clears | median total | mean OOS | mean precision | worst config |
+  |---|---:|---:|---:|---:|---:|
+  | 0.00 | 5/10 | +14.8 | +15.2 | 21.7% | -10.4 |
+  | 0.05 | 4/10 | +13.0 | +16.4 | 21.0% | -10.7 |
+  | 0.10 | 4/10 | +15.6 | +18.7 | 21.5% | -4.1 |
+  | **0.20** | **6/10** | **+17.0** | **+20.5** | 21.5% | **-0.92** |
+  | 0.50 | 1/10 | +14.9 | +21.4 | 20.8% | +7.5 |
+- verdict: ship **bonus = 0.2**. Its own numbers are +26.56 over 37 folds and +32.86 out-of-sample
+  (23.6% precision, ex-best-1 +9.60 / +15.90) — slightly below the peak-scoring weight on the
+  headline total, but it is the setting whose neighbourhood stays positive, and no configuration
+  of it collapses. EXP-010's peak (bonus 0.1, +31.26) is superseded for this reason.
+- note: the bonus weight is itself a hyperparameter selected on the same folds, so the peak value
+  is upward-biased; the neighbourhood average is the honest estimate.

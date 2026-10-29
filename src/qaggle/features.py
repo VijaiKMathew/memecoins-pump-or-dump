@@ -155,20 +155,24 @@ DECISION_TS_REL = 60.0
 
 
 def _event_stream(pumpfun: pl.DataFrame, pumpswap: pl.DataFrame) -> pl.DataFrame:
-    """Union curve + AMM swaps into [mint, ts_rel, is_buy] events (unit arrivals)."""
+    """Union curve (failed == 0) + AMM swaps into [mint, ts_rel, is_buy, sol] events."""
     parts: list[pl.DataFrame] = []
 
     if pumpfun.height and {"mint", "ts_rel", "sol"} <= set(pumpfun.columns):
+        pf_ok = pumpfun.filter(pl.col("ts_rel") < 0)
+        if "failed" in pf_ok.columns:
+            pf_ok = pf_ok.filter(pl.col("failed") == 0)
         pf_buy = (
             pl.col("direction").cast(pl.String).fill_null("").str.to_lowercase().str.starts_with("b")
-            if "direction" in pumpfun.columns
+            if "direction" in pf_ok.columns
             else (pl.col("sol") > 0)
         )
         parts.append(
-            pumpfun.select([
+            pf_ok.select([
                 pl.col("mint").cast(pl.String),
                 pl.col("ts_rel").cast(pl.Float64),
                 pf_buy.cast(pl.Float64).alias("is_buy"),
+                pl.col("sol").cast(pl.Float64).abs().alias("sol"),
             ])
         )
 
@@ -186,6 +190,7 @@ def _event_stream(pumpfun: pl.DataFrame, pumpswap: pl.DataFrame) -> pl.DataFrame
                 pl.col("mint").cast(pl.String),
                 pl.col("ts_rel").cast(pl.Float64),
                 ps_buy.cast(pl.Float64).alias("is_buy"),
+                pl.col("sol").cast(pl.Float64).abs().alias("sol"),
             ])
         )
 
@@ -206,8 +211,9 @@ def hawkes_feats(pumpfun: pl.DataFrame, pumpswap: pl.DataFrame) -> pl.DataFrame:
     (ts_rel = 60) is ``sum_j exp(-beta * (60 - ts_rel_j))``. Potentials are the
     unit-arrival branching excitations, computed with one cumulative sum over the
     time-sorted event stream (no per-row Python loop). Derived columns:
-    ``hawkes_obi_60s`` (slow-beta buy/sell order-flow imbalance) and
-    ``burstiness_B`` (Goh-Barabasi inter-arrival burstiness, clipped to [-1, 1]).
+    ``hawkes_obi_60s`` (slow-beta buy/sell order-flow imbalance),
+    ``burstiness_B`` (Goh-Barabasi inter-arrival burstiness, clipped to [-1, 1]),
+    and ``hawkes_whale_to_retail_excite`` (whale-to-retail cross-excitation ratio).
     """
     ev = _event_stream(pumpfun, pumpswap)
     if ev.height == 0:
@@ -217,6 +223,8 @@ def hawkes_feats(pumpfun: pl.DataFrame, pumpswap: pl.DataFrame) -> pl.DataFrame:
     ev = ev.with_columns(
         (pl.col("ts_rel") - DECISION_TS_REL).alias("_lag"),
         pl.col("ts_rel").diff().over("mint").alias("_dt"),
+        ((pl.col("is_buy") > 0.5) & (pl.col("sol") >= 2.0)).cast(pl.Float64).alias("_is_whale_buy"),
+        ((pl.col("is_buy") > 0.5) & (pl.col("sol") < 2.0)).cast(pl.Float64).alias("_is_retail_buy"),
     )
 
     for beta in HAWKES_BETAS:
@@ -227,11 +235,20 @@ def hawkes_feats(pumpfun: pl.DataFrame, pumpswap: pl.DataFrame) -> pl.DataFrame:
             (decay * (1.0 - pl.col("is_buy"))).cum_sum().over("mint").alias(f"_sell_{tag}"),
         )
 
+    decay_fast = (pl.col("_lag") * 0.15).exp()
+    ev = ev.with_columns(
+        (decay_fast * pl.col("_is_whale_buy")).cum_sum().over("mint").shift(1).fill_null(0.0).alias("_whale_pot_pre"),
+    )
+
     last = ev.group_by("mint", maintain_order=True).agg(
         *[pl.col(f"_{side}_{str(b).replace('.', '_')}").last().alias(f"hawkes_{side}_{str(b).replace('.', '_')}")
           for b in HAWKES_BETAS for side in ("buy", "sell")],
         pl.col("_dt").mean().alias("_dt_mean"),
         pl.col("_dt").std().alias("_dt_std"),
+        (
+            (pl.col("_whale_pot_pre") * pl.col("_is_retail_buy")).sum()
+            / (pl.col("_is_retail_buy").sum() + 1.0)
+        ).alias("hawkes_whale_to_retail_excite"),
     )
 
     slow_buy = pl.col("hawkes_buy_0_05")
@@ -308,12 +325,25 @@ def position_and_physics_feats(pumpfun: pl.DataFrame, pumpswap: pl.DataFrame) ->
         ).alias("curve_whale3_exit_share"),
     )
 
+    fresh_cap = (
+        a_wal.join(c_wal.select(["mint", "wallet", "curve_held_tok"]), on=["mint", "wallet"], how="left")
+        .group_by("mint")
+        .agg(
+            (
+                pl.when(pl.col("curve_held_tok").is_null()).then(pl.col("amm_buy_sol")).otherwise(0.0).sum()
+                / (pl.col("amm_buy_sol").sum() + 1e-9)
+            ).alias("amm_fresh_capital_ratio")
+        )
+    )
+    inv = inv.join(fresh_cap, on="mint", how="left")
+
     q_res = "pool_quote_token_reserves_after"
     b_res = "pool_base_token_reserves_after"
     if {q_res, b_res} <= set(amm.columns):
         amm_p = amm.with_columns(a_is_buy.alias("is_buy")).sort(["mint", "ts_rel"], maintain_order=True)
         aggs = [
             (pl.col(q_res).last() / 1e9).alias("_pool_sol"),
+            (pl.col(q_res).max() / 1e9).alias("_pool_sol_max"),
             (
                 pl.when(pl.col("is_buy")).then(pl.col("sol").abs()).otherwise(0.0).sum()
                 - pl.when(~pl.col("is_buy")).then(pl.col("sol").abs()).otherwise(0.0).sum()
@@ -329,13 +359,14 @@ def position_and_physics_feats(pumpfun: pl.DataFrame, pumpswap: pl.DataFrame) ->
             )
         physics = amm_p.group_by("mint", maintain_order=True).agg(aggs)
         rate = pl.col("_net_sol").clip(lower_bound=0.0) / (pl.col("_t_end").clip(1.0, DECISION_TS_REL) + 1e-9)
+        delta_sol_5x = pl.col("_pool_sol") * (5.0 ** 0.5 - 1.0)
         physics = physics.with_columns(
-            (pl.col("_pool_sol") * (5.0 ** 0.5 - 1.0)).alias("pool_sol_needed_5x"),
-            (
-                (pl.col("_pool_sol") * (5.0 ** 0.5 - 1.0)) / (rate + 1e-9)
-            ).clip(upper_bound=86400.0).alias("ballistic_eta_5x"),
+            delta_sol_5x.alias("pool_sol_needed_5x"),
+            (delta_sol_5x / (rate + 1e-9)).clip(upper_bound=86400.0).alias("ballistic_eta_5x"),
+            (pl.col("_net_sol").clip(lower_bound=0.0) / (delta_sol_5x + 1e-9)).alias("ballistic_arrival_ratio_5x"),
+            (1.0 - pl.col("_pool_sol") / (pl.col("_pool_sol_max") + 1e-9)).clip(0.0, 1.0).alias("quote_reserve_depletion_rate"),
         )
-        physics = physics.drop(["_pool_sol", "_net_sol", "_t_end"])
+        physics = physics.drop(["_pool_sol", "_pool_sol_max", "_net_sol", "_t_end"])
         inv = inv.join(physics, on="mint", how="left")
     return inv
 

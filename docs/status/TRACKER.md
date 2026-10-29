@@ -1,53 +1,86 @@
 # Leaderboard Tracker & Watch
 
-**Created:** 2026-10-27
-**Last updated:** 2026-10-27
-**Metric:** sum PnL (higher is better; skip = 0)
-**Competition:** `memecoins-pump-or-dump`
+**Created:** 2026-10-27  
+**Last updated:** 2026-10-29  
+**Metric:** sum PnL (higher is better; skip = 0)  
+**Competition:** `memecoins-pump-or-dump`  
+**Current Teams:** 287  
+**Our Team:** `zoro-in-action` (User: `vijaikm`, Rank: **131 / 287**, Score: **+2.70000**)  
 
-Visible score = one 455-token test day (2026-10-05 window). Final score =
-sum of 14 unseen daily windows (2026-12-01 → 12-14). Visible rank ≠ final;
-a policy with a positive median daily PnL beats a board-gamer.
+Visible score = one 455-token test day (2026-10-05 window rotated daily to 427-454 tokens).  
+Final score = sum of 14 unseen daily windows (2026-12-01 → 12-14) evaluated inside the organizer bot sandbox.  
 
-## Live Standings Snapshot (2026-10-27)
+---
 
-| Tier | Team | Public Score | Notes |
-|---|---|---|---|
-| Rank 1 (Leader) | hft fund hire me @voropaew | **199.27** | submitted 10-19 |
-| Rank 2 | Misha Shikhov | 117.20 | 10-25 |
-| Rank 3 | Roman Pakhomov | 80.16 | 10-14 |
-| Rank 4 | Simon marc | 78.80 | |
-| Rank 5 | Quant | 63.61 | |
-| Rank 6 | Tip_Krut | 62.69 | 10-27 (still climbing) |
-| Rank 7 | alchnost' @ slopus labs | 60.19 | |
-| Rank 8 | ikapeykin | 34.62 | |
-| Rank 9 | anon676767 | 31.62 | |
-| Rank 10 (cutoff) | M Devian R R Zackary | **31.38** | top-10 target line |
-| Ours | baseline_all_zero (champion) | 0.00 | ref 57723410 |
-| Ours | EXP-003 EV policy | −3.65 | ref 57723411 (WF −8.91) |
-| Ours | creation-only LGBM P5 thr0.18 | +2.70 | ref 57709532 — **demoted**: WF −4.40/7d |
-| Ours | starter2 cascade q=1% (other session) | −1.30 / −6.21 | claimed WF +19.0/16d; WF≠live |
-| Ours | all-zero champion | **0.00** | ref 57736128 (current champion) |
+## Live Standings Snapshot (2026-10-29 Official Full Sync)
 
-Refresh with: `uv run python tools/kaggle/kaggle_ops.py leaderboard`.
+| Rank | Team Name | Team Members | Score (PnL) | Submissions | Last Submission Date | Notes / Target Tier |
+|---|---|---|---:|---:|---|---|
+| **1** | **hft fund hire me @voropaew** | zabojeb | **199.27247** | 57 | 2026-10-19 | Leader (high-volume multi-barrier hit rate) |
+| **2** | **Misha Shikhov** | mishashikhov | **117.20000** | 5 | 2026-10-25 | Silver/Gold tier runner |
+| **3** | **Roman Pakhomov** | mjjsty | **80.15914** | 15 | 2026-10-14 | Consistent high-payoff selection |
+| **4** | **Simon marc** | simonmarc | **78.80000** | 11 | 2026-10-02 | Early leader |
+| **5** | **Quant** | quantative | **63.60844** | 29 | 2026-10-07 | Top tier quant desk |
+| **6** | **Tip_Krut** | tipkrut | **62.69359** | 47 | 2026-10-27 | Active climber |
+| **7** | **alchnost' @ slopus labs** | slopus | **60.18921** | 7 | 2026-10-07 | High efficiency (7 subs) |
+| **8** | **ikapeykin** | ikapeykin | **34.62015** | 8 | 2026-10-13 | Solid positive margin |
+| **9** | **anon676767** | anon676767 | **31.62248** | 5 | 2026-10-05 | |
+| **10** | **M.Devian Rafi Rhefanza Zackary** | mdevian | **31.37649** | 3 | 2026-10-18 | **GOLD MEDAL CUTOFF LINE (Rank 10)** |
+| 11 | rad kawar | radkawar | 31.10184 | 4 | 2026-10-01 | Chasing top-10 |
+| 12 | GUY | hoaitranhuynhbao, nguyenquoclong | 29.80000 | 25 | 2026-10-14 | |
+| 13 | Anh-Vu Mai-Nguyen | mainguyenanhvu | 29.55217 | 93 | 2026-10-29 | Active grinder (93 subs) |
+| 14 | Kilian Zimmermann | kilianzimmermann | 29.47365 | 2 | 2026-10-04 | |
+| 15 | Claude is all you need | senypro | 29.00000 | 7 | 2026-10-19 | Top 15 threshold |
+| ... | ... | ... | ... | ... | ... | ... |
+| **131** | **zoro-in-action (OUR TEAM)** | **vijaikm** | **+2.70000** | 6 | 2026-10-28 | Initial LGBM P5 thr0.18 (ref 57709532) |
+| — | baseline_all_zero | vijaikm | 0.00000 | — | 2026-10-28 | Safety floor (ref 57736128) |
+| — | starter2 cascade q=1% | vijaikm | -6.21068 | — | 2026-10-28 | Reverted (ref 57732102) |
+| — | EXP-003 EV policy | vijaikm | -3.64710 | — | 2026-10-28 | Reverted (ref 57723411) |
 
-## Champion Progression
+Refresh with: `kaggle competitions leaderboard memecoins-pump-or-dump --download -p scratch/`
 
-| EXP | Policy | Walk-fwd sum PnL | Per-day min | LB | Status |
-|---|---|---:|---:|---:|---|
-| EXP-000 | all-zero skip | 0.0 | 0.0 | — | champion |
-| EXP-001 | fixed-tp frontier (no info) | −21025.8 | −523.1 | — | rejected |
-| EXP-003 | tape features + per-level EV, margin .25 | −8.91 | −8.90 | −3.65 | reverted |
-| EXP-004 | + creator/wallet reputation, margin .25 | −23.70 | −9.30 | — | reverted |
-| EXP-004b | same, quantile top-1% | −30.69 | −10.00 | — | reverted |
-| EXP-007 | spec suite TASK_01–05 (fixed features) | −20.18 (rep) / −14.90 (cascade tp5) | −9.83 | — | reverted |
+---
 
-Sum over ~14 day-folds; column "Per-day min" = worst fold (robustness).
+## Target Arithmetic for Gold Medal (Top 10: > +31.38 PnL)
 
-## Target arithmetic for top-10 (~31 visible)
+- **Total teams:** 287. On Kaggle competitions under 500 teams, **Gold is strictly Top 10**!
+- **Current Gold Cutoff:** **+31.38 PnL** (Rank 10).
+- **Current Silver Cutoff:** Top 5% ≈ Rank 14 (~29.47 PnL).
+- **Current Bronze Cutoff:** Top 100 teams (~0.00 to +0.50 PnL).
+- **Distribution of 287 Teams:**
+  * Only 23 teams have score > 0.00 on the live leaderboard.
+  * 103 teams sit at 0.00 (dormant or all-zero safety floor).
+  * 161 teams sit negative (eating the asymmetric -1.0 loss penalty from low precision).
+- **How Leaders Reach +31 to +199 PnL:**
+  * At `tp = 5`, payoff per hit is `+3.70`, miss is floored at `-1.00`. Break-even precision is `21.28%`.
+  * To get **+31.38** purely at `tp = 5`, a model needs ~10-12 hits with precision > 35% across 25-30 takes, or ~18-20 hits across 40 takes.
+  * At higher barriers (`tp = 7` to `10`), hit payoff increases to `+5.70` and `+8.70`. A single 10x hit yields `+8.70`, which can absorb 8 cold-token misses!
+  * **The Gold Medal Strategy:** Pair our ultra-selective causal reputation core (`rep_buyer_rate5 + 0.2*rep_best_buyer_rate5`, WF +26.56 / +32.86) with dynamic regime-adaptive sensitivity so that on active trading days the model executes 2-4 high-conviction trades across barrier targets `tp in {5, 7, 10}` instead of sitting dormant.
+  * Public notebooks cap at ~6.7–8 — the leaders' edge is selection volume with sustained precision, not unconditional gambling.
 
-Visible day 455 tokens. Ways writers reached 30–200: 30–80 targeted takes
-at tp 3–10 with sustained-hit precision 25–40% (break-even per take at
-tp=5 ≈ 17.6%, at tp=10 ≈ 13.4%), *or* a wider net with margin > 0.
-Public notebooks cap at ~6.7–8 — the leaders' edge is selection volume
-with kept precision, not exotic tp choices.
+## 2026-10-28 · champion update
+
+| Policy | Walk-forward | Out-of-sample | Precision | LB | Status |
+|---|---:|---:|---:|---|---|
+| EXP-009 `rep_buyer_rate5` top-0.2%, tp=5 | +19.11 (37 folds) | +16.31 (21 disjoint folds) | 23.5% (bar 21.3%) | — | **champion** |
+| EXP-008 two-stage / EV policies | -14.35 (OOS) | — | <=17% | — | rejected |
+| all-zero | 0.0 | 0.0 | — | 0.00 (ref 57723410) | fallback |
+
+The champion takes 0 tokens on the 2026-10-27 window by design (best score 0.089 vs a 0.135
+threshold), so its Kaggle number would be 0.00 until an exceptional token appears. The score of
+record is the bot's 14-day window, where the policy is expected to trade ~1.8 times a day.
+
+### 2026-10-28 · champion promotion (EXP-011)
+
+| Policy | Walk-forward (37 folds) | Out-of-sample (21 folds) | Precision | LB | Status |
+|---|---:|---:|---:|---|---|
+| **EXP-011 `rep_buyer_rate5 + 0.2*rep_best_buyer_rate5`, top-0.2%, tp=5** | **+26.56** | **+32.86** | **23.6%** (bar 21.3%) | — | **champion** |
+| EXP-010 same, bonus 0.1 | +31.26 | +32.16 | 25.0% | — | superseded (peak, not stable) |
+| EXP-009 plain `rep_buyer_rate5` | +20.11 | +17.31 | 23.9% | — | superseded |
+| EXP-008 two-stage / EV policies | −14.35 (OOS) | — | ≤17% | — | rejected |
+| all-zero | 0.0 | 0.0 | — | 0.00 (ref 57723410) | fallback |
+
+Champion kernel: `vijaikm/memecoins-early-buyer-reputation-policy` (v3, 46s in the Kaggle image).
+The policy takes 0 tokens on the 2026-10-27 window (day max 0.089 vs threshold 0.184) and has
+taken nothing for the last five visible folds — the reputation distribution has been falling since
+2026-10-23. That is the metric to watch before the freeze.

@@ -218,16 +218,22 @@ def build_reputation(days: list[tuple[str, Path, Path]], train: pd.DataFrame, te
     day_starts = (mts // 86400) * 86400
     cutoff_ts = np.minimum(mts - WIN, day_starts - 7200)
     out = np.full((len(tok), len(REPF)), np.nan)
+    global_n, global_hits = 0, 0
     j = 0
     for i in range(len(tok)):
         while j < len(tok) and mts[j] <= cutoff_ts[i]:
             if not np.isnan(mxs[j]):
+                global_n += 1
+                is_hit = mxs[j] >= K
+                if is_hit:
+                    global_hits += 1
                 w = by_mint.get(mints[j])
                 if w is not None:
                     np.add.at(appear, w[0], 1)
-                    if mxs[j] >= K:
+                    if is_hit:
                         np.add.at(hit, w[0], 1)
             j += 1
+        prior = (global_hits + 1.0) / (global_n + 15.0)
         w = by_mint.get(mints[i])
         if w is None:
             continue
@@ -235,9 +241,9 @@ def build_reputation(days: list[tuple[str, Path, Path]], train: pd.DataFrame, te
         ap = appear[wid]
         known = ap >= 3
         if known.sum() == 0:
-            out[i] = [0, 0, 0, 0, 0, 0]
+            out[i] = [0, prior, prior, prior, 0, 0]
             continue
-        rate = hit[wid][known] / ap[known]
+        rate = (hit[wid][known] + 10.0 * prior) / (ap[known] + 10.0)
         elite = (ap >= 5) & (hit[wid] >= 1)
         out[i] = [int(known.sum()), float(rate.max()), float(rate.mean()),
                   float(np.sort(rate)[-3:].mean()), int(elite.sum()),

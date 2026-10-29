@@ -103,18 +103,22 @@ def position_and_physics_feats(pumpfun: pl.DataFrame, pumpswap: pl.DataFrame) ->
     return inv
 ```
 
-### Step 2: Add PPMI Spectral Cabal Embeddings (`learned_wallet_scores`) to `src/qaggle/reputation.py`
+### Step 2: Add PPMI Spectral Cabal Embeddings (`cabal_wallet_scores`) & 1-Hop Burner Propagation (`propagate_burner_reputation`) to `src/qaggle/reputation.py`
 
-In `src/qaggle/reputation.py`, add `compute_ppmi_wallet_student(...)` using `scipy.sparse.coo_matrix` and `sklearn.decomposition.TruncatedSVD(n_components=16, n_iter=4, random_state=2026)` over resolved tokens (`mt_j <= day_start - 7200`), fitting an `LGBMRegressor` on wallets with `count >= 8` and predicting `learned_p5` and `learned_ev5` for all active wallets.
+In `src/qaggle/reputation.py`:
+1. Implement `cabal_wallet_scores(tokens_df, edges_df, cutoff, ...)` using `scipy.sparse.coo_matrix` and `sklearn.decomposition.TruncatedSVD(n_components=16, n_iter=4, random_state=2026)` over resolved tokens (`mt_j <= cutoff`), fitting an `LGBMRegressor` on warm wallets (`n >= 8`) to predict `learned_p5` and `learned_ev5`.
+2. Implement `propagate_burner_reputation(scores_df, edges_df, prior_alpha=5.0)` to propagate warm cabal scores across 1-hop co-buy edges to cold/burner Sybil wallets (`n < 8`), and wire it into `cabal_wallet_features(..., propagate_burners=True)`.
+3. Implement `regime_conditioned_threshold(train_scores, mkt_rate_recent, mkt_rate_baseline, ...)` to scale the 30-day base quantile threshold by the causal regime ratio $(R_{24h}/R_{30d})^\gamma \in [0.85, 1.15]$ floored at `0.08` (`F-26` fix).
 
-### Step 3: Create `src/qaggle/ev_engine.py`
+### Step 3: Create `src/qaggle/ev_engine.py` (Dual-Estimator SCRC-I + EVT GPD Tail + Competing-Risks Step-Up)
 
 Implement the Dual-Estimator Multi-Level EV engine over `LEVELS = (3.0, 4.0, 5.0, 7.0, 10.0)` with:
-1. Out-of-time regularized Platt calibration (`scipy.optimize.minimize(..., method="L-BFGS-B")` with penalty $40(a - 1)^2 + 20\sum b_L^2$).
+1. Out-of-time regularized Platt calibration (`fit_platt` and joint `fit_platt_monotonic` / `apply_platt_monotonic` using `scipy.optimize.minimize(..., method="L-BFGS-B")` with penalty $40(a - 1)^2 + 20\sum b_L^2$, fixing `F-23`).
 2. Cumulative minimum monotonicity projection `np.minimum.accumulate(p, axis=1)`.
 3. Conditional miss-recovery regressor clipped to `[-1.0, -0.50]`.
 4. Direct payoff regressor critic (`EV_direct`).
-5. `SCRC-I` cohort admission guard requiring $\ge 20$ resolved calibration analogues and positive shrunk PnL before emitting `tp > 0`.
+5. `SCRC-I` cohort admission guard (`scrci_gate`, `scrc_i_seed_gate`, `calibrate_scrc_i_pac_threshold`) requiring $\ge 15\text{--}20$ resolved calibration analogues, positive 5-seed epistemic LCB ($\text{EV}_{\text{mean}} - \lambda \sigma_{\text{seed}} > \tau^*$), and finite-sample PAC false-positive control before emitting `tp > 0`.
+6. Extreme Value Theory (EVT) Peaks-Over-Threshold Generalized Pareto (`GPD`) tail survival (`fit_evt_gpd_tail`, `gpd_tail_survival`) and Competing-Risks Multi-Barrier Step-Up (`estimate_competing_risks_hazards`, `competing_risks_step_up_tp`) for $tp \in \{5, 7, 10, 15\}$.
 
 ---
 
@@ -148,7 +152,8 @@ ps = pl.DataFrame({
 inv = position_and_physics_feats(pf, ps)
 assert abs(inv['curve_inventory_exit_share'][0] - 0.5) < 1e-5
 assert abs(inv['curve_whale3_exit_share'][0] - 0.5) < 1e-5
-print('Cross-venue inventory exit test PASSED!')
+assert abs(inv['amm_fresh_capital_ratio'][0] - 1.0) < 1e-5
+print('Cross-venue inventory exit & fresh capital test PASSED!')
 "
 ```
 

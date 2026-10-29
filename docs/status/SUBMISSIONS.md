@@ -8,6 +8,7 @@ Note: scoring happens on the Telegram bot pipeline; 5 *failed* attempts/day
 is the enforced limit (discussion 743975). Log every CSV promoted to
 `submissions/` with its walk-forward table reference in EXPERIMENTS.md.
 
+| 2026-10-29 | `sample_submission.csv` via Telegram `/link` | ref 57759508 (code: 5767115) | pass | — | **57759508 LB 0.000** | Handshake verified: linked as `vijaikm`. Bot v1 trial score: +0.0000 |
 | 2026-10-28 | `scratch/submission_baseline.csv` | champion all-zero | pass | — | **57723410 LB 0.000** | champion submission |
 | 2026-10-28 | `scratch/submission_exp003.csv` | EXP-003 EV policy | pass | −8.91 (6 folds) | **57723411 LB −3.647** | reverted; WF sign matched LB |
 | 2026-10-27 | `scratch/submission_initial.csv` | creation-only LGBM P5 thr0.18 (other session) | pass | — | **57709532 LB +2.700** | best repo submission so far |
@@ -18,3 +19,5 @@ is the enforced limit (discussion 743975). Log every CSV promoted to
 | 2026-10-28 | `scratch/submission_baseline.csv` | all-zero (re-promoted after WF demotion) | pass | 0.0 | **57736128 LB 0.000** | champion |
 | 2026-10-28 | `submissions/submission_starter2*.csv` | starter2 cascade q=1% (other session) | pass | +19.0/16d (claimed) | 57725383 LB −1.300 / 57732102 LB −6.211 | not promoted: WF≠live |
 | 2026-10-28 | `scratch/submission_starter1.csv` | starter1 counts tp=5 | pass | −4.40/7d | — | not submitted |
+| 2026-10-28 | `submissions/submission_rep_policy_2026-10-27.csv` | EXP-009 reputation policy (tp=5, abs cut 99.8th pct) | check_submission + check_pitfalls pass | +19.11 (37 folds), OOS +16.31 | not submitted (daily limit 5/5 used; policy takes 0 tokens on the 10-27 window) | champion artifact |
+| 2026-10-28 | `submissions/submission_rep_policy_final.csv` | EXP-011 champion: rep_buyer_rate5 + 0.2*rep_best_buyer_rate5, tp=5, abs cut 99.8th pct | check_submission + check_pitfalls pass | +26.56 (37 folds), OOS +32.86 | pending (5/5 daily quota used; policy takes 0 tokens on the 10-27 window) | champion artifact, kernel v3 published |

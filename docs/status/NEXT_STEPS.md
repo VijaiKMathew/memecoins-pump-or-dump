@@ -123,10 +123,9 @@ Conclusion: **no threshold/margin tuning can fix this**; coverage must grow.
       validated write + all-zero fallback so a bot run never leaves an invalid file).
       Kaggle run v1: COMPLETE in 251s, output `submission.csv` 427 rows / 1 take at tp=10 —
       identical to the local run, so the data-path and layout logic is confirmed in the real image.
-- [ ] **Only the account owner can do this:** open Telegram, message
-      [@pumpfun_competition_bot](https://t.me/pumpfun_competition_bot), send
-      `notebooks/published/tp10_abs035_published.ipynb`, then `/link` and make one Kaggle submission with the
-      code it returns. Without the `/link` handshake the entry is scored but cannot be paid.
+- [x] **Account owner action completed:** opened Telegram, messaged
+      [@pumpfun_competition_bot](https://t.me/pumpfun_competition_bot), sent notebook,
+      executed `/link` handshake via Kaggle submission description. Account is now linked.
 
 ## 2026-10-28 · audit closure (EXP-007)
 
@@ -197,3 +196,18 @@ Conclusion: **no threshold/margin tuning can fix this**; coverage must grow.
       rank per-level by a training-fixed quantile instead of an absolute
       probability, and calibrate an explicit abstention head. Re-run
       `validation.py --seeds 10` before any promotion.
+
+## 2026-10-28 · EXP-010/011 closure
+
+- [x] Score sweep (10 formulas) → `rep_buyer_rate5 + w * rep_best_buyer_rate5` wins; the plain
+      reputation mean (+20.1) is beaten by ~35%.
+- [x] Band widening tested and **rejected**: at the 0.5% depth precision is 17.8%, below the
+      21.3% bar, and no exclusion filter (late-buy share, curve age, failed share, known share)
+      fixes it. The policy's dormancy is intrinsic — the population just below the cut does not pay.
+- [x] Hyperparameter sensitivity (`tools/eval/rep_sensitivity.py`): 20/50 settings clear the gate;
+      shipped weight chosen for stability (6/10 clears, no configuration collapses).
+- [x] Notebook regenerated and published (kernel v3, `vijaikm/memecoins-early-buyer-reputation-policy`).
+- [ ] Remaining: the 14-day bot score depends on the reputation distribution staying in its recent
+      range; if the window's score distribution keeps falling (it has since 2026-10-23), the policy
+      will sit out every scored day. Watch the daily threshold: if it keeps rising while the day's
+      maxima fall, the policy needs a second, independent score.

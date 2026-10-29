@@ -211,7 +211,13 @@ In `tools/eval/experiments/exp004_rep.py`:
 1. In `build_roster(days)`:
    - Read `"direction"` and `"base_token"` from `day_{d}_pumpswap_all_swaps.parquet`, compute `is_buy` with WSOL inversion, and filter `.filter((pl.col("ts_rel") >= 0) & (pl.col("ts_rel") <= 60) & pl.col("is_buy"))`.
    - Read `"direction"` and `"failed"` from `day_{d}_pumpfun_all_swaps.parquet`, and filter `.filter((pl.col("ts_rel") < 0) & (pl.col("failed") == 0) & pl.col("direction").cast(pl.String).str.to_lowercase().str.starts_with("b"))`.
-2. In `build_base(days)` (lines 183–187), fix the `is_test` flag so test rows get `is_test = 1`:
+2. In `reputation_for_day(roster, labels, d)` (`F-25` fix):
+   - Normalize `share` strictly over non-creator buyers so the creator row's `w = 1e9` sentinel weight does not collapse `rep_wshare_rate5` to zero:
+   ```python
+   buyer_w = pl.when(pl.col("role") != "creator").then(pl.col("w")).otherwise(0.0)
+   (buyer_w / (buyer_w.sum().over("mint") + 1e-9)).alias("share")
+   ```
+3. In `build_base(days)`, fix the `is_test` flag so test rows get `is_test = 1`:
    ```python
    tr = labels.filter(pl.col("day") == d).select(["mint", "mt", "max_x", "final_x"])
    te = test.filter(pl.col("day") == d).select(["mint", "mt"])
@@ -220,7 +226,7 @@ In `tools/eval/experiments/exp004_rep.py`:
        te.select(["mint", "mt"]).with_columns(pl.lit(1).alias("is_test")),
    ])
    ```
-3. Add `"_curve_last_ts"` to `NON_FEATURES` on line 198 as an extra safeguard.
+4. Add `"_curve_last_ts"` to `NON_FEATURES` as an extra safeguard.
 
 ---
 
