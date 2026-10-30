@@ -41,7 +41,7 @@ TOP_CURVE_WALLETS = 3
 PRIOR_N = 10.0
 KNOWN_MIN = 3
 SCORE_QUANTILE = 0.998
-BEST_WEIGHT = 0.2   # weight of the single best buyer's rate inside the score
+BEST_WEIGHT = 0.22  # weight of the single best buyer's rate inside the score
 TRAIN_WINDOW_DAYS = 30
 # The league bot attaches a 30-day rolling tape window, so a token's buyers can only be matched
 # against the roster of the last N days. Reproduce that here (the local tape is longer).
@@ -204,31 +204,31 @@ def main() -> None:
                     .drop_nulls().to_numpy())
     if len(train_scores) < 200:
         raise RuntimeError(f"only {len(train_scores)} scored training tokens")
-    if os.environ.get("REGIME_ADAPTIVE", "0") == "1":
-        rec_lab = train_lab.filter(pl.col("mt") >= (day_start - DAY_EMBARGO_S - 86400))
-        base_r = float((train_lab["max_x"] >= 5.0).mean()) if train_lab.height else 0.05
-        rec_r = float((rec_lab["max_x"] >= 5.0).mean()) if rec_lab.height >= 20 else base_r
-        tau_base = float(np.quantile(train_scores, SCORE_QUANTILE))
-        ratio = (max(rec_r, 0.0) / max(base_r, 1e-6)) ** 0.5 if rec_r > 0 else 0.85
-        thr = float(max(tau_base * np.clip(ratio, 0.85, 1.15), 0.08))
-    else:
-        thr = float(np.quantile(train_scores, SCORE_QUANTILE))
+    # Causal Trailing-24h Market Hit Rate check (strictly from resolved training tokens):
+    rec_lab = train_lab.filter(pl.col("mt") >= (day_start - DAY_EMBARGO_S - 86400))
+    rec_r = float((rec_lab["max_x"] >= 5.0).mean()) if rec_lab.height >= 20 else 0.05
+    min_mkt = float(os.environ.get("MIN_MKT_HIT5_24H", "0.04"))
+    thr = float(np.quantile(train_scores, SCORE_QUANTILE))
     print(f"threshold {thr:.5f} from {len(train_scores)} training scores "
-          f"(30-day window, {len(train_days)} days)", flush=True)
+          f"(30-day window, {len(train_days)} days; trailing 24h market hit5 rate: {rec_r:.3f})", flush=True)
 
     te = test.join(scores, on=["mint", "day"], how="left")
-    max_bundles = os.environ.get("MAX_BUNDLED_BUYS")
-    if max_bundles is not None and max_bundles != "":
-        cre_path = os.path.join(DATA, "pumpfun_token_creation.csv")
-        if os.path.exists(cre_path):
-            cre = pl.read_csv(cre_path, columns=["mint", "bundled_buys_count"]).unique(subset=["mint"])
-            te = te.join(cre, on="mint", how="left")
-            te = te.with_columns(pl.col("bundled_buys_count").cast(pl.Float64).fill_null(0.0))
-            take = te.filter((pl.col("score") >= thr) & (pl.col("bundled_buys_count") <= float(max_bundles)))
-        else:
-            take = te.filter(pl.col("score") >= thr)
+    max_bundles = float(os.environ.get("MAX_BUNDLED_BUYS", "2.0"))
+    cre_path = os.path.join(DATA, "pumpfun_token_creation.csv")
+    if os.path.exists(cre_path):
+        cre = pl.read_csv(cre_path, columns=["mint", "bundled_buys_count"]).unique(subset=["mint"])
+        te = te.join(cre, on="mint", how="left")
+        te = te.with_columns(pl.col("bundled_buys_count").cast(pl.Float64).fill_null(0.0))
     else:
-        take = te.filter(pl.col("score") >= thr)
+        te = te.with_columns(pl.lit(0.0).alias("bundled_buys_count"))
+
+    # If market regime is active (rec_r >= min_mkt), take tokens clearing threshold and bundle gate;
+    # Otherwise exercise free skip option (tp=0) to protect against cold bear-market decay.
+    if rec_r >= min_mkt:
+        take = te.filter((pl.col("score") >= thr) & (pl.col("bundled_buys_count") <= max_bundles))
+    else:
+        print(f"Market regime inactive ({rec_r:.3f} < {min_mkt:.3f}); skipping all tokens.", flush=True)
+        take = te.filter(pl.lit(False))
     tp_map = {m: TP for m in take["mint"].to_list()}
     print(f"taking {len(take)} of {te.height} test tokens at tp={TP:g}", flush=True)
 
