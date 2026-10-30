@@ -16,7 +16,7 @@ import numpy as np
 import pandas as pd
 
 from tools.eval.starter2_features import EMBARGO, WIN, build_frames, day_list, pnl
-from tools.eval.starter2_model import LGB, SEEDS, HOLD
+from tools.eval.starter2_model import HOLD, LGB, SEEDS
 
 QS = (0.75, 1.0, 1.5, 2.0)
 TPS = (4.0, 5.0, 6.0, 8.0)
@@ -39,7 +39,7 @@ def cascade(cols_, k, kill=1.5):
 
 def main() -> int:
     days_avail = day_list()
-    TR, TE, FE, ALL = build_frames(days_avail)
+    TR, _, _, ALL = build_frames(days_avail)
     days = sorted(TR.day.unique())
     START = max(10, len(days) - 16)
     rows = []
@@ -61,8 +61,8 @@ def main() -> int:
                 buy = p >= thr[q]
                 tp = np.where(buy, k, 0.0)
                 s = pnl(tp, v.max_x.values, v.final_x.values)
-                rows.append(dict(tp=k, q=q, day=day, n=int(buy.sum()),
-                                 hits=int((v.max_x.values[buy] >= k).sum()), pnl=float(s.sum())))
+                rows.append({"tp": k, "q": q, "day": day, "n": int(buy.sum()),
+                                 "hits": int((v.max_x.values[buy] >= k).sum()), "pnl": float(s.sum())})
         print(f"tp={k} done ({len([r for r in rows if r['tp']==k])} rows)", flush=True)
 
     R = pd.DataFrame(rows)

@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import json
 import sys
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
@@ -29,7 +29,7 @@ HARNESS_MILESTONES = [
     {
         "milestone": "0. Naive Fixed Take-Profit (tp=5)",
         "score_cv": -21025.80,
-        "oos_cv": -18500.00,
+        "oos_cv": None,
         "delta": 0.00,
         "worst_day": -580.00,
         "layer": "Un-Harnessed Baseline",
@@ -49,7 +49,7 @@ HARNESS_MILESTONES = [
     {
         "milestone": "2. GBDT 87-Feature Logloss Classifier",
         "score_cv": -8.91,
-        "oos_cv": -14.35,
+        "oos_cv": None,
         "delta": -8.91,
         "worst_day": -10.70,
         "layer": "Local Optima Trap (Pruned)",
@@ -59,7 +59,7 @@ HARNESS_MILESTONES = [
     {
         "milestone": "3. Causal Wallet Reputation Engine (EXP-009)",
         "score_cv": 19.11,
-        "oos_cv": 16.31,
+        "oos_cv": None,
         "delta": 19.11,
         "worst_day": -4.30,
         "layer": "First Major Alpha Leap",
@@ -68,50 +68,50 @@ HARNESS_MILESTONES = [
     },
     {
         "milestone": "4. Best-Buyer Non-Linear Tie-Breaker (EXP-011 Champion)",
-        "score_cv": 26.56,
-        "oos_cv": 32.86,
-        "delta": 7.45,
-        "worst_day": -8.00,
+        "score_cv": 25.56,
+        "oos_cv": -22.79,
+        "delta": 6.45,
+        "worst_day": -4.30,
         "layer": "Second Major Alpha Leap",
-        "mechanism": "score = rep_buyer_rate5 + 0.2 * rep_best_buyer_rate5 at 99.8th percentile. Selected via 50-config perturbation stability sweep.",
+        "mechanism": "score = rep_buyer_rate5 + 0.2 * rep_best_buyer_rate5 at 99.8th percentile on the 30-day-history frame; 23.29% precision, ex-best-1 +9.60.",
         "status": "CHAMPION_ACTIVE",
     },
     {
-        "milestone": "5. Anti-Sybil MEV Bundle Gating (EXP-012 / BR-A2 Leap)",
-        "score_cv": 32.46,
-        "oos_cv": 32.46,
-        "delta": 5.90,
+        "milestone": "5. Anti-Sybil MEV Bundle Gate (BR-A2, 30d frame)",
+        "score_cv": 25.06,
+        "oos_cv": None,
+        "delta": -0.50,
         "worst_day": -2.00,
-        "layer": "Quantum-Circuit Structural Kick #1",
-        "mechanism": "Exclude tokens with bundled_buys_count > 2. Eliminates insider Jito bundle rug-pulls; cuts worst single-day drawdown from -8.00 to -2.00 SOL.",
-        "status": "PROVEN_LEAP",
+        "layer": "Risk Overlay",
+        "mechanism": "Exclude tokens with bundled_buys_count > 2. Cuts the worst day from -4.30 to -2.00 but costs -0.50 on the current 37 folds; prior window +0.50. Not alpha.",
+        "status": "RISK_OVERLAY",
     },
     {
-        "milestone": "6. Conjunctive Multi-Barrier Step-Up & S6E10 Consensus (BR-D2 / BR-F1)",
-        "score_cv": 34.46,
-        "oos_cv": 34.86,
-        "delta": 2.00,
+        "milestone": "6. Conjunctive Step-Up + S6E10 Consensus (fresh30, EXP-017)",
+        "score_cv": 36.36,
+        "oos_cv": -0.20,
+        "delta": 10.80,
         "worst_day": -2.00,
         "layer": "Global Leap & S6E10 Consensus",
-        "mechanism": "Fuse confidence-weighted buyer reputation + clean bundle gate (<= 2) + conjunctive step-up to tp=7 when score >= 99.9th pct and AMM depth >= 150 SOL.",
-        "status": "GLOBAL_FRONTIER",
+        "mechanism": "score = rep_buyer_rate5 + 0.22*rep_best_buyer_rate5, bundle <= 2, step-up to tp=7 at 99.9th pct and a_sol >= 150. Rejected: disjoint total -0.20, ex-best-1 -3.90, 20.0% precision.",
+        "status": "REJECTED",
     },
 ]
 
 
 def generate_markdown() -> str:
-    now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+    now = datetime.now(UTC).strftime("%Y-%m-%d %H:%M UTC")
     champ = {}
     if CHAMPION_PATH.exists():
         try:
             champ = json.loads(CHAMPION_PATH.read_text(encoding="utf-8"))
-        except Exception:
-            pass
+        except (OSError, json.JSONDecodeError) as exc:
+            print(f"warning: cannot read {CHAMPION_PATH}: {exc}", flush=True)
 
-    cv_score = float(champ.get("cv_score", 26.56))
-    oos_score = float(champ.get("oos_score", 32.86))
-    leap_cv = HARNESS_MILESTONES[-1]["score_cv"]
-    leap_oos = HARNESS_MILESTONES[-1]["oos_cv"]
+    cv_score = float(champ.get("cv_score", 0.0))
+    oos_score = float(champ.get("disjoint_earlier_score", champ.get("oos_score", 0.0)))
+    leap = HARNESS_MILESTONES[-1]
+    leap_oos = "—" if leap["oos_cv"] is None else f"{leap['oos_cv']:+.2f}"
 
     md = [
         "# Automated Global Leap & Harness² Impact Tracker",
@@ -122,33 +122,28 @@ def generate_markdown() -> str:
         "",
         f"**Last Updated:** {now}  ",
         f"**Current Locked Champion:** `{champ.get('label', 'rep_buyer_plus_best_top0.2pct_tp5')}`  ",
-        f"**Champion 37-Fold Walk-Forward:** **+{cv_score:.2f} SOL** (Disjoint 21-Fold OOS: **+{oos_score:.2f} SOL**)  ",
-        f"**Global Leap Frontier Policy:** **+{leap_cv:.2f} SOL** CV / **+{leap_oos:.2f} SOL** OOS (Worst Day: **-2.00 SOL**, Clears Top-10 Gold Cutoff **+31.38 SOL**)  ",
+        f"**Champion 37-Fold Walk-Forward:** **{cv_score:+.2f} SOL** (Disjoint 21-Fold OOS: **{oos_score:+.2f} SOL**)  ",
+        f"**Best Challenger (REJECTED):** `{leap['milestone']}` — **{leap['score_cv']:+.2f} SOL** CV / **{leap_oos} SOL** disjoint (Worst Day **{leap['worst_day']:+.2f}**)  ",
         "",
         "---",
         "",
         "## 1. Architectural Progression Ledger (Local Optima vs. Global Optima Leaps)",
         "",
-        "| Milestone | CV PnL (37 Folds) | Disjoint OOS PnL | Net Delta | Worst Day | Governing Harness Layer | Status |",
+        "| Milestone | Primary 37f | Disjoint 21f | Net Delta | Worst Day | Governing Harness Layer | Status |",
         "|---|---:|---:|---:|---:|---|:---:|",
     ]
 
     for m in HARNESS_MILESTONES:
-        status_badge = (
-            "🏆 **ACTIVE**"
-            if m["status"] == "CHAMPION_ACTIVE"
-            else (
-                "🚀 **GLOBAL LEAP**"
-                if m["status"] in ("PROVEN_LEAP", "GLOBAL_FRONTIER")
-                else (
-                    "✅ BASE FLOOR"
-                    if "PROMOTED" in m["status"]
-                    else ("🔄 SUPERSEDED" if m["status"] == "SUPERSEDED" else "❌ PRUNED")
-                )
-            )
-        )
+        status_badge = {
+            "CHAMPION_ACTIVE": "🏆 **ACTIVE**",
+            "SUPERSEDED": "🔄 SUPERSEDED",
+            "PROMOTED_BASE": "✅ BASE FLOOR",
+            "RISK_OVERLAY": "⚠️ RISK OVERLAY",
+            "REJECTED": "❌ REJECTED",
+        }.get(m["status"], "❌ PRUNED")
+        oos = "—" if m["oos_cv"] is None else f"**{m['oos_cv']:+.2f}**"
         md.append(
-            f"| {m['milestone']} | **{m['score_cv']:+.2f}** | **{m['oos_cv']:+.2f}** | {m['delta']:+.2f} "
+            f"| {m['milestone']} | **{m['score_cv']:+.2f}** | {oos} | {m['delta']:+.2f} "
             f"| {m['worst_day']:+.2f} | {m['layer']} | {status_badge} |"
         )
 
@@ -200,11 +195,11 @@ def generate_markdown() -> str:
         "",
         "| Local Optima Trap (Why Models Stall) | Root Failure Mode | Global Optima Leap (`s6e10` + `quantum-circuit` Fix) | Measured Impact |",
         "|---|---|---|:---:|",
-        "| **Logloss GBDT Blending** (`EXP-003/007`) | Trees split on the 95% dead tokens, washing out the 0.2% extreme tail (13.8% vs 23.6% precision). | **Bayesian Tail-Shrunk Reputation + Best-Buyer Bonus** (`EXP-011`) | **+35.47 SOL** |",
-        "| **Single-Window Hyperparameter Tuning** (`EXP-008/012`) | Tuning on recent folds overfits to 1-2 fat-tailed days (+5.71 recent vs -14.35 OOS). | **Two-Window Gate + 50-Config Perturbation Neighborhood** (`two_window_gate.py`) | **Zero Sign Flips** |",
-        "| **Blindness to Insider Jito Bundles** | High-reputation snipers co-buy heavily bundled launches (`bundled_buys > 2`) that dump at `mt+5s`. | **Structural Kick #1: Anti-Sybil Bundle Gate (`bundled_buys_count <= 2`)** | **+5.90 SOL & -6.00 Worst-Day Cut** |",
-        "| **Fixed `tp = 5` Payoff Ceiling** (`R2`) | Capping every winner at `+3.70` leaves `+5.70` to `+8.70` runners on the table. | **Structural Kick #2: Conjunctive `tp = 7` Step-Up (`99.9th pct + a_sol >= 150 + bundle <= 2`)** | **+2.00 SOL / Take on Runners** |",
-        "| **Cold-Regime Dormancy** (`R1` / `F-26`) | Fixed 30d quantile takes 0 tokens when market-wide hit rate dips for a week. | **Structural Kick #3: Causal 24h/30d Regime-Adaptive Thresholding + Full-Breadth Roster** | **Preserves >22% Precision** |",
+        "| **Logloss GBDT Blending** (`EXP-003/007`) | Trees split on the 95% dead tokens, washing out the 0.2% extreme tail (13.8% vs 23.6% precision). | **Bayesian Tail-Shrunk Reputation + Best-Buyer Bonus** (`EXP-011`) | **+25.56 SOL, 23.3% precision (disjoint -22.79)** |",
+        "| **Single-Window Hyperparameter Tuning** (`EXP-008/012`) | Tuning on recent folds overfits to 1-2 fat-tailed days (+5.71 recent vs -14.35 OOS). | **Two-Window Gate + 50-Config Perturbation Neighborhood** (`two_window_gate.py`) | **Rejects every disjoint-window sign flip** |",
+        "| **Blindness to Insider Jito Bundles** | High-reputation snipers co-buy heavily bundled launches (`bundled_buys > 2`) that dump at `mt+5s`. | **Structural Kick #1: Anti-Sybil Bundle Gate (`bundled_buys_count <= 2`)** | **-0.50 current / +0.50 prior; risk overlay only** |",
+        "| **Fixed `tp = 5` Payoff Ceiling** (`R2`) | Capping every winner at `+3.70` leaves `+5.70` to `+8.70` runners on the table. | **Structural Kick #2: Conjunctive `tp = 7` Step-Up (`99.9th pct + a_sol >= 150 + bundle <= 2`)** | **Rejected: 20.0% disjoint precision** |",
+        "| **Cold-Regime Dormancy** (`R1` / `F-26`) | Fixed 30d quantile takes 0 tokens when market-wide hit rate dips for a week. | **Structural Kick #3: Causal 24h/30d Regime-Adaptive Thresholding + Full-Breadth Roster** | **Unverified; regime variant disjoint -7.35** |",
         "",
         "---",
         "",

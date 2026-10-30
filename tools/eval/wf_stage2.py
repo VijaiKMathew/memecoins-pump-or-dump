@@ -14,7 +14,6 @@ test-set quantile), so removing any other token from the day cannot change a dec
 from __future__ import annotations
 
 import argparse
-import json
 import sys
 import time
 from pathlib import Path
@@ -29,7 +28,6 @@ import polars as pl
 from qaggle.dataset import feature_columns, load_dataset
 from qaggle.ev_engine import fit_platt
 from qaggle.metric import pnl_vectorized
-from qaggle.repo import repo_root
 
 DAY = 86400
 LEVELS = (5.0, 7.0, 10.0)
@@ -197,8 +195,8 @@ def main(argv: list[str] | None = None) -> int:
     eb = []
     for (p, t, q), g in R.groupby(["preset", "tp", "q"]):
         s = g["pnl"].sort_values(ascending=False)
-        eb.append(dict(preset=p, tp=t, q=q, ex_best1=g.pnl.sum() - s.iloc[0],
-                       ex_best2=g.pnl.sum() - s.iloc[:2].sum()))
+        eb.append({"preset": p, "tp": t, "q": q, "ex_best1": g.pnl.sum() - s.iloc[0],
+                       "ex_best2": g.pnl.sum() - s.iloc[:2].sum()})
     agg = agg.merge(pd.DataFrame(eb), on=["preset", "tp", "q"])
     agg["takes_day"] = (agg.takes / agg.folds).round(2)
     agg["prec"] = (100 * agg.hits / agg.takes.clip(lower=1)).round(2)

@@ -20,7 +20,7 @@ Components, all fitted inside the fold:
 from __future__ import annotations
 
 import argparse
-import json
+import math
 import sys
 import time
 from pathlib import Path
@@ -35,7 +35,6 @@ import polars as pl
 from qaggle.dataset import feature_columns, load_dataset
 from qaggle.ev_engine import fit_platt
 from qaggle.metric import pnl_vectorized
-from qaggle.repo import repo_root
 
 DAY = 86400
 LEVELS = (5.0, 7.0, 10.0)
@@ -94,7 +93,6 @@ def run_fold(df: pl.DataFrame, feat_cols: list[str], day: str, cfg: dict) -> lis
     cal_days = set(tr_days[-5:])
     fit_m = train_m & np.isin(day_col, list(tr_days[:-5]))
     cal_m = train_m & np.isin(day_col, list(cal_days))
-    all_tr = train_m & np.isin(day_col, list(tr_days))
     if fit_m.sum() < 800 or cal_m.sum() < 100:
         return []
 
@@ -190,7 +188,7 @@ def run_fold(df: pl.DataFrame, feat_cols: list[str], day: str, cfg: dict) -> lis
         hits = int((mx[ev_m][take_ev] >= tp[take_ev]).sum()) if take_ev.any() else 0
         out.append({"day": day, "tau": tau, "takes": int(take_ev.sum()), "hits": hits,
                     "prec": round(hits / max(int(take_ev.sum()), 1), 4),
-                    "prec_cal": round(prec_cal, 4) if prec_cal == prec_cal else None,
+                    "prec_cal": round(prec_cal, 4) if not math.isnan(prec_cal) else None,
                     "pnl": round(float(pnl.sum()), 2)})
     return out
 
@@ -239,7 +237,7 @@ def main(argv: list[str] | None = None) -> int:
     eb = []
     for tau, g in R.groupby("tau"):
         s = g["pnl"].sort_values(ascending=False)
-        eb.append(dict(tau=tau, ex_best1=g.pnl.sum() - s.iloc[0]))
+        eb.append({"tau": tau, "ex_best1": g.pnl.sum() - s.iloc[0]})
     agg = agg.merge(pd.DataFrame(eb), on="tau")
     print("\n=== EV thresholds ===")
     print(agg.sort_values("total", ascending=False).to_string(index=False))

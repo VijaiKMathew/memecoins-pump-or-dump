@@ -7,7 +7,6 @@ from pathlib import Path
 
 import numpy as np
 import polars as pl
-import pytest
 
 from qaggle.package import check_data_freshness
 from qaggle.policy import (

@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from qaggle.package import file_fingerprint, validate_submission_file
+from qaggle.package import validate_submission_file
 from qaggle.repo import repo_root
 
 
@@ -32,7 +32,7 @@ def check_champion() -> list[str]:
         import json
         try:
             nb = json.loads(source_path.read_text(encoding="utf-8"))
-        except Exception as exc:
+        except (OSError, json.JSONDecodeError, UnicodeDecodeError) as exc:
             return [f"Champion notebook is not valid JSON: {exc}"]
         code_cells = [c for c in nb.get("cells", []) if c.get("cell_type") == "code"]
         if not code_cells:

@@ -12,7 +12,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 import pyarrow.parquet as pq
 
-from qaggle.repo import data_root, repo_root
+from qaggle.repo import data_root
 
 LOG = Path("/tmp/dl_full.log")
 FILE_TIMEOUT = 600
@@ -21,12 +21,11 @@ FILE_TIMEOUT = 600
 def valid_parquet(path: Path) -> bool:
     try:
         return pq.ParquetFile(path).metadata.num_rows > 0
-    except Exception:
+    except (OSError, ValueError):
         return False
 
 
 def main() -> int:
-    root = repo_root()
     dest = data_root()
     dest.mkdir(parents=True, exist_ok=True)
     listing = Path("/tmp/files.json")

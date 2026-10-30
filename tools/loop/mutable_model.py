@@ -119,7 +119,6 @@ def fit_predict(pool_fit: pl.DataFrame, pool_cal: pl.DataFrame, test: pl.DataFra
     # threshold + tp selection fixed on pool_cal only
     e_loss = float(cfg.get("e_loss", -0.8))
     best_thr, best_cfg_pnl = cfg["thr_grid"][0], -1e18
-    best_tp_choice = tp_levels[0]
     for thr in cfg["thr_grid"]:
         if len(tp_levels) == 1:
             tps = np.where(p_cal >= thr, tp_levels[0], 0.0)

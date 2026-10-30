@@ -13,7 +13,6 @@ and the Basin-Hopping / Pareto Archive Engine from `kaggle/quantum-circuit`:
 
 from __future__ import annotations
 
-import dataclasses
 import json
 import sys
 import time
@@ -27,11 +26,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 import numpy as np
 import pandas as pd
 
+from qaggle.champion import load_champion
 from qaggle.dataset import load_dataset
 from qaggle.harness.global_leap import AlphaArm, ParetoArchive, PolicyCandidateState
 from qaggle.metric import pnl_vectorized
 from qaggle.policy import ReputationPolicyConfig
 from qaggle.repo import repo_root
+from qaggle.windows import primary_and_disjoint_days
 
 
 @dataclass
@@ -49,6 +50,8 @@ class HypothesisNode:
     precision: float = 0.0
     takes: int = 0
     hits: int = 0
+    oos_takes: int = 0
+    oos_hits: int = 0
     worst_day: float = 0.0
     pruned: bool = False
     prune_reason: str = ""
@@ -56,7 +59,7 @@ class HypothesisNode:
 
 
 class HarnessSearchTree:
-    def __init__(self, baseline_pnl: float = 26.56, leap_threshold: float = 2.0):
+    def __init__(self, baseline_pnl: float = 25.56, leap_threshold: float = 2.0):
         self.baseline_pnl = baseline_pnl
         self.leap_threshold = leap_threshold
         self.nodes: list[HypothesisNode] = []
@@ -80,7 +83,7 @@ class HarnessSearchTree:
         else:
             self.pdf = self.pdf[self.pdf["max_x"].notna()].copy()
         self.days = sorted(self.pdf["day"].dropna().unique())
-        self.recent_start = self.days[-16]
+        self.primary_days, self.disjoint_days = primary_and_disjoint_days(self.days)
         print(f"[Harness] Dataset ready: {len(self.pdf):,} labeled tokens across {len(self.days)} days.", flush=True)
 
     def evaluate_hypothesis(
@@ -97,7 +100,6 @@ class HarnessSearchTree:
         min_late_buy: float = 0.0,
         tp_rule: str = "5.0",  # "5.0", "dynamic_7", "conjunctive_7"
         regime_adaptive: bool = False,
-        folds: int = 37,
     ) -> HypothesisNode:
         t0 = time.time()
         pdf = self.pdf.copy()
@@ -105,9 +107,11 @@ class HarnessSearchTree:
 
         all_pnl, oos_pnl = [], []
         all_takes, all_hits = 0, 0
+        oos_takes, oos_hits = 0, 0
         worst_day = 0.0
+        primary_set = set(self.primary_days)
 
-        for day in self.days[-folds:]:
+        for day in sorted(primary_set | set(self.disjoint_days)):
             day_ts = int(pd.to_datetime(day, utc=True).timestamp())
             day_start = (day_ts // 86400) * 86400
             cutoff = day_start - 7200
@@ -148,20 +152,24 @@ class HarnessSearchTree:
                 tpv = np.where(sel, float(tp_rule), 0.0)
 
             pnl = float(pnl_vectorized(tpv, ev["max_x"].values, ev["final_x"].values).sum())
-            all_pnl.append(pnl)
             t_cnt = int(sel.sum())
-            all_takes += t_cnt
-            all_hits += int((ev["max_x"].values[sel] >= tpv[sel]).sum())
-            if pnl < worst_day:
-                worst_day = pnl
-            if day < self.recent_start:
+            h_cnt = int((ev["max_x"].values[sel] >= tpv[sel]).sum())
+            if day in primary_set:
+                all_pnl.append(pnl)
+                all_takes += t_cnt
+                all_hits += h_cnt
+                worst_day = min(worst_day, pnl)
+            else:
                 oos_pnl.append(pnl)
+                oos_takes += t_cnt
+                oos_hits += h_cnt
 
         tot_pnl = round(sum(all_pnl), 2)
         oos_tot = round(sum(oos_pnl), 2)
         ex_best1 = round(tot_pnl - max(all_pnl), 2) if all_pnl else 0.0
         oos_ex1 = round(oos_tot - max(oos_pnl), 2) if oos_pnl else 0.0
         prec = round(100 * all_hits / max(all_takes, 1), 2)
+        oos_prec = round(100 * oos_hits / max(oos_takes, 1), 2)
 
         pruned = False
         prune_reason = ""
@@ -177,6 +185,9 @@ class HarnessSearchTree:
         elif prec < 21.28:
             pruned = True
             prune_reason = f"Precision {prec:.1f}% below cold break-even (21.3%)"
+        elif oos_prec < 21.28:
+            pruned = True
+            prune_reason = f"Disjoint precision {oos_prec:.1f}% below cold break-even (21.3%)"
 
         is_leap = (not pruned) and (tot_pnl >= self.baseline_pnl + self.leap_threshold)
 
@@ -202,6 +213,8 @@ class HarnessSearchTree:
             precision=prec,
             takes=all_takes,
             hits=all_hits,
+            oos_takes=oos_takes,
+            oos_hits=oos_hits,
             worst_day=round(worst_day, 2),
             pruned=pruned,
             prune_reason=prune_reason,
@@ -257,7 +270,8 @@ def run_leap_search() -> None:
     print("  Harness² & Quantum-Circuit Architectural Tree Search — Escaping Local Optima")
     print("=" * 92)
 
-    tree = HarnessSearchTree(baseline_pnl=26.56, leap_threshold=2.0)
+    champ = load_champion()
+    tree = HarnessSearchTree(baseline_pnl=float(champ.get("cv_score", 0.0)), leap_threshold=2.0)
 
     print("\n--- Exploring Root, Orthogonal Arms, and Multi-Pillar Consensus ---")
 

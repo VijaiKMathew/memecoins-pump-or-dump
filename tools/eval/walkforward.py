@@ -20,9 +20,7 @@ from __future__ import annotations
 
 import argparse
 import csv
-import math
-from bisect import bisect_left
-from datetime import date, datetime, timedelta, timezone
+from datetime import UTC, date, datetime
 from pathlib import Path
 
 from qaggle.metric import FEE, pnl_single
@@ -50,7 +48,7 @@ def load_labels() -> list[dict]:
 
 
 def day_key(mt: float) -> date:
-    return datetime.fromtimestamp(mt, tz=timezone.utc).date()
+    return datetime.fromtimestamp(mt, tz=UTC).date()
 
 
 def walk_forward(rows: list[dict], policies: list[str]) -> list[dict]:
@@ -61,7 +59,7 @@ def walk_forward(rows: list[dict], policies: list[str]) -> list[dict]:
     days = sorted(by_day)
     results: list[dict] = []
     for fold, d in enumerate(days, 1):
-        day_start = int(datetime(d.year, d.month, d.day, tzinfo=timezone.utc).timestamp())
+        day_start = int(datetime(d.year, d.month, d.day, tzinfo=UTC).timestamp())
         cutoff = day_start - EMBARGO_S
         train_idx = [i for i in range(len(rows)) if rows[i]["mt"] <= cutoff]
         eval_idx = by_day[d]
@@ -108,20 +106,22 @@ def decide_policy(pol: str, rows: list[dict], train_idx: list[int], eval_idx: li
     if pol.startswith("hourly_p"):
         margin_mode = pol.split("@")[1] if "@" in pol else "oof"
         # rates per (level, hour) from margins of train rows
-        lev, hrs = {}, {}
-        num = {l: [0.0, 0.0] for l in LEVELS}   # [sum, n]
+        num = {h: {l: [0.0, 0.0] for l in LEVELS} for h in range(12)}  # [sum, n]
         for i in train_idx:
             r = rows[i]
-            hour = datetime.fromtimestamp(r["mt"], tz=timezone.utc).hour // 2  # 2h buckets
-            for li, l in enumerate(LEVELS):
-                num[l][0] += float(r["max_x"] >= l)
-                num[l][1] += 1.0
+            hour = datetime.fromtimestamp(r["mt"], tz=UTC).hour // 2  # 2h buckets
+            for l in LEVELS:
+                num[hour][l][0] += float(r["max_x"] >= l)
+                num[hour][l][1] += 1.0
         # payoff of miss level-specific from train: mean held payoff among misses
         held = []
         for li, l in enumerate(LEVELS):
             vals = [max(rows[i]["final_x"] - 1.0 - FEE, -1.0) for i in train_idx if rows[i]["max_x"] < l]
             held.append(sum(vals) / len(vals) if vals else -1.0)
-        p = {l: (num[l][0] / num[l][1] if num[l][1] else 0.0) for l in LEVELS}
+        p = {
+            h: {l: (num[h][l][0] / num[h][l][1] if num[h][l][1] else 0.0) for l in LEVELS}
+            for h in range(12)
+        }
         # choose margin on OOF within the train set: greedy per hour decision
         margin = 0.1
         if margin_mode == "oof":
@@ -132,8 +132,8 @@ def decide_policy(pol: str, rows: list[dict], train_idx: list[int], eval_idx: li
                 pnl, takes = 0.0, 0
                 for i in train_idx[-3000:]:
                     r = rows[i]
-                    hour = datetime.fromtimestamp(r["mt"], tz=timezone.utc).hour // 2
-                    evs = [p[l] * (l - 1.0 - FEE) + (1 - p[l]) * (held[li]) for li, l in enumerate(LEVELS)]
+                    hour = datetime.fromtimestamp(r["mt"], tz=UTC).hour // 2
+                    evs = [p[hour][l] * (l - 1.0 - FEE) + (1 - p[hour][l]) * (held[li]) for li, l in enumerate(LEVELS)]
                     j = max(range(len(evs)), key=lambda x: evs[x])
                     lvl, ev = LEVELS[j], evs[j]
                     if ev > m:
@@ -146,8 +146,8 @@ def decide_policy(pol: str, rows: list[dict], train_idx: list[int], eval_idx: li
         out = {i: 0.0 for i in eval_idx}
         for i in eval_idx:
             r = rows[i]
-            hour = datetime.fromtimestamp(r["mt"], tz=timezone.utc).hour // 2
-            evs = [p[l] * (l - 1.0 - FEE) + (1 - p[l]) * held[li] for li, l in enumerate(LEVELS)]
+            hour = datetime.fromtimestamp(r["mt"], tz=UTC).hour // 2
+            evs = [p[hour][l] * (l - 1.0 - FEE) + (1 - p[hour][l]) * held[li] for li, l in enumerate(LEVELS)]
             j = max(range(len(evs)), key=lambda x: evs[x])
             if evs[j] > margin:
                 out[i] = LEVELS[j]

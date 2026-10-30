@@ -10,7 +10,7 @@
   "prior_window_score": 30.96,
   "prior_window_oos": 31.86,
   "prior_window_detail": "2026-09-20..2026-10-26, 77 takes, 19 hits, 24.68%, ex-best-1 +15.00, worst -4.30",
-  "verified": "2026-10-29 (Revision 4.1, fresh30 + disjoint gate)",
+  "verified": "2026-10-30 (Revision 4.2, EXP-017 top-2 certification)",
   "disjoint_earlier_score": -22.79,
   "disjoint_earlier_detail": "2026-08-31..2026-09-20, 62 takes, 8 hits, 12.90%, ex-best-1 -28.19, worst -8.85",
   "gate_status": "REJECTED by two_window_gate and promotion_gate on the disjoint earlier window; v4 remains pinned only as the do-no-harm floor; no v5 promotion",
@@ -24,5 +24,26 @@
     "oos_score": 32.16
   },
   "stability": "bonus weight chosen for stability, not peak: across 10 perturbations of the reputation hyperparameters this weight clears the promotion criteria in 6/10 settings (mean +16.5, worst configuration -0.92); the peak-scoring weight (0.1) clears in only 4/10",
-  "lb_note": "2026-10-28 window: the policy took 0 of 320 tokens (the day's best early-buyer reputation score is below the training-window threshold), so the visible score is 0.00 - identical to the all-zero fallback and no worse than it"
+  "lb_note": "2026-10-28 window: the policy took 0 of 320 tokens (the day's best early-buyer reputation score is below the training-window threshold), so the visible score is 0.00 - identical to the all-zero fallback and no worse than it",
+  "top2_certification": {
+    "date": "2026-10-30",
+    "candidates": {
+      "s6e10_orthogonal_consensus_apex": {
+        "current37": 36.36,
+        "prior37": 38.06,
+        "disjoint21": -0.2,
+        "precision_pct": 20.0,
+        "ex_best1_disjoint": -3.9
+      },
+      "regime_adaptive_24h_vs_30d": {
+        "current37": 26.45,
+        "prior37": 24.15,
+        "disjoint21": -7.35,
+        "precision_pct": 14.71,
+        "ex_best1_disjoint": -11.75
+      }
+    },
+    "verdict": "REJECTED by two_window_gate on the disjoint window; no promotion, no submission",
+    "artifact": "scratch/certify_top2_results.json"
+  }
 }

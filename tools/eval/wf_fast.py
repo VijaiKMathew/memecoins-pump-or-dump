@@ -17,7 +17,6 @@ from __future__ import annotations
 
 import argparse
 import hashlib
-import json
 import os
 import sys
 import time
@@ -31,8 +30,8 @@ REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO))
 sys.path.insert(0, str(REPO / "tools" / "eval" / "experiments"))
 
-from qaggle.metric import pnl_vectorized  # noqa: E402
-from qaggle.repo import data_root  # noqa: E402
+from qaggle.metric import pnl_vectorized
+from qaggle.repo import data_root
 
 LEVELS = (3.0, 5.0, 8.0)
 HOLD = 3
@@ -150,7 +149,7 @@ def cuda_available() -> bool:
         import xgboost as xgb
 
         return bool(xgb.build_info().get("USE_CUDA"))
-    except Exception:
+    except (ImportError, AttributeError):
         return False
 
 
@@ -166,24 +165,24 @@ def make_models(backend: str):
         from xgboost import XGBClassifier, XGBRegressor
 
         device = "cuda" if backend == "xgb-gpu" else "cpu"
-        cls = lambda: XGBClassifier(  # noqa: E731
+        cls = lambda: XGBClassifier(
             n_estimators=200, learning_rate=0.05, max_depth=6, subsample=0.8,
             colsample_bytree=0.8, reg_lambda=6.0, tree_method="hist",
             device=device, n_jobs=THREADS, eval_metric="logloss",
         )
-        reg = lambda: XGBRegressor(  # noqa: E731
+        reg = lambda: XGBRegressor(
             n_estimators=150, learning_rate=0.05, max_depth=4, subsample=0.8,
             reg_lambda=10.0, tree_method="hist", device=device, n_jobs=THREADS,
         )
         return cls, reg
     from lightgbm import LGBMClassifier, LGBMRegressor
 
-    cls = lambda: LGBMClassifier(  # noqa: E731
+    cls = lambda: LGBMClassifier(
         n_estimators=200, learning_rate=0.05, num_leaves=31, min_child_samples=60,
         subsample=0.8, subsample_freq=1, colsample_bytree=0.7, reg_lambda=6.0,
         n_jobs=THREADS, verbose=-1, force_row_wise=True,
     )
-    reg = lambda: LGBMRegressor(  # noqa: E731
+    reg = lambda: LGBMRegressor(
         n_estimators=150, learning_rate=0.05, num_leaves=7, min_child_samples=120,
         reg_lambda=10.0, n_jobs=THREADS, verbose=-1,
     )
@@ -223,7 +222,7 @@ def _fold_task(args_tuple):
     THREADS = threads
     backend = resolve_backend(backend)
     df = pl.read_parquet(cache_path)
-    feats, X, y, final, day_codes, is_test = design_matrix(df)
+    _, X, y, final, day_codes, is_test = design_matrix(df)
     train_mask_all = (~is_test) & np.isfinite(y)
     tr = train_mask_all & (day_codes < day_code)
     ev = day_codes == day_code

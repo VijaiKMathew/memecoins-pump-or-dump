@@ -18,7 +18,7 @@ import pandas as pd
 
 from qaggle.metric import pnl_sum
 from tools.eval.starter2_features import EMBARGO, WIN, build_frames, day_list
-from tools.eval.starter2_model import LGB, HOLD
+from tools.eval.starter2_model import HOLD, LGB
 
 CUTS = (0.95, 0.97, 0.98, 0.99)
 TPS = (5.0, 7.0, 10.0)
@@ -39,7 +39,7 @@ def fit_predict(cols, trn, val):
 
 
 def main() -> int:
-    TR, TE, FE, ALL = build_frames(day_list())
+    TR, _, _, ALL = build_frames(day_list())
     days = sorted(TR.day.unique())
     START = max(10, len(days) - 16)
     rows = []

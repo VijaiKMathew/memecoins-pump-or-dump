@@ -30,8 +30,8 @@ REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO))
 sys.path.insert(0, str(REPO / "tools" / "eval"))
 
-from qaggle.metric import pnl_vectorized  # noqa: E402
-from qaggle.repo import data_root  # noqa: E402
+from qaggle.metric import pnl_vectorized
+from qaggle.repo import data_root
 
 LABEL_COLS = {"max_x", "final_x", "tp", "payoff", "_maxx", "_fx", "is_test", "day", "mint", "mt"}
 LEVELS = (3.0, 5.0, 8.0, 10.0)
@@ -51,7 +51,7 @@ def tape_days() -> list[str]:
             pl.read_parquet(r / f"day_{d}_pumpfun_all_swaps.parquet", n_rows=1)
             pl.read_parquet(r / f"day_{d}_pumpswap_all_swaps.parquet", n_rows=1)
             out.append(d)
-        except Exception:
+        except (OSError, ValueError):
             continue
     return out
 
@@ -133,7 +133,6 @@ def build_day_full(d: str, rebuild: bool = False) -> tuple[str, bool]:
     from qaggle.reputation import (
         breadth_reputation_features,
         creator_career_features,
-        full_breadth_participants,
     )
 
     out = processed() / f"full_dataset_{d}.parquet"
@@ -323,7 +322,7 @@ def evaluate(days: int, seeds: int, margin: float, out: Path, policy: str = "reg
         res["bootstrap"] = stationary_bootstrap_sum(d0)
         res["pbo"] = pbo_cscv(matrix)
         res["deflated"] = deflated_check(matrix)
-    except Exception as exc:  # validation helpers are optional at runtime
+    except Exception as exc:  # noqa: BLE001 - validation helpers are optional at runtime
         res["validation_error"] = f"{type(exc).__name__}: {exc}"
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(res, indent=2))

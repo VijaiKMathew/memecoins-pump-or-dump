@@ -124,7 +124,7 @@ def _env(seed: int, data_root: Path) -> dict[str, str]:
 
 
 def _run(command: list[str], env: dict[str, str], timeout: float) -> subprocess.CompletedProcess:
-    return subprocess.run(command, env=env, capture_output=True, text=True, timeout=timeout)
+    return subprocess.run(command, env=env, capture_output=True, text=True, timeout=timeout, check=False)
 
 
 def _run_pipeline(out_path: Path, max_days: int, env: dict[str, str], timeout: float) -> tuple[bool, float, str]:

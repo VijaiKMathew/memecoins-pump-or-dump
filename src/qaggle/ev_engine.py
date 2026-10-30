@@ -40,9 +40,9 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+import lightgbm as lgb
 import numpy as np
 import polars as pl
-import lightgbm as lgb
 from scipy.optimize import minimize
 
 LEVELS: tuple[float, ...] = (3.0, 4.0, 5.0, 7.0, 10.0)
@@ -215,16 +215,16 @@ def fit_dual_estimators(
     cal = calibration_frame[order]
     max_x = max_x[order]
     final = final[order]
-    x, cols = _as_matrix(cal, feature_cols)
+    x, _ = _as_matrix(cal, feature_cols)
     mt = cal["mt"].cast(pl.Int64).to_numpy() if "mt" in cal.columns else None
 
     n = len(x)
-    n_fit = max(int(round(n * 0.7)), min(n - 1, 1))
+    n_fit = max(round(n * 0.7), min(n - 1, 1))
     if n < 8:
         n_fit = max(n // 2, 1)
     x_fit, x_cal = x[:n_fit], x[n_fit:]
     y_fit_max, y_cal_max = max_x[:n_fit], max_x[n_fit:]
-    f_fit, f_cal = final[:n_fit], final[n_fit:]
+    f_fit, _ = final[:n_fit], final[n_fit:]
 
     a_models: dict[float, _LevelA] = {}
     miss_models: dict[float, lgb.LGBMRegressor | None] = {}

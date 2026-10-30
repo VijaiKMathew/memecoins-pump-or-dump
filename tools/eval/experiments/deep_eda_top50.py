@@ -34,18 +34,13 @@ def main() -> int:
     arch = read_csv_rows(DATA / "train_archive.csv")
     curr = read_csv_rows(DATA / "train.csv")
     test = read_csv_rows(DATA / "test.csv")
-    sub = read_csv_rows(DATA / "sample_submission.csv")
     rh = read_csv_rows(DATA / "ranking_history.csv")
-    cre = read_csv_rows(DATA / "pumpfun_token_creation.csv")
-
-    cre_map = {r["mint"]: r for r in cre}
     by_mint = {}
     for r in arch:
         by_mint[r["mint"]] = r
     for r in curr:
         by_mint[r["mint"]] = r
     full = sorted(by_mint.values(), key=lambda x: int(x["mt"]))
-    curr_sorted = sorted(curr, key=lambda x: int(x["mt"]))
 
     pf_days = {p.name[4:14] for p in DATA.glob("day_*_pumpfun_all_swaps.parquet") if p.stat().st_size > 0}
     ps_days = {p.name[4:14] for p in DATA.glob("day_*_pumpswap_all_swaps.parquet") if p.stat().st_size > 0}

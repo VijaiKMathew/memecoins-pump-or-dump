@@ -13,6 +13,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 import numpy as np
+
 from tools.eval.starter2_features import build_frames, day_list
 from tools.eval.starter2_model import LGB, SEEDS
 
@@ -42,7 +43,7 @@ def decide(p):
 
 
 def main() -> int:
-    TR, TE, FE, ALL = build_frames(day_list())
+    TR, TE, _, ALL = build_frames(day_list())
     model = cascade(ALL, TR)
     full = TE.reset_index(drop=True)
     tp_full = decide(model(full))

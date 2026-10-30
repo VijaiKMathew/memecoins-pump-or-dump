@@ -13,7 +13,6 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-import numpy as np
 import pandas as pd
 
 from qaggle.metric import pnl_sum
@@ -41,7 +40,7 @@ def main(argv: list[str] | None = None) -> int:
             continue
         for tp in TPS:
             per_day = sel.groupby("day").apply(
-                lambda g: pnl_sum([tp] * len(g), g.max_x.tolist(), g.final_x.tolist()),
+                lambda g, tp=tp: pnl_sum([tp] * len(g), g.max_x.tolist(), g.final_x.tolist()),
                 include_groups=False,
             )
             rows.append({
@@ -51,7 +50,7 @@ def main(argv: list[str] | None = None) -> int:
                 "total": round(float(per_day.sum()), 2),
                 "worst_day": round(float(per_day.min()), 2),
                 "best_day": round(float(per_day.max()), 2),
-                "green": int((per_day > 0).sum()), "active_days": int(len(per_day)),
+                "green": int((per_day > 0).sum()), "active_days": len(per_day),
             })
     R = pd.DataFrame(rows).sort_values("total", ascending=False)
     print(R.to_string(index=False))

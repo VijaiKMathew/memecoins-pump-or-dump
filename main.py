@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import argparse
 import json
-from pathlib import Path
 
 from qaggle.champion import check_champion, load_champion
 from qaggle.repo import repo_root
@@ -12,7 +11,7 @@ from qaggle.repo import repo_root
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    args = parser.parse_args(argv)
+    parser.parse_args(argv)
 
     champ = load_champion()
     problems = check_champion()

@@ -26,7 +26,7 @@ def main(argv: list[str] | None = None) -> int:
         cmd = [binary, "competitions", "submissions", slug]
     else:
         cmd = [binary, "competitions", "submissions", slug]
-    result = subprocess.run(cmd)
+    result = subprocess.run(cmd, check=False)
     return result.returncode
 
 

@@ -20,7 +20,7 @@ ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT / "src") not in sys.path:
     sys.path.insert(0, str(ROOT / "src"))
 
-from qaggle import registry  # noqa: E402
+from qaggle import registry
 
 DEFAULT_INPUT = ROOT / "scratch" / "harness_tree_search.json"
 ARTIFACT = "docs/status/harness_tree_search.json"

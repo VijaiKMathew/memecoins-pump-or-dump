@@ -64,10 +64,11 @@ class ReputationPolicyConfig:
 
 def compute_reputation_score(
     df: pl.DataFrame,
-    cfg: ReputationPolicyConfig = ReputationPolicyConfig(),
+    cfg: ReputationPolicyConfig | None = None,
     score_expr: str | None = None,
 ) -> np.ndarray:
     """Compute per-token reputation score array for `df`."""
+    cfg = cfg or ReputationPolicyConfig()
     if score_expr:
         if "+" in score_expr or "*" in score_expr or "-" in score_expr:
             pdf = df.to_pandas()
@@ -93,9 +94,10 @@ def calibrate_policy_thresholds(
     train_max_x: np.ndarray | None = None,
     train_mt: np.ndarray | None = None,
     cutoff_ts: int | None = None,
-    cfg: ReputationPolicyConfig = ReputationPolicyConfig(),
+    cfg: ReputationPolicyConfig | None = None,
 ) -> tuple[float, float]:
     """Return `(base_threshold, step_up_threshold)` from resolved training rows only."""
+    cfg = cfg or ReputationPolicyConfig()
     valid = np.asarray(train_scores, dtype=np.float64)
     valid = valid[np.isfinite(valid)]
     if valid.size == 0:
@@ -125,10 +127,11 @@ def apply_reputation_policy(
     eval_scores: np.ndarray,
     thr_base: float,
     thr_step_up: float | None = None,
-    cfg: ReputationPolicyConfig = ReputationPolicyConfig(),
+    cfg: ReputationPolicyConfig | None = None,
     extra_keep_mask: np.ndarray | None = None,
 ) -> np.ndarray:
     """Apply fixed training thresholds to `eval_df` one token at a time."""
+    cfg = cfg or ReputationPolicyConfig()
     scores = np.asarray(eval_scores, dtype=np.float64)
     n = len(scores)
     sel = np.isfinite(scores) & (scores >= float(thr_base))
@@ -165,11 +168,12 @@ def apply_reputation_policy(
 
 def walk_forward_reputation_policy(
     df: pl.DataFrame,
-    cfg: ReputationPolicyConfig = ReputationPolicyConfig(),
+    cfg: ReputationPolicyConfig | None = None,
     fold_days: list[str] | None = None,
     score_expr: str | None = None,
 ) -> tuple[pd.DataFrame, dict]:
     """Run embargoed daily walk-forward evaluation for `cfg`."""
+    cfg = cfg or ReputationPolicyConfig()
     mt = df["mt"].cast(pl.Int64).to_numpy()
     mx = df["max_x"].cast(pl.Float64).to_numpy()
     fx = df["final_x"].cast(pl.Float64).to_numpy()
@@ -247,7 +251,7 @@ def walk_forward_reputation_policy(
         "ex_best2": round(float(res_df["pnl"].sum() - sorted_pnl.iloc[:2].sum()), 2),
         "green": int((res_df["pnl"] > 0).sum()),
         "green_active": int((active_df["pnl"] > 0).sum()),
-        "active_days": int(len(active_df)),
+        "active_days": len(active_df),
         "takes_day": round(total_takes / max(int(res_df["day"].nunique()), 1), 2),
         "prec": round(100.0 * total_hits / max(total_takes, 1), 2),
         "worst_day_takes": int(res_df.loc[worst_idx, "takes"]),

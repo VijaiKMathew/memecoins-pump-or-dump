@@ -16,10 +16,17 @@ import numpy as np
 import pandas as pd
 
 from qaggle.repo import repo_root
-from tools.eval.starter2_features import (COST, EMBARGO, K, WIN, build_frames, day_list, pnl)
+from tools.eval.starter2_features import (
+    EMBARGO,
+    WIN,
+    K,
+    build_frames,
+    day_list,
+    pnl,
+)
 
-LGB = dict(n_estimators=400, learning_rate=0.05, num_leaves=31, min_child_samples=40,
-           subsample=0.8, subsample_freq=1, colsample_bytree=0.7, verbose=-1, n_jobs=4)
+LGB = {"n_estimators": 400, "learning_rate": 0.05, "num_leaves": 31, "min_child_samples": 40,
+           "subsample": 0.8, "subsample_freq": 1, "colsample_bytree": 0.7, "verbose": -1, "n_jobs": 4}
 SEEDS = [0, 1, 2, 3, 4]
 HOLD = 5
 
@@ -69,9 +76,9 @@ def walk(predict, TR, days, START, qs=(0.5, 1, 2, 5)):
         for q in qs:
             buy = p >= thr[q]
             tp = np.where(buy, K, 0.0)
-            rows.append(dict(day=day, q=q, n=int(buy.sum()),
-                             hits=int((v.max_x.values[buy] >= K).sum()),
-                             score=float(pnl(tp, v.max_x.values, v.final_x.values).sum())))
+            rows.append({"day": day, "q": q, "n": int(buy.sum()),
+                             "hits": int((v.max_x.values[buy] >= K).sum()),
+                             "score": float(pnl(tp, v.max_x.values, v.final_x.values).sum())})
         print(f"  wf {day} done", flush=True)
     return pd.DataFrame(rows)
 

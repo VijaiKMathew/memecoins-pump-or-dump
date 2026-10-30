@@ -49,9 +49,10 @@ def dormancy_rows(
     days: list[str] | None = None,
     *,
     n_days: int = 20,
-    cfg: ReputationPolicyConfig = ReputationPolicyConfig(),
+    cfg: ReputationPolicyConfig | None = None,
 ) -> list[dict]:
     """Build one monitor row per requested labeled day (default: last `n_days`)."""
+    cfg = cfg or ReputationPolicyConfig()
     mt = df["mt"].cast(pl.Int64).to_numpy()
     mx = df["max_x"].cast(pl.Float64).to_numpy()
     fx = df["final_x"].cast(pl.Float64).to_numpy()

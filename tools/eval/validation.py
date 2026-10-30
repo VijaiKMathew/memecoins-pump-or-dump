@@ -31,7 +31,7 @@ import os
 import sys
 import time
 from concurrent.futures import ProcessPoolExecutor
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 import numpy as np
@@ -41,8 +41,9 @@ REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO))
 sys.path.insert(0, str(REPO / "tools" / "eval"))
 
-import wf_fast as W  # noqa: E402
-from qaggle.metric import pnl_vectorized  # noqa: E402
+import wf_fast as W
+
+from qaggle.metric import pnl_vectorized
 
 LEVELS = (3.0, 5.0, 8.0)
 BOOTSTRAP_SEED = 12345
@@ -281,7 +282,7 @@ def pbo_cscv(perf, s_blocks: int = 8) -> dict:
         "n_trials": int(n_trials),
         "n_days": int(n_days),
         "s_blocks": int(s),
-        "n_combinations": int(len(combos)),
+        "n_combinations": len(combos),
         "median_logit": float(np.median(logits)),
     }
 
@@ -396,19 +397,19 @@ def write_report(path_md: Path, path_json: Path, payload: dict) -> None:
     lines = [
         f"# Validation report — {payload['generated_at']}",
         "",
-        "Pre-registered protocol from `docs/status/TOP_50_ROADBLOCKS.md` P0-1/P0-4. "
+        ("Pre-registered protocol from `docs/status/TOP_50_ROADBLOCKS.md` P0-1/P0-4. "
         "Same folds and features as `tools/eval/wf_fast.py`; model seeds are the only "
-        "source of variation.",
+        "source of variation."),
         "",
         "## Configuration",
         "",
         f"- folds (days): **{cfg['days']}**",
         f"- seeds: {cfg['seeds']} `{payload['seeds']}`",
-        f"- margin: {cfg['margin']} | quantile: {cfg['quantile']} "
-        f"({payload['threshold_source']})",
+        (f"- margin: {cfg['margin']} | quantile: {cfg['quantile']} "
+        f"({payload['threshold_source']})"),
         f"- confirm-days: {cfg['confirm_days']}",
-        f"- dataset: {payload['dataset']['rows']} rows, "
-        f"{payload['dataset']['features']} features, cache `{payload['dataset']['cache']}`",
+        (f"- dataset: {payload['dataset']['rows']} rows, "
+        f"{payload['dataset']['features']} features, cache `{payload['dataset']['cache']}`"),
         f"- wall time: {payload['wall_s']:.1f}s (workers={cfg['workers']})",
         "",
         "## Per-seed totals",
@@ -454,14 +455,14 @@ def write_report(path_md: Path, path_json: Path, payload: dict) -> None:
         vals = [payload["daily"][i][k] for i in range(len(payload["seeds"]))]
         lines.append(f"| {day} | " + " | ".join(f"{v:+.2f}" for v in vals) +
                      f" | {sum(vals) / len(vals):+.2f} |")
-    lines.append(f"| **total** | " +
+    lines.append("| **total** | " +
                  " | ".join(f"**{v:+.2f}**" for v in seed["per_seed_total"]) +
                  f" | **{seed['total_mean']:+.2f}** |")
 
     lines += [
         "",
-        f"## Stationary block bootstrap (block={boot['block']} day, "
-        f"{boot['n_resamples']} resamples)",
+        (f"## Stationary block bootstrap (block={boot['block']} day, "
+        f"{boot['n_resamples']} resamples)"),
         "",
         f"- median 14-day sum: **{boot['median']:+.2f}**",
         f"- 5% lower confidence bound: **{boot['lcb']:+.2f}**",
@@ -477,8 +478,8 @@ def write_report(path_md: Path, path_json: Path, payload: dict) -> None:
     else:
         lines += [
             f"- **PBO = {pbo['pbo']:.3f}** (promotion gate: < 0.20)",
-            f"- trials (seeds): {pbo['n_trials']} | days: {pbo['n_days']} | "
-            f"S = {pbo['s_blocks']} blocks | combinations: {pbo['n_combinations']}",
+            (f"- trials (seeds): {pbo['n_trials']} | days: {pbo['n_days']} | "
+            f"S = {pbo['s_blocks']} blocks | combinations: {pbo['n_combinations']}"),
             f"- median logit: {pbo['median_logit']:+.3f}",
         ]
 
@@ -487,9 +488,9 @@ def write_report(path_md: Path, path_json: Path, payload: dict) -> None:
         "## Deflated check",
         "",
         f"- observed seed-mean total: **{dfl['observed_total']:+.2f}**",
-        f"- expected max of N={dfl['n_trials']} zero-mean trials: "
+        (f"- expected max of N={dfl['n_trials']} zero-mean trials: "
         f"**{dfl['expected_max_total']:+.2f}** "
-        f"(E[max z]={dfl['expected_max_z']:.3f}, sd_daily={dfl['sd_daily']:.2f})",
+        f"(E[max z]={dfl['expected_max_z']:.3f}, sd_daily={dfl['sd_daily']:.2f})"),
         f"- observed z: {dfl['z_observed']:+.2f}",
         f"- **deflated_ok: {'true' if dfl['deflated_ok'] else 'false'}**",
         "",
@@ -499,8 +500,8 @@ def write_report(path_md: Path, path_json: Path, payload: dict) -> None:
         lines += [
             f"## Confirmation block (last {len(confirm['days'])} days)",
             "",
-            f"Trained on days < {confirm['first_day']} only, then scored once on "
-            f"{confirm['days'][0]} … {confirm['days'][-1]}. Not a new selection fold.",
+            (f"Trained on days < {confirm['first_day']} only, then scored once on "
+            f"{confirm['days'][0]} … {confirm['days'][-1]}. Not a new selection fold."),
             "",
             "| seed | total | " + " | ".join(confirm["days"]) + " |",
             "|---:|---:|" + "---:|" * len(confirm["days"]),
@@ -510,8 +511,8 @@ def write_report(path_md: Path, path_json: Path, payload: dict) -> None:
             lines.append(f"| {row['seed']} | {row['total']:+.2f} | {cells} |")
         lines += [
             "",
-            f"- seed mean: **{confirm['total_mean']:+.2f}** "
-            f"(std {confirm['total_std']:.2f})",
+            (f"- seed mean: **{confirm['total_mean']:+.2f}** "
+            f"(std {confirm['total_std']:.2f})"),
             f"- positive seeds: {confirm['positive_seeds']}/{len(confirm['per_seed'])}",
             "",
         ]
@@ -523,20 +524,20 @@ def write_report(path_md: Path, path_json: Path, payload: dict) -> None:
         "",
         "| gate | value | pass |",
         "|---|---|---|",
-        f"| out-of-fold total positive | {seed['total_mean']:+.2f} | "
-        f"{'yes' if seed['total_mean'] > 0 else 'no'} |",
-        f"| bootstrap median positive | {boot['median']:+.2f} | "
-        f"{'yes' if boot['median'] > 0 else 'no'} |",
-        f"| bootstrap LCB positive | {boot['lcb']:+.2f} | "
-        f"{'yes' if boot['lcb'] > 0 else 'no'} |",
-        f"| seeds positive >= 8 of 10 (scaled) | {seed['positive_seeds']}/{seed['n_seeds']} | "
-        f"{'yes' if seed['positive_seeds'] * 10 >= 8 * seed['n_seeds'] else 'no'} |",
+        (f"| out-of-fold total positive | {seed['total_mean']:+.2f} | "
+        f"{'yes' if seed['total_mean'] > 0 else 'no'} |"),
+        (f"| bootstrap median positive | {boot['median']:+.2f} | "
+        f"{'yes' if boot['median'] > 0 else 'no'} |"),
+        (f"| bootstrap LCB positive | {boot['lcb']:+.2f} | "
+        f"{'yes' if boot['lcb'] > 0 else 'no'} |"),
+        (f"| seeds positive >= 8 of 10 (scaled) | {seed['positive_seeds']}/{seed['n_seeds']} | "
+        f"{'yes' if seed['positive_seeds'] * 10 >= 8 * seed['n_seeds'] else 'no'} |"),
         f"| PBO < 0.20 | {pbo_value} | {pbo_pass} |",
-        f"| deflated check | {'true' if dfl['deflated_ok'] else 'false'} | "
-        f"{'yes' if dfl['deflated_ok'] else 'no'} |",
+        (f"| deflated check | {'true' if dfl['deflated_ok'] else 'false'} | "
+        f"{'yes' if dfl['deflated_ok'] else 'no'} |"),
         "",
-        "A pass here is necessary, not sufficient: leakage audit, calibration, "
-        "clean-room notebook and the frozen submission gates are still required.",
+        ("A pass here is necessary, not sufficient: leakage audit, calibration, "
+        "clean-room notebook and the frozen submission gates are still required."),
         "",
     ]
 
@@ -548,7 +549,7 @@ def build_payload(days: int, seeds_n: int, margin: float, quantile: float | None
                   confirm_days: int, workers: int, no_confirm: bool) -> dict:
     t0 = time.time()
     df = _quiet_load_dataset()
-    feats, X, y, final, _, is_test = W.design_matrix(df)
+    feats, _, y, _, _, is_test = W.design_matrix(df)
     unique_days, day_codes = np.unique(df["day"].cast(pl.Utf8).to_numpy(), return_inverse=True)
     day_codes = day_codes.astype(np.int64)
     day_of = {int(i): str(d) for i, d in enumerate(unique_days)}
@@ -607,7 +608,7 @@ def build_payload(days: int, seeds_n: int, margin: float, quantile: float | None
         }
 
     payload = {
-        "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "generated_at": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "config": {
             "days": int(days), "seeds": int(seeds_n), "margin": float(margin),
             "quantile": quantile, "confirm_days": int(confirm_days),
@@ -619,7 +620,7 @@ def build_payload(days: int, seeds_n: int, margin: float, quantile: float | None
         },
         "dataset": {
             "rows": int(df.height),
-            "features": int(len(feats)),
+            "features": len(feats),
             "cache": cache_path.name,
         },
         "threshold_source": ("train_in_sample_quantile" if quantile is not None
@@ -663,7 +664,7 @@ def main(argv: list[str] | None = None) -> int:
                             args.confirm_days, args.workers, args.no_confirm)
     out_dir = Path(args.out_dir).resolve()
     out_dir.mkdir(parents=True, exist_ok=True)
-    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
     md = out_dir / f"VALIDATION_{stamp}.md"
     js = out_dir / f"VALIDATION_{stamp}.json"
     write_report(md, js, payload)

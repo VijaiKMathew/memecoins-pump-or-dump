@@ -324,3 +324,30 @@ the config is **not promotable**. Harness validation on 28d/3 seeds: bootstrap L
 - mechanism: a within-window split can be positive while a truly disjoint earlier window is
   strongly negative; the promotion gate must see the disjoint window, and the champion must not be
   described as "certified" without it.
+
+## EXP-017 · 2026-10-30 · Top-2 global-leap certification on fresh30 + disjoint window
+- scope: certify the two distinct top candidates from `scratch/global_leap_results.json` before any
+  promotion: `s6e10_orthogonal_consensus_apex` and `regime_adaptive_24h_vs_30d`.
+- duplicate check: `multi_barrier_tp7_conjunctive`, `sybil_bundle_gate_le2`, and
+  `rep_breadth_confidence_tiebreaker` have exactly the apex's config **and** score expression, so the
+  harness's "top 2" are the same policy plus one distinct regime variant.
+- evidence (`fresh30` reputation frame; `a_sol`/`bundled_buys_count` joined from the deduped cache;
+  the consensus expression drops the unavailable `rep_known_share` term):
+
+| policy | current 37f | prior 37f | disjoint 08-31→09-20 | gate |
+|---|---:|---:|---:|:---:|
+| champion v4 | +25.56 (23.3%) | +30.96 | −22.79 (12.9%, ex1 −28.19) | reject |
+| consensus apex | +36.36 (22.0%, ex1 +6.80, worst −2.00) | +38.06 (ex1 +8.50) | −0.20 (20.0%, ex1 −3.90) | reject |
+| regime adaptive | +26.45 (22.5%, ex1 −3.11) | +24.15 (ex1 −5.41) | −7.35 (14.7%, ex1 −11.75) | reject |
+
+- verdict: **no promotion, no submission.** The consensus apex is the closest challenger (disjoint
+  −0.20 vs the champion's −22.79) but still fails the sign, ex-best-1, and 21.3% cold-day precision
+  checks. Artifact: `scratch/certify_top2_results.json`.
+- mechanism: the harness's reported OOS slice is `all_days[-37:-16]`, i.e. **inside** the current
+  window, not the disjoint 08-31→09-20 window; and its five arms collapse to one config/expression.
+  Deduplicate by `(config, score_expr)` and require the truly disjoint window before ranking.
+- follow-up re-run (2026-10-30, code-fixed): `run_tree_search.py` and `run_global_leap_harness.py`
+  now use `qaggle.windows.primary_and_disjoint_days`; on the cache frame the disjoint slice is
+  `2026-08-30 → 09-19`. Every tree node and every leap arm is pruned on the disjoint window
+  (0 Pareto-optimal nodes; best challenger `BR-F1` +0.80 disjoint but ex-best −2.90 and 20.8%
+  precision). This confirms the earlier "leap" table was an artefact of the within-window OOS.

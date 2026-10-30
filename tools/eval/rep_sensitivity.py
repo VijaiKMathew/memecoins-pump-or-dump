@@ -21,13 +21,14 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "notebooks" / "kern
 import numpy as np
 import pandas as pd
 import polars as pl
-
 import reputation_policy as RP
+
 from qaggle.metric import pnl_vectorized
 from qaggle.repo import repo_root
+from qaggle.windows import DISJOINT_FOLDS
 
-BASE = dict(PRIOR_N=RP.PRIOR_N, KNOWN_MIN=RP.KNOWN_MIN, TOP_AMM_BUYERS=RP.TOP_AMM_BUYERS,
-            TOP_CURVE_WALLETS=RP.TOP_CURVE_WALLETS)
+BASE = {"PRIOR_N": RP.PRIOR_N, "KNOWN_MIN": RP.KNOWN_MIN, "TOP_AMM_BUYERS": RP.TOP_AMM_BUYERS,
+            "TOP_CURVE_WALLETS": RP.TOP_CURVE_WALLETS}
 
 CONFIGS: list[tuple[str, dict]] = [
     ("base", {}),
@@ -78,8 +79,11 @@ def measure(df: pl.DataFrame, score: str, q: float = 0.002, tp: float = 5.0,
     day_col = df["day"].to_numpy()
     days = sorted({d for d, n in zip(day_col, labeled.tolist()) if n and d is not None})
     all_rows, oos_rows = [], []
-    recent_start = days[-16]
-    for day in days[-folds:]:
+    primary_days = days[-folds:]
+    needed = folds + DISJOINT_FOLDS
+    disjoint_days = days[-needed:-folds] if len(days) >= needed else []
+    primary_set = set(primary_days)
+    for day in sorted(primary_set | set(disjoint_days)):
         day_ts = int(pl.Series([day]).str.to_datetime("%Y-%m-%d").dt.epoch("s")[0])
         day_start = (day_ts // 86400) * 86400
         train_m = labeled & (day_col < day) & (mt <= day_start - 7200) & (mt >= day_start - window_days * 86400)
@@ -97,8 +101,9 @@ def measure(df: pl.DataFrame, score: str, q: float = 0.002, tp: float = 5.0,
         pnl = float(pnl_vectorized(tpv, mx[idx], fx[idx]).sum())
         rec = {"day": day, "takes": int(sel.sum()),
                "hits": int((mx[sel] >= tp).sum()) if sel.any() else 0, "pnl": pnl}
-        all_rows.append(rec)
-        if day < recent_start:
+        if day in primary_set:
+            all_rows.append(rec)
+        else:
             oos_rows.append(rec)
     A = pd.DataFrame(all_rows)
     O = pd.DataFrame(oos_rows)

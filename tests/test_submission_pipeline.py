@@ -83,11 +83,12 @@ def _run_script(data_root: Path, out: Path, extra: list[str], force_failure: boo
         capture_output=True,
         text=True,
         timeout=180,
+        check=False,
     )
 
 
 def test_forced_failure_leaves_valid_all_zero_submission(tmp_path: Path) -> None:
-    data_dir = _write_min_data(tmp_path, ["mint_a", "mint_b"])
+    _write_min_data(tmp_path, ["mint_a", "mint_b"])
     out = tmp_path / "fallback.csv"
     result = _run_script(tmp_path, out, ["--force-failure"], force_failure=True)
     assert result.returncode == 0, result.stderr

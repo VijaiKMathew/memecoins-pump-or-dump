@@ -19,7 +19,7 @@ ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT / "src") not in sys.path:
     sys.path.insert(0, str(ROOT / "src"))
 
-from qaggle.registry import multiple_comparison_report, record_trial  # noqa: E402
+from qaggle.registry import multiple_comparison_report, record_trial
 
 
 def _json_object(text: str) -> dict:
@@ -38,8 +38,8 @@ def report_markdown(report: dict) -> str:
         [
             "| n_trials | best_metric | expected_max_under_null | deflated_ok |",
             "|---:|---:|---:|:---:|",
-            f"| {report['n_trials']} | {report['best_metric']:.2f} "
-            f"| {report['expected_max_under_null']:.2f} | {ok} |",
+            (f"| {report['n_trials']} | {report['best_metric']:.2f} "
+            f"| {report['expected_max_under_null']:.2f} | {ok} |"),
         ]
     )
 

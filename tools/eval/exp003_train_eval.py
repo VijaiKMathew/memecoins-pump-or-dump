@@ -25,8 +25,8 @@ import polars as pl
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO))
 
-from qaggle.features import build_day  # noqa: E402
-from qaggle.metric import pnl_single  # noqa: E402
+from qaggle.features import build_day
+from qaggle.metric import pnl_single
 
 LEVELS = (3.0, 5.0, 8.0)
 MARGIN = 0.25  # default; --margin overrides
@@ -93,10 +93,6 @@ def fit_predict(train_df: pl.DataFrame, predict_df: pl.DataFrame, feats: list[st
     X_tr = train_df.select(feats).to_pandas().values.astype(np.float32)
     y = train_df["max_x"].to_numpy()
     P = predict_df.select(feats).to_pandas().values.astype(np.float32)
-    y_true_payoff = train_df.with_columns(
-        (pl.col("max_x") - 1.3).clip(-1.0, None).alias("pay")  # upper bound payoff (sustained)
-    )
-    payoff_win = train_df.select((pl.col("max_x") - 1.3)).to_numpy().ravel()
     payoff_miss = train_df.select(
         pl.max_horizontal((pl.col("final_x") - 1.3), pl.lit(-1.0))
     ).to_numpy().ravel()
@@ -157,7 +153,7 @@ def main(argv: list[str] | None = None) -> int:
         hist = [k for k in train_days if k < d]
         if not hist:
             continue
-        tr = ds.filter((pl.col("day").is_in(hist)))
+        tr = ds.filter(pl.col("day").is_in(hist))
         ev = ds.filter(pl.col("day") == d)
         dec = fit_predict(tr, ev, FEATS)
         pnl = sum(
@@ -188,7 +184,7 @@ def main(argv: list[str] | None = None) -> int:
             for m in mints:
                 val = float(tp_map.get(m, 0.0))
                 if val > 0:
-                    w.writerow([m, int(round(val))])
+                    w.writerow([m, round(val)])
                 else:
                     w.writerow([m, 0])
         print(f"wrote {out_csv}")

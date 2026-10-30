@@ -23,8 +23,8 @@ import polars as pl
 
 from qaggle.dataset import load_dataset
 from qaggle.metric import pnl_vectorized
-from qaggle.reputation import regime_conditioned_threshold
 from qaggle.repo import data_root, processed_root
+from qaggle.reputation import regime_conditioned_threshold
 
 DAY = 86400
 LEVELS = (5.0, 7.0, 10.0, 15.0)
@@ -205,14 +205,14 @@ def main(argv: list[str] | None = None) -> int:
         s = g["pnl"].sort_values(ascending=False)
         act = g[g["takes"] > 0]
         worst_idx = g["pnl"].idxmin()
-        eb.append(dict(
-            q=q, tp=L,
-            ex_best1=round(float(g.pnl.sum() - s.iloc[0]), 2),
-            ex_best2=round(float(g.pnl.sum() - s.iloc[:2].sum()), 2),
-            green_active=int((act["pnl"] > 0).sum()),
-            active_days=int(len(act)),
-            worst_day_takes=int(g.loc[worst_idx, "takes"]),
-        ))
+        eb.append({
+            "q": q, "tp": L,
+            "ex_best1": round(float(g.pnl.sum() - s.iloc[0]), 2),
+            "ex_best2": round(float(g.pnl.sum() - s.iloc[:2].sum()), 2),
+            "green_active": int((act["pnl"] > 0).sum()),
+            "active_days": len(act),
+            "worst_day_takes": int(g.loc[worst_idx, "takes"]),
+        })
     agg = agg.merge(pd.DataFrame(eb), on=["q", "tp"])
     agg["preset"] = "rep"
     agg["rule"] = "rep"

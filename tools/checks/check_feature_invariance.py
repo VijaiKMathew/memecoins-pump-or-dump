@@ -49,7 +49,7 @@ def _day_paths(day: str) -> tuple[Path, Path, Path]:
 
 
 def _day_bounds(day: str) -> tuple[int, int]:
-    start = int(dt.datetime.fromisoformat(day).replace(tzinfo=dt.timezone.utc).timestamp())
+    start = int(dt.datetime.fromisoformat(day).replace(tzinfo=dt.UTC).timestamp())
     return start, start + DAY_SECONDS
 
 
@@ -151,12 +151,12 @@ def _failed_token(tokens: pl.DataFrame, curve: Path) -> str:
         if mint in candidates:
             return mint
     if counts.height:
-        return sorted(candidates)[0]
+        return min(candidates)
     raise IntegrityError("no token has both reverted and successful curve trades")
 
 
 def check_failed_trades(tokens: pl.DataFrame, sources: tuple[Path, Path, Path], full: pl.DataFrame) -> str:
-    curve, swap, creation = sources
+    curve, _, _ = sources
     mint = _failed_token(tokens, curve)
     token_pf = pl.read_parquet(
         curve,

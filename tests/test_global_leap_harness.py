@@ -146,3 +146,25 @@ class TestGlobalLeapHarness(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
+
+
+def test_dedupe_candidates_collapses_identical_arm_outputs() -> None:
+    from tools.harness.run_global_leap_harness import dedupe_candidates
+
+    cfg = ReputationPolicyConfig(max_bundled_buys=2.0, step_up_tp=7.0)
+    expr = "rep_buyer_rate5 + 0.22 * rep_best_buyer_rate5"
+    first = PolicyCandidateState(arm=AlphaArm.REPUTATION_BREADTH, name="a", config=cfg, score_expr=expr, cv_pnl=30.0)
+    dup = PolicyCandidateState(arm=AlphaArm.SYBIL_BUNDLE_GATE, name="b", config=cfg, score_expr=expr, cv_pnl=31.0)
+    other = PolicyCandidateState(arm=AlphaArm.REGIME_ADAPTIVE, name="c", config=cfg, score_expr=expr, cv_pnl=29.0)
+    distinct = PolicyCandidateState(
+        arm=AlphaArm.REPUTATION_BREADTH,
+        name="d",
+        config=ReputationPolicyConfig(),
+        score_expr="rep_buyer_rate5",
+        cv_pnl=20.0,
+    )
+    out = dedupe_candidates([first, dup, other, distinct])
+    assert len(out) == 2
+    collapsed = [s for s in out if s.score_expr == expr]
+    assert len(collapsed) == 1
+    assert collapsed[0].name == "b"  # highest utility survives

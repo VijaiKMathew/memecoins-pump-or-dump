@@ -59,7 +59,7 @@ def evaluate(predict_fn) -> dict:
         pool_cal = pool.filter(pl.col("mt") >= cal_cut)
         if len(pool_fit) < 1000 or len(pool_cal) < 100 or len(test) == 0:
             continue
-        tps, info = predict_fn(pool_fit, pool_cal, test)
+        tps, _ = predict_fn(pool_fit, pool_cal, test)
         mx = test["max_x"].to_list()
         fx = test["final_x"].to_list()
         pnl = pnl_sum([float(x) for x in tps], [float(x) for x in mx], [float(x) for x in fx])

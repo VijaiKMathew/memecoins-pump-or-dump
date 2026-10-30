@@ -17,8 +17,8 @@ import numpy as np
 import pandas as pd
 
 from qaggle.metric import pnl_sum
-from tools.eval.starter2_features import COST, EMBARGO, WIN, build_frames, day_list
-from tools.eval.starter2_model import LGB, HOLD, SEEDS
+from tools.eval.starter2_features import EMBARGO, WIN, build_frames, day_list
+from tools.eval.starter2_model import HOLD, LGB
 
 LEVELS = (3.0, 4.0, 5.0, 7.0, 10.0)
 
@@ -37,7 +37,7 @@ def cascade_fit_predict(cols, trn, val, seeds=(0, 1, 2)):
 
 
 def main() -> int:
-    TR, TE, FE, ALL = build_frames(day_list())
+    TR, _, _, ALL = build_frames(day_list())
     days = sorted(TR.day.unique())
     START = max(10, len(days) - 16)
     rows = []

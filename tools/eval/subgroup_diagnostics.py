@@ -19,7 +19,7 @@ from __future__ import annotations
 
 import argparse
 import sys
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
@@ -166,7 +166,7 @@ def summarize_cohort(df: pd.DataFrame, group_col: str) -> pd.DataFrame:
 
 
 def generate_report(takes_df: pd.DataFrame, leap_takes_df: pd.DataFrame) -> str:
-    now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+    now = datetime.now(UTC).strftime("%Y-%m-%d %H:%M UTC")
 
     takes_df["bundle_cohort"] = pd.cut(
         takes_df["bundled_buys_count"],

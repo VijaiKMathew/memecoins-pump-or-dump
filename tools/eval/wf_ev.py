@@ -135,7 +135,7 @@ def run_fold(df: pl.DataFrame, cfg: dict, day: str, feat_cols: list[str]) -> dic
     takes = tp > 0
     hits = int((mx[takes] >= tp[takes]).sum()) if takes.any() else 0
     return {
-        "day": day, "skipped": False, "n": int(len(x)), "takes": int(takes.sum()),
+        "day": day, "skipped": False, "n": len(x), "takes": int(takes.sum()),
         "hits": hits, "prec": round(hits / max(int(takes.sum()), 1), 4),
         "pnl": round(float(pnl.sum()), 2), "fit_s": round(time.time() - t0, 1),
         "train_n": int(tr_mask.sum()),

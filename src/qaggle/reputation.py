@@ -366,11 +366,11 @@ def cabal_wallet_scores(
             x_tr = np.hstack([emb[tr_rows], np.log1p(train["n"].to_numpy().astype(np.float64)).reshape(-1, 1)])
         else:
             x_tr = np.log1p(train["n"].to_numpy().astype(np.float64)).reshape(-1, 1)
-        params = dict(
-            n_estimators=80, num_leaves=15, learning_rate=0.05,
-            min_child_samples=4, subsample=0.9, colsample_bytree=0.9,
-            random_state=random_state, verbose=-1,
-        )
+        params = {
+            "n_estimators": 80, "num_leaves": 15, "learning_rate": 0.05,
+            "min_child_samples": 4, "subsample": 0.9, "colsample_bytree": 0.9,
+            "random_state": random_state, "verbose": -1,
+        }
         if train["p5"].n_unique() > 1 and len(tr_rows) > 4:
             p5[tr_rows] = lgb.LGBMRegressor(**params).fit(x_tr, train["p5"].to_numpy()).predict(x_tr)
         else:
@@ -848,7 +848,6 @@ def breadth_reputation_features(
             float(np.dot(c8, weights) / w_sum),
         ]
 
-    schema = [pl.Float64] * len(BREADTH_COLS)
     res = pl.DataFrame(out, schema=BREADTH_COLS, orient="row")
     res = res.select([pl.col(c).cast(pl.Float64) for c in BREADTH_COLS])
     return res.with_columns(pl.Series("mint", t_mints)).select(["mint", *BREADTH_COLS])

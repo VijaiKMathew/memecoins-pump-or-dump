@@ -14,7 +14,7 @@ import hashlib
 import json
 import os
 import threading
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 import numpy as np
@@ -110,7 +110,7 @@ def record_trial(
 ) -> Path:
     """Append one trial to the JSONL log and the markdown ledger."""
     record = {
-        "utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "utc": datetime.now(UTC).isoformat(timespec="seconds"),
         "name": str(name),
         "config_hash": config_hash(config),
         "config": _canonical(config),

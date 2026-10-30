@@ -6,14 +6,20 @@ import csv
 from pathlib import Path
 
 from qaggle.metric import pnl_sum
-from qaggle.repo import repo_root, sample_submission_path, test_path, train_archive_path, train_path
+from qaggle.repo import (
+    repo_root,
+    sample_submission_path,
+    test_path,
+    train_archive_path,
+    train_path,
+)
 
 TP_FIXED = 5.0
 
 
 def load_labels(path: Path):
     import csv as _csv
-    tps, mxs, fxs = [], [], []
+    _, mxs, fxs = [], [], []
     with path.open() as f:
         r = _csv.DictReader(f)
         for row in r:

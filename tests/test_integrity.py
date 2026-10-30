@@ -10,7 +10,12 @@ from pathlib import Path
 import polars as pl
 import pytest
 
-from qaggle.cache import input_fingerprint, manifest_path, verify_manifest, write_manifest
+from qaggle.cache import (
+    input_fingerprint,
+    manifest_path,
+    verify_manifest,
+    write_manifest,
+)
 from qaggle.features import LAUNCH_FEATS
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -26,7 +31,7 @@ def _load_checker():
 
 
 def _synthetic_sources(root: Path) -> tuple[Path, Path, Path, pl.DataFrame]:
-    start = int(dt.datetime.fromisoformat(DAY).replace(tzinfo=dt.timezone.utc).timestamp())
+    start = int(dt.datetime.fromisoformat(DAY).replace(tzinfo=dt.UTC).timestamp())
     mints = [f"mint{i:02d}" for i in range(8)]
     mt = [start + i * 1000 for i in range(len(mints))]
     creation_dir = root / "competition"

@@ -17,7 +17,6 @@ from tools.loop.mutable_model import DEFAULT_CONFIG, fit_predict
 
 
 def hypotheses() -> list[tuple[str, dict]]:
-    base = DEFAULT_CONFIG
     Hs: list[tuple[str, dict]] = []
     Hs.append(("H00-champion-replica", {}))
     Hs.append(("H01-ratios-feats", {"features": "ratios"}))
@@ -58,7 +57,7 @@ def main() -> int:
             t0 = time.time()
             try:
                 res = evaluate(lambda pf, pc, te, c=cfg: fit_predict(pf, pc, te, c))
-            except Exception as e:
+            except Exception as e:  # noqa: BLE001 - one bad config must not abort the sweep
                 print(f"{name}: ERROR {e}", flush=True)
                 continue
             dt = time.time() - t0

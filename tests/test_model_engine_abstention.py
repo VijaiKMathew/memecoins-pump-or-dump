@@ -31,7 +31,7 @@ def test_abstention_probabilities_within_unit_interval(setup):
     engine, calib, test, _ = setup
     head = fit_abstention(engine, calib)
     scores = abstention_scores(engine, head, test)
-    for level, s in scores.items():
+    for s in scores.values():
         assert np.isfinite(s).all()
         assert (s >= 0.0).all() and (s <= 1.0).all()
     assert 0.0 <= head.threshold <= 1.0

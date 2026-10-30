@@ -44,7 +44,7 @@ def main(argv: list[str] | None = None) -> int:
             continue
         try:
             x = ds[c].cast(pl.Float64).to_numpy()
-        except Exception:
+        except (pl.exceptions.PolarsError, ValueError, TypeError):
             continue
         m = np.isfinite(x)
         if m.sum() < 1000 or np.nanstd(x[m]) == 0:

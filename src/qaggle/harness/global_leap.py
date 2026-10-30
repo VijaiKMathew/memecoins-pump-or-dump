@@ -20,7 +20,6 @@ import dataclasses
 import enum
 import math
 import random
-import time
 from dataclasses import asdict, dataclass, field
 from typing import Any
 
@@ -126,13 +125,13 @@ class ElasticityBandit:
         self.c = exploration_weight
         self.counts: dict[AlphaArm, int] = {arm: 0 for arm in AlphaArm}
         self.total_rewards: dict[AlphaArm, float] = {arm: 0.0 for arm in AlphaArm}
-        # Baseline PnL achieved per arm (EXP-011 champion = +26.56 SOL)
+        # Baseline PnL achieved per arm (EXP-011 champion = +25.56 SOL on fresh30)
         self.best_pnl: dict[AlphaArm, float] = {
-            AlphaArm.REPUTATION_BREADTH: 26.56,
-            AlphaArm.SYBIL_BUNDLE_GATE: 26.56,
-            AlphaArm.REGIME_ADAPTIVE: 26.56,
-            AlphaArm.MULTI_BARRIER_STEPUP: 26.56,
-            AlphaArm.ORTHOGONAL_CONSENSUS: 26.56,
+            AlphaArm.REPUTATION_BREADTH: 25.56,
+            AlphaArm.SYBIL_BUNDLE_GATE: 25.56,
+            AlphaArm.REGIME_ADAPTIVE: 25.56,
+            AlphaArm.MULTI_BARRIER_STEPUP: 25.56,
+            AlphaArm.ORTHOGONAL_CONSENSUS: 25.56,
         }
         # Theoretical PnL ceiling per arm based on cohort/oracle decomposition
         self.theoretical_caps: dict[AlphaArm, float] = {
@@ -303,7 +302,7 @@ class GlobalLeapOptimizer:
 
     def __init__(
         self,
-        baseline_pnl: float = 26.56,
+        baseline_pnl: float = 25.56,
         leap_delta: float = 2.0,
         initial_temp: float = 1.0,
         cooling_rate: float = 0.88,

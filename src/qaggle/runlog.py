@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -19,7 +19,7 @@ def append_event(kind: str, **fields: Any) -> dict[str, Any]:
     path = events_log_path()
     path.parent.mkdir(parents=True, exist_ok=True)
     record: dict[str, Any] = {
-        "utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "utc": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "kind": str(kind),
         **fields,
     }

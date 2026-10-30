@@ -10,7 +10,7 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools" / "eval"))
 
-import validation as V  # noqa: E402
+import validation as V
 
 
 def _daily_series() -> np.ndarray:

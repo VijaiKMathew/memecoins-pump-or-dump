@@ -55,8 +55,8 @@ def load_counts(train_days: set[str], test_days: set[str]) -> pd.DataFrame:
 
 
 FE = ["n_curve", "n_failed", "n_pool", "age_s", "dev_balance", "bundled_buys"]
-LGB = dict(n_estimators=300, learning_rate=0.05, num_leaves=15, min_child_samples=50,
-           verbose=-1, n_jobs=4)
+LGB = {"n_estimators": 300, "learning_rate": 0.05, "num_leaves": 15, "min_child_samples": 50,
+           "verbose": -1, "n_jobs": 4}
 
 
 def fit_predict(trn, val):
@@ -103,8 +103,8 @@ def main() -> int:
         trn = TR[(TR.day < day) & (TR.mt <= val.mt.min() - WIN - EMBARGO)]
         tp = decide(fit_predict(trn, val), buy_threshold(trn))
         s = pnl(tp, val.max_x.values, val.final_x.values)
-        rows.append(dict(day=day, tokens=len(val), taken=int((tp > 0).sum()),
-                         hits=int((val.max_x.values[tp > 0] >= K).sum()), pnl=round(float(s.sum()), 2)))
+        rows.append({"day": day, "tokens": len(val), "taken": int((tp > 0).sum()),
+                         "hits": int((val.max_x.values[tp > 0] >= K).sum()), "pnl": round(float(s.sum()), 2)})
     WF = pd.DataFrame(rows)
     print(WF.to_string(index=False))
     print(f"\ntotal {WF.pnl.sum():+.2f} over {len(WF)} days, green {int((WF.pnl > 0).sum())}, "

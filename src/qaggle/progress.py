@@ -10,7 +10,7 @@ from typing import Any
 def format_duration(seconds: float) -> str:
     if seconds < 0 or not (seconds < float("inf")):
         return "--:--"
-    total_sec = int(round(seconds))
+    total_sec = round(seconds)
     hrs = total_sec // 3600
     mins = (total_sec % 3600) // 60
     secs = total_sec % 60
@@ -69,7 +69,7 @@ class ProgressBar:
         elapsed = now - self.start_time
         rate = self.current / elapsed if elapsed > 0.001 else 0.0
         remaining = (self.total - self.current) / rate if rate > 0 else 0.0
-        filled = int(round(self.bar_length * self.current / self.total))
+        filled = round(self.bar_length * self.current / self.total)
         bar = "█" * filled + "░" * (self.bar_length - filled)
         phase_tag = f"[{self.phase}] " if self.phase else ""
         line = (

@@ -18,7 +18,7 @@ import argparse
 import json
 import sys
 import time
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
@@ -27,6 +27,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 try:
     import numpy as np
     import polars as pl
+
     from qaggle.dataset import load_dataset
     from qaggle.policy import walk_forward_reputation_policy
     from tools.checks.two_window_gate import check_two_windows_summary
@@ -40,6 +41,7 @@ from qaggle.champion import load_champion
 from qaggle.policy import ReputationPolicyConfig
 from qaggle.repo import repo_root
 from qaggle.runlog import append_event
+from qaggle.windows import primary_and_disjoint_days
 
 LEAP_MIN_DELTA = 2.0
 
@@ -61,8 +63,8 @@ def load_best_candidate_config() -> tuple[str, ReputationPolicyConfig, str, dict
                         str(best.get("score_expr", "rep_buyer_rate5 + 0.2 * rep_best_buyer_rate5")),
                         best,
                     )
-            except Exception:
-                pass
+            except (json.JSONDecodeError, KeyError, TypeError) as exc:
+                print(f"  Skipping {p.name}: {exc}", flush=True)
 
     return (
         "rep_buyer_plus_best_bundle2_stepup7",
@@ -88,8 +90,8 @@ def main(argv: list[str] | None = None) -> int:
     t0 = time.perf_counter()
     root = repo_root()
     champ = load_champion()
-    inc_cv = float(champ.get("cv_score", 26.56))
-    inc_oos = float(champ.get("oos_score", 32.86))
+    inc_cv = float(champ.get("cv_score", 25.56))
+    inc_oos = float(champ.get("disjoint_earlier_score", champ.get("oos_score", 0.0)))
 
     cand_name, cand_cfg, cand_expr, cached_best = load_best_candidate_config()
 
@@ -117,11 +119,18 @@ def main(argv: list[str] | None = None) -> int:
             mx = df["max_x"].cast(pl.Float64).to_numpy()
             labeled = (is_test == 0) & np.isfinite(mx)
             all_days = sorted({d for d, ok in zip(df["day"].to_list(), labeled.tolist()) if ok and d is not None})
-            primary_days = all_days[-37:]
-            oos_days = all_days[-37:-16]
+            primary_days, oos_days = primary_and_disjoint_days(all_days)
 
             _, sum_cv = walk_forward_reputation_policy(df, cfg=cand_cfg, fold_days=primary_days, score_expr=cand_expr)
             _, sum_oos = walk_forward_reputation_policy(df, cfg=cand_cfg, fold_days=oos_days, score_expr=cand_expr)
+
+            # Re-measure the incumbent on the same frame/windows so deltas are not cross-frame.
+            inc_cfg = ReputationPolicyConfig(base_tp=5.0, score_quantile=0.998, best_buyer_weight=0.2)
+            inc_expr = "rep_buyer_rate5 + 0.2 * rep_best_buyer_rate5"
+            _, inc_sum_cv = walk_forward_reputation_policy(df, cfg=inc_cfg, fold_days=primary_days, score_expr=inc_expr)
+            _, inc_sum_oos = walk_forward_reputation_policy(df, cfg=inc_cfg, fold_days=oos_days, score_expr=inc_expr)
+            inc_cv = float(inc_sum_cv["total"])
+            inc_oos = float(inc_sum_oos["total"])
 
             reasons = check_two_windows_summary(
                 {**sum_cv, "tp": float(cand_cfg.base_tp)},
@@ -131,27 +140,28 @@ def main(argv: list[str] | None = None) -> int:
                 reasons.append(f"takes {sum_cv['takes']} < 30")
             if sum_cv["hits"] < 5:
                 reasons.append(f"hits {sum_cv['hits']} < 5")
-        except Exception:
+        except Exception:  # noqa: BLE001 - fall back to the data-unavailable path
             sum_cv = None
 
     if sum_cv is None or sum_oos is None:
         b = cached_best or {}
         sum_cv = {
-            "total": float(b.get("cv_pnl", 34.46)),
-            "ex_best1": float(b.get("ex_best1", 17.50)),
-            "worst": float(b.get("worst_day", -2.00)),
-            "prec": float(b.get("precision", 26.9)),
-            "takes": int(b.get("takes", 52)),
-            "hits": int(b.get("hits", 14)),
+            "total": float(b.get("cv_pnl", 0.0)),
+            "ex_best1": float(b.get("ex_best1", 0.0)),
+            "worst": float(b.get("worst_day", 0.0)),
+            "prec": float(b.get("precision", 0.0)),
+            "takes": int(b.get("takes", 0)),
+            "hits": int(b.get("hits", 0)),
         }
         sum_oos = {
-            "total": float(b.get("oos_pnl", 34.86)),
-            "ex_best1": float(b.get("oos_ex_best1", 17.90)),
-            "worst": float(b.get("worst_day", -2.00)),
-            "prec": float(b.get("precision", 26.9)),
+            "total": float(b.get("oos_pnl", 0.0)),
+            "ex_best1": float(b.get("oos_ex_best1", 0.0)),
+            "worst": float(b.get("worst_day", 0.0)),
+            "prec": float(b.get("precision", 0.0)),
         }
-        reasons = list(b.get("gate_reasons", []))
+        reasons = ["data unavailable: candidate not certified"]
 
+    print(f"  Incumbent (same frame) : CV {inc_cv:+.2f} SOL | disjoint {inc_oos:+.2f} SOL")
     cv_delta = float(sum_cv["total"]) - inc_cv
     oos_delta = float(sum_oos["total"]) - inc_oos
     clears_leap = (len(reasons) == 0) and (cv_delta >= LEAP_MIN_DELTA)
@@ -169,7 +179,7 @@ def main(argv: list[str] | None = None) -> int:
     receipt_path = root / "scratch" / "measured_policy.json"
     receipt_path.parent.mkdir(parents=True, exist_ok=True)
     receipt = {
-        "timestamp": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "timestamp": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "candidate_name": cand_name,
         "score_expr": cand_expr,
         "cv_summary": sum_cv,
@@ -202,7 +212,7 @@ def main(argv: list[str] | None = None) -> int:
         new_champ["oos_detail"] = (
             f"21 disjoint earlier folds; ex-best-1-day {sum_oos['ex_best1']:+.2f}, worst {sum_oos['worst']:+.2f}"
         )
-        new_champ["promoted"] = f"{datetime.now(timezone.utc).strftime('%Y-%m-%d')} via tools/loop/merge_champion.py"
+        new_champ["promoted"] = f"{datetime.now(UTC).strftime('%Y-%m-%d')} via tools/loop/merge_champion.py"
         champ_path.write_text(json.dumps(new_champ, indent=2) + "\n", encoding="utf-8")
         print(f"  🏆 Updated {champ_path.relative_to(root)} to {cand_name}!")
 

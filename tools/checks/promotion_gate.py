@@ -49,7 +49,7 @@ def check(row: pd.Series, oos: pd.Series | None) -> list[str]:
     fails: list[str] = []
     green_active = row.get("green_active", row.green)
     active_days = row.get("active_days", row.folds)
-    prec = row.prec if row.prec > 1 else row.prec  # percentage or fraction
+    prec = row.prec  # percentage or fraction
     prec_frac = prec / 100.0 if prec > 1 else prec
     bar = COLD_BREAKEVEN.get(float(row.tp))
     if bar is not None and prec_frac < bar:
@@ -59,7 +59,6 @@ def check(row: pd.Series, oos: pd.Series | None) -> list[str]:
         fails.append(f"total PnL {row.total:+.2f} <= 0")
     if row.ex_best1 < 0:
         fails.append(f"ex-best-1 PnL {row.ex_best1:+.2f} < 0 (one day carries the result)")
-    folds = max(int(row.folds), 1)
     if active_days and green_active < active_days / 3:
         fails.append(f"green active days {int(green_active)}/{int(active_days)} below one third")
     if active_days < 5:

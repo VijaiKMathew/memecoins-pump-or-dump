@@ -1,8 +1,8 @@
 # Current State — memecoins-pump-or-dump
 
 **Created:** 2026-10-29  
-**Last updated:** 2026-10-29 (UTC; Revision 4.1)  
-**Version:** 1.2  
+**Last updated:** 2026-10-30 (UTC; Revision 4.2)  
+**Version:** 1.3  
 **Competition:** [memecoins-pump-or-dump](https://www.kaggle.com/competitions/memecoins-pump-or-dump)  
 **Metric:** sum of simulated PnL over 14 unseen daily windows (2026-12-01 → 2026-12-14)  
 **Freeze:** 2026-11-30 23:59 UTC  
@@ -10,6 +10,23 @@
 
 This is the authoritative snapshot. If any other document disagrees with this one, this one wins
 and the contradiction must be recorded in `EXPERIMENTS.md`.
+
+### Revision 4.2 — top-2 certification (2026-10-30)
+
+- **Top-2 challenge rejected.** The two distinct leaders in `scratch/global_leap_results.json`
+  (`s6e10_orthogonal_consensus_apex` and `regime_adaptive_24h_vs_30d`) were re-run on the
+  30-day-history frame with the truly disjoint `2026-08-31 → 09-20` window. The consensus apex is
+  **+36.36 current / +38.06 prior / −0.20 disjoint** (20.0% precision, ex-best −3.90); the regime
+  variant is **+26.45 / +24.15 / −7.35**. Both fail `two_window_gate` (negative disjoint total,
+  sign flip, ex-best < 0, precision < 21.3%), so **nothing was promoted or submitted** (EXP-017).
+- **Harness fixes.** `run_global_leap_harness.py`, `neighborhood_search.py`, `merge_champion.py`,
+  and `run_tree_search.py` now take the disjoint window from `qaggle.windows.primary_and_disjoint_days`
+  instead of `all_days[-37:-16]` (which was inside the primary window). The global-leap harness
+  deduplicates candidates by `(config, score_expr)` and refuses to certify when data is unavailable.
+- **Tracker corrected.** `HARNESS_TRACKER.md` now records the champion's disjoint score (`−22.79`)
+  and marks the consensus/step-up milestones as rejected instead of "global frontier".
+- **Tooling review.** `ruff check src tools tests main.py` is clean; 111 tests pass. The shared
+  `qaggle.windows.primary_and_disjoint_days` helper is now the single source of fold arithmetic.
 
 ### Revision 4.1 implementation (2026-10-29)
 
@@ -36,7 +53,7 @@ codebase. These corrections supersede the matching lines below until this snapsh
   and **+25.06 on the current window (−0.50)**; worst day −2.00. A risk overlay, not alpha.
 - Last 28d = **−1.20** (20 takes, 4 hits); last 14d = **+0.70** (4 takes, 1 hit); last 6d = 0 takes.
   The binding constraint remains **R1**.
-- Harness: **101 tests pass** after Revision 4.1; `CHAMPION.json` now carries the verified 30-day current/prior numbers (see below).
+- Harness: **111 tests pass** after Revision 4.2; `CHAMPION.json` now carries the verified 30-day current/prior numbers (see below).
 
 ---
 
@@ -51,8 +68,8 @@ codebase. These corrections supersede the matching lines below until this snapsh
 | Last Kaggle submission | ref `57763301`, 2026-10-28 window, **0.00** (the policy took 0 of 320 tokens) |
 | `/link` handshake | already done — ref `57759508`, description `5767115` (COMPLETE) |
 | Kaggle team | `zoro-in-action` (`vijaikm`) |
-| Harness | **101 tests green**; metric, submission, pitfalls, and batch-invariance gates green; feature-invariance green on `2026-10-26` (the default latest-day run hits unlabeled `10-28`); promotion and two-window gates used as manual promotion gates |
-| Repository | `main` after merging `impl/top50-rev3` with the concurrent Revision 4.0 WIP (`efefa54`); 101 tests; worktree cleanup pending |
+| Harness | **111 tests green**; metric, submission, pitfalls, and batch-invariance gates green; feature-invariance green on `2026-10-26` (the default latest-day run hits unlabeled `10-28`); promotion and two-window gates used as manual promotion gates |
+| Repository | `main` after Revision 4.2; 111 tests; `ruff check` clean; worktree cleanup pending |
 
 ### The policy in one line
 Buy a token at `tp = 5` when the wallets that bought it early have a track record of reaching 5x on

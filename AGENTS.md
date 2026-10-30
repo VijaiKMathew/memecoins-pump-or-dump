@@ -165,6 +165,9 @@ Authoritative snapshot, ranked roadblocks and next steps: `docs/status/CURRENT_S
 - Re-measure the champion and every gate candidate on the *same* frame and window you will quote: the cached frame gave the bundle gate +32.46; the 30-day-history frame gave +31.46 on the prior window (+0.50) and +25.06 on the current window (−0.50). A gate that only helps on one frame is a risk overlay, not alpha.
 - Build walk-forward fold windows from **labeled days only**: including the unlabeled 10-28 test day as a zero fold shifted the 37-day window and produced a spurious +27.56; the legal current window is +25.56 and the prior window is +30.96.
 - A within-window OOS is not a disjoint earlier window: the champion's within-window OOS is +31.86 but the truly disjoint 2026-08-31..09-20 window is **−22.79**, so `two_window_gate` and `promotion_gate` reject it. Always run the disjoint window and never call a champion certified without it.
+- `run_global_leap_harness.py` labels `all_days[-37:-16]` "OOS", but that slice sits *inside* the current 37-day window; never quote it as a disjoint holdout (the legal disjoint window is 2026-08-31→09-20, and the consensus apex scores −0.20 there on fresh30).
+- The five global-leap arms collapse to the same `(config, score_expr)` after structural kicks, so `global_leap_results.json` can contain duplicated "top 2" candidates; dedupe by `(config, score_expr)` before certifying or submitting anything called "top 2".
+- `rep_clean_30dhist.parquet` carries only the two reputation columns and labels; join `a_sol`, `bundled_buys_count`, and `rep_known_share` from the deduped cache by `mint`, and drop the `rep_known_share` term when certifying the consensus expression on fresh30.
 
 ## What Worked
 

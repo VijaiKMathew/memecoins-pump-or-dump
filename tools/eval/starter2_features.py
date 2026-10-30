@@ -15,7 +15,6 @@ Legal invariants enforced:
 from __future__ import annotations
 
 import gc
-import os
 import re
 import sys
 import time
@@ -26,7 +25,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 import numpy as np
 import pandas as pd
 
-from qaggle.repo import data_root, processed_root, repo_root
+from qaggle.repo import data_root, processed_root
 
 COST, WIN, EMBARGO, K = 0.3, 3600, 3600, 5
 DATA = data_root()
@@ -108,7 +107,7 @@ def day_list() -> list[tuple[str, Path, Path]]:
     def ok(p: Path) -> bool:
         try:
             return pq.ParquetFile(p).metadata.num_rows > 0
-        except Exception:
+        except (OSError, ValueError):
             return False
 
     days = []

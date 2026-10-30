@@ -10,10 +10,8 @@ from __future__ import annotations
 
 import argparse
 import platform
-import shutil
 import subprocess
 import sys
-import tempfile
 import time
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
@@ -87,13 +85,13 @@ def probe_backends() -> dict:
         try:
             m = __import__(mod)
             out[mod] = getattr(m, "__version__", "installed")
-        except Exception:
+        except ImportError:
             out[mod] = None
     try:
         import xgboost as xgb
 
         out["xgb_cuda"] = bool(xgb.build_info().get("USE_CUDA"))
-    except Exception:
+    except (ImportError, AttributeError):
         out["xgb_cuda"] = None
     return out
 
@@ -185,7 +183,7 @@ Notes:
 
 | module | version |
 |---|---|
-""" + "\n".join(f"| {k} | {v if v else 'not installed'} |" for k, v in backends.items()) + f"""
+""" + "\n".join(f"| {k} | {v if v else 'not installed'} |" for k, v in backends.items()) + """
 
 `--backend xgb-gpu` is wired and selects `device='cuda'` when XGBoost has a
 CUDA build (all Kaggle GPU images and Colab GPU runtimes do). The LightGBM

@@ -13,7 +13,6 @@ Per fold it evaluates a grid of (depth q, tp) so one pass yields the full pictur
 from __future__ import annotations
 
 import argparse
-import json
 import sys
 import time
 from pathlib import Path
@@ -28,7 +27,6 @@ import polars as pl
 from qaggle.dataset import feature_columns, load_dataset
 from qaggle.ev_engine import fit_platt
 from qaggle.metric import pnl_vectorized
-from qaggle.repo import repo_root
 
 DAY = 86400
 NON_FEATURES = {"mint", "mt", "max_x", "final_x", "day", "is_test", "_maxx", "_fx"}

@@ -17,7 +17,6 @@ Usage:
 from __future__ import annotations
 
 import argparse
-import dataclasses
 import json
 import sys
 import time
@@ -39,6 +38,7 @@ from qaggle.harness.global_leap import (
 from qaggle.policy import ReputationPolicyConfig, walk_forward_reputation_policy
 from qaggle.progress import ProgressBar
 from qaggle.repo import repo_root
+from qaggle.windows import primary_and_disjoint_days
 from tools.checks.two_window_gate import check_two_windows_summary
 
 
@@ -59,8 +59,7 @@ def main(argv: list[str] | None = None) -> int:
     mx = df["max_x"].cast(pl.Float64).to_numpy()
     labeled = (is_test == 0) & np.isfinite(mx)
     all_days = sorted({d for d, ok in zip(df["day"].to_list(), labeled.tolist()) if ok and d is not None})
-    primary_days = all_days[-37:]
-    oos_days = all_days[-37:-16]
+    primary_days, oos_days = primary_and_disjoint_days(all_days)
 
     seed = ReputationPolicyConfig(base_tp=5.0, score_quantile=0.998, best_buyer_weight=0.20)
     candidates = generate_policy_neighborhood(seed, radius=args.radius)

@@ -223,7 +223,9 @@ Once a Tier-1 Frontier model (Argon / Fable / Opus / o1) has reviewed the archit
 
 ## 4. Autonomous Global Leap & Basin Hopping Loop (`s6e10` × `quantum-circuit`)
 
-To break out of local optima (`+26.56 SOL`) and reach global optima (`+34.46+ SOL` CV / `+34.86+ SOL` OOS, clearing the `+31.38 SOL` Gold Medal cutoff), execute the integrated Global Leap suite:
+To break out of local optima (`+25.56 SOL` current 37f), execute the integrated Global Leap suite.
+The former `+34.46` / `+34.86` "global optima" pair was a within-window/cached-frame artefact; on the
+truly disjoint `2026-08-31 → 09-20` window the best challenger is `−0.20` and is **rejected** (EXP-017).
 
 ```bash
 # 1. Run S6E10 Subgroup & Cohort Friction Diagnostics

@@ -224,13 +224,13 @@ def _calibration_split(df: pl.DataFrame) -> tuple[pl.DataFrame, pl.DataFrame]:
     """Core-train / calibration split: last 20% of days, else last 20% rows."""
     if "day" in df.columns and df["day"].n_unique() >= 2:
         days = sorted(df["day"].cast(pl.Utf8).unique().to_list())
-        n_hold = max(1, int(round(CAL_DAY_FRACTION * len(days))))
+        n_hold = max(1, round(CAL_DAY_FRACTION * len(days)))
         hold = set(days[-n_hold:])
         cal = df.filter(pl.col("day").cast(pl.Utf8).is_in(list(hold)))
         core = df.filter(~pl.col("day").cast(pl.Utf8).is_in(list(hold)))
         if core.height >= MIN_CAL_ROWS and cal.height >= MIN_CAL_ROWS:
             return core, cal
-    n_hold = max(1, int(round(CAL_DAY_FRACTION * df.height)))
+    n_hold = max(1, round(CAL_DAY_FRACTION * df.height))
     return df.head(df.height - n_hold), df.tail(n_hold)
 
 

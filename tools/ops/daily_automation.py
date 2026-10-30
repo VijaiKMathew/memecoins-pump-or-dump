@@ -9,8 +9,7 @@ from __future__ import annotations
 import subprocess
 import sys
 import time
-from datetime import datetime, timezone
-from pathlib import Path
+from datetime import UTC, datetime
 
 from qaggle.repo import repo_root
 
@@ -18,7 +17,7 @@ LOG = repo_root() / "logs" / "daily_automation.log"
 
 
 def log(msg: str) -> None:
-    stamp = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    stamp = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
     line = f"{stamp} {msg}"
     print(line, flush=True)
     with LOG.open("a") as f:
@@ -32,6 +31,7 @@ def main() -> int:
     rc = subprocess.run(
         [sys.executable, "tools/datasets/day_tapes.py", "--newest-missing"],
         cwd=str(repo_root()),
+        check=False,
     ).returncode
     log(f"day_tapes rc={rc} elapsed={time.time()-t0:.0f}s")
     return rc

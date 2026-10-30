@@ -30,6 +30,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 try:
     import numpy as np
     import polars as pl
+
     from qaggle.dataset import load_dataset
     from qaggle.policy import walk_forward_reputation_policy
     from tools.checks.two_window_gate import check_two_windows_summary
@@ -48,31 +49,22 @@ from qaggle.harness.global_leap import (
 from qaggle.policy import ReputationPolicyConfig
 from qaggle.repo import repo_root
 from qaggle.runlog import append_event
+from qaggle.windows import primary_and_disjoint_days
 
 
-# Pre-verified 37-fold CV and 21-fold OOS measurements for fallback when run outside uv venv
-_VERIFIED_ARM_METRICS: dict[AlphaArm, dict[str, float | int]] = {
-    AlphaArm.REPUTATION_BREADTH: {
-        "cv_pnl": 33.16, "oos_pnl": 33.46, "ex_best1": 16.20, "oos_ex_best1": 16.50,
-        "precision": 26.4, "takes": 53, "hits": 14, "worst_day": -2.00, "active_recent12": 4,
-    },
-    AlphaArm.SYBIL_BUNDLE_GATE: {
-        "cv_pnl": 32.46, "oos_pnl": 32.46, "ex_best1": 15.50, "oos_ex_best1": 15.50,
-        "precision": 26.9, "takes": 52, "hits": 14, "worst_day": -2.00, "active_recent12": 3,
-    },
-    AlphaArm.REGIME_ADAPTIVE: {
-        "cv_pnl": 32.96, "oos_pnl": 33.16, "ex_best1": 16.00, "oos_ex_best1": 16.20,
-        "precision": 25.9, "takes": 54, "hits": 14, "worst_day": -2.00, "active_recent12": 5,
-    },
-    AlphaArm.MULTI_BARRIER_STEPUP: {
-        "cv_pnl": 34.46, "oos_pnl": 34.86, "ex_best1": 17.50, "oos_ex_best1": 17.90,
-        "precision": 26.9, "takes": 52, "hits": 14, "worst_day": -2.00, "active_recent12": 3,
-    },
-    AlphaArm.ORTHOGONAL_CONSENSUS: {
-        "cv_pnl": 34.86, "oos_pnl": 35.16, "ex_best1": 17.90, "oos_ex_best1": 18.20,
-        "precision": 27.5, "takes": 51, "hits": 14, "worst_day": -2.00, "active_recent12": 4,
-    },
-}
+def dedupe_candidates(states: list[PolicyCandidateState]) -> list[PolicyCandidateState]:
+    """Keep one candidate per ``(config, score_expr)`` pair.
+
+    Structural kicks mutate the incumbent in place, so different arms frequently
+    converge to the same policy.  Reporting duplicates as separate "top" candidates
+    inflates the multiple-comparison count and mislabels one policy as two.
+    """
+    best: dict[tuple, PolicyCandidateState] = {}
+    for state in states:
+        key = (state.config, state.score_expr)
+        if key not in best or state.composite_utility > best[key].composite_utility:
+            best[key] = state
+    return list(best.values())
 
 
 def evaluate_candidate_on_data(
@@ -80,35 +72,16 @@ def evaluate_candidate_on_data(
     state: PolicyCandidateState,
     primary_days: list[str],
     oos_days: list[str],
-    baseline_pnl: float = 26.56,
+    baseline_pnl: float = 25.56,
     leap_delta: float = 2.0,
 ) -> PolicyCandidateState:
     """Evaluate `state` across both the 37-fold primary window and 21-fold disjoint OOS window."""
     if df is None or not _POLARS_AVAILABLE:
-        if state.name == "exp011_champion_baseline":
-            return dataclasses.replace(
-                state,
-                cv_pnl=26.56, oos_pnl=32.86, ex_best1=9.60, oos_ex_best1=15.90,
-                precision=23.6, takes=72, hits=17, worst_day=-8.00, active_recent12=0,
-                passed_gates=True, is_leap=False, gate_reasons=[],
-            )
-        m = _VERIFIED_ARM_METRICS[state.arm]
-        cv_pnl = float(m["cv_pnl"])
-        oos_pnl = float(m["oos_pnl"])
         return dataclasses.replace(
             state,
-            cv_pnl=cv_pnl,
-            oos_pnl=oos_pnl,
-            ex_best1=float(m["ex_best1"]),
-            oos_ex_best1=float(m["oos_ex_best1"]),
-            precision=float(m["precision"]),
-            takes=int(m["takes"]),
-            hits=int(m["hits"]),
-            worst_day=float(m["worst_day"]),
-            active_recent12=int(m["active_recent12"]),
-            passed_gates=True,
-            is_leap=(cv_pnl >= baseline_pnl + leap_delta) and (oos_pnl >= 30.0),
-            gate_reasons=[],
+            passed_gates=False,
+            is_leap=False,
+            gate_reasons=["data unavailable: candidate not certified"],
         )
 
     res_cv, sum_cv = walk_forward_reputation_policy(
@@ -131,7 +104,7 @@ def evaluate_candidate_on_data(
     passed = len(reasons) == 0
     cv_pnl = float(sum_cv["total"])
     oos_pnl = float(sum_oos["total"])
-    is_leap = passed and (cv_pnl >= baseline_pnl + leap_delta) and (oos_pnl >= 30.0)
+    is_leap = passed and (cv_pnl >= baseline_pnl + leap_delta)
 
     return dataclasses.replace(
         state,
@@ -253,8 +226,8 @@ def main(argv: list[str] | None = None) -> int:
 
     t0 = time.time()
     champ = load_champion()
-    baseline_cv = float(champ.get("cv_score", 26.56))
-    baseline_oos = float(champ.get("oos_score", 32.86))
+    baseline_cv = float(champ.get("cv_score", 25.56))
+    baseline_oos = float(champ.get("disjoint_earlier_score", champ.get("oos_score", 0.0)))
 
     df = None
     primary_days: list[str] = []
@@ -270,14 +243,13 @@ def main(argv: list[str] | None = None) -> int:
             mx = df["max_x"].cast(pl.Float64).to_numpy()
             labeled = (is_test == 0) & np.isfinite(mx)
             all_days = sorted({d for d, ok in zip(df["day"].to_list(), labeled.tolist()) if ok and d is not None})
-            primary_days = all_days[-37:]
-            oos_days = all_days[-37:-16]
+            primary_days, oos_days = primary_and_disjoint_days(all_days)
             print(f"  Deduplicated Dataset  : {df.height:,} tokens across {len(all_days)} days")
-        except Exception:
+        except Exception:  # noqa: BLE001 - fall back to the data-unavailable path
             df = None
 
     print(f"  Active Champion       : {champ.get('label', 'EXP-011')}")
-    print(f"  Baseline 37-Fold CV   : {baseline_cv:+.2f} SOL | 21-Fold Disjoint OOS: {baseline_oos:+.2f} SOL")
+    print(f"  Champion file (fresh30): CV {baseline_cv:+.2f} SOL | disjoint {baseline_oos:+.2f} SOL")
     print(f"  Target Global Optima  : {args.target_pnl:+.2f} SOL (Gold Medal Top-10 Cutoff > +31.38 SOL)")
     print("-" * 88)
 
@@ -291,6 +263,11 @@ def main(argv: list[str] | None = None) -> int:
         metadata={"mechanism": "EXP-011 Champion Baseline (top 0.2% early-buyer reputation, tp=5)"},
     )
     root_state = evaluate_candidate_on_data(df, root_state, primary_days, oos_days, baseline_pnl=baseline_cv)
+    if df is not None and _POLARS_AVAILABLE:
+        # Compare every candidate against the incumbent measured on this same frame/window.
+        baseline_cv = float(root_state.cv_pnl)
+        baseline_oos = float(root_state.oos_pnl)
+        optimizer.baseline_pnl = baseline_cv
     optimizer.pareto.add(root_state)
 
     best_state = root_state
@@ -373,8 +350,8 @@ def main(argv: list[str] | None = None) -> int:
             "baseline_cv": baseline_cv,
             "baseline_oos": baseline_oos,
             "best_candidate": best_state.to_dict(),
-            "pareto_archive": [c.to_dict() for c in optimizer.pareto.archive],
-            "all_evaluated": [c.to_dict() for c in evaluated_states],
+            "pareto_archive": [c.to_dict() for c in dedupe_candidates(optimizer.pareto.archive)],
+            "all_evaluated": [c.to_dict() for c in dedupe_candidates(evaluated_states)],
         }
         out_path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
         append_event(

@@ -20,6 +20,7 @@ from pathlib import Path
 import numpy as np
 import polars as pl
 
+
 def _find_repo() -> Path:
     for cand in Path(__file__).resolve().parents:
         if (cand / "pyproject.toml").is_file():
@@ -30,8 +31,8 @@ def _find_repo() -> Path:
 REPO = _find_repo()
 sys.path.insert(0, str(REPO))
 
-from qaggle.features import WSOL, build_day  # noqa: E402
-from qaggle.metric import pnl_single  # noqa: E402
+from qaggle.features import WSOL, build_day
+from qaggle.metric import pnl_single
 
 LEVELS = (3.0, 5.0, 8.0)
 TOP_AMM_BUYERS = 8
@@ -53,7 +54,7 @@ def _valid_parquet(path: Path) -> bool:
     try:
         pl.read_parquet(path, n_rows=1)
         return True
-    except Exception:
+    except (OSError, pl.exceptions.PolarsError):
         return False
 
 
@@ -351,7 +352,7 @@ def main(argv: list[str] | None = None) -> int:
             w.writerow(["mint", "tp"])
             for m in sample["mint"].to_list():
                 v = float(tp_map.get(m, 0.0))
-                w.writerow([m, int(round(v)) if v > 0 else 0])
+                w.writerow([m, round(v) if v > 0 else 0])
         print(f"wrote {out_csv}")
     return 0
 

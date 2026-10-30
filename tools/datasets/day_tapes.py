@@ -102,7 +102,6 @@ def main(argv: list[str] | None = None) -> int:
             return 1
         # Newest day whose files are not all present locally.
         for day in reversed(days):
-            state_sizes = {f[0]: f[1] for f in by_day[day]}
             missing = [f for f in by_day[day] if state.get(f[0]) != f[1]]
             if missing:
                 break

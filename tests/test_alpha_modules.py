@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import math
 import os
 from pathlib import Path
 
@@ -41,7 +40,7 @@ def test_hawkes_potentials_nonnegative_and_finite_real_day():
     pf, ps = _day_frames()
     h = hawkes_feats(pf, ps)
     assert h.height > 0
-    potential_cols = [c for c in h.columns if c.startswith("hawkes_buy_") or c.startswith("hawkes_sell_")]
+    potential_cols = [c for c in h.columns if c.startswith(("hawkes_buy_", "hawkes_sell_"))]
     assert len(potential_cols) == 6
     vals = h.select(potential_cols).to_numpy().astype(np.float64)
     assert np.isfinite(vals).all()
@@ -149,7 +148,11 @@ def test_propagate_burner_reputation_scores_sybil_co_buyers():
 
 
 def test_evt_gpd_tail_and_competing_risks_step_up():
-    from qaggle.ev_engine import competing_risks_step_up_tp, fit_evt_gpd_tail, gpd_tail_survival
+    from qaggle.ev_engine import (
+        competing_risks_step_up_tp,
+        fit_evt_gpd_tail,
+        gpd_tail_survival,
+    )
 
     rng = np.random.default_rng(7)
     max_x = 1.0 + rng.pareto(a=2.2, size=2000) * 1.5

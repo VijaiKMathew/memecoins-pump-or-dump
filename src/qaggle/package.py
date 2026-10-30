@@ -4,9 +4,10 @@ from __future__ import annotations
 
 import csv
 import hashlib
+import math
 from pathlib import Path
 
-from qaggle.repo import data_root, sample_submission_path, test_path
+from qaggle.repo import data_root, sample_submission_path
 
 
 def file_fingerprint(path: Path) -> dict:
@@ -89,7 +90,7 @@ def validate_submission_file(path: Path, sample_path: Path | None = None) -> lis
         except ValueError:
             problems.append(f"Row {i}: non-numeric tp {tp_raw!r}")
             break
-        if tp != tp:  # NaN
+        if math.isnan(tp):
             problems.append(f"Row {i}: NaN tp")
             break
         if not (tp == 0 or (3 <= tp <= 100)):
@@ -100,7 +101,7 @@ def validate_submission_file(path: Path, sample_path: Path | None = None) -> lis
         missing = exp_mints - seen
         extra = seen - exp_mints
         if missing:
-            problems.append(f"Missing {len(missing)} mints (e.g. {sorted(list(missing))[:2]})")
+            problems.append(f"Missing {len(missing)} mints (e.g. {sorted(missing)[:2]})")
         if extra:
             problems.append(f"Extra {len(extra)} mints")
 
