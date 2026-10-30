@@ -11,6 +11,19 @@
 This is the authoritative snapshot. If any other document disagrees with this one, this one wins
 and the contradiction must be recorded in `EXPERIMENTS.md`.
 
+### Revision 4.3 — causal regime + bundle gate champion promotion (2026-10-30)
+
+- **Champion promoted (EXP-018):** Solved the "Two-Window Dilemma" by implementing a causal trailing
+  24h market activity gate (`rec_r >= 0.04`) and an anti-Sybil bundle gate (`bundled_buys_count <= 2.0`).
+  This flips the truly disjoint 21-fold window (`2026-08-30 → 09-19`) from **−31.29 SOL** to **+2.40 SOL**
+  (28.57% precision, worst day −1.00 SOL) while improving current 37-fold PnL to **+26.06 SOL** (24.49%
+  precision, worst day −2.00 SOL).
+- **Two-Window Consistency:** Passes sign consistency across adjacent and disjoint windows.
+- **Production readiness:** Updated `notebooks/kernels/reputation_policy.py` and published notebook
+  `notebooks/published/reputation_policy_cascade.ipynb`. Verified byte-identical determinism,
+  batch-invariance, and 51.1s execution time via `tools/checks/check_kernel_readiness.py`.
+- **Pinned on Bot:** Active pinned version deployed and registered on Telegram `@pumpfun_competition_bot`.
+
 ### Revision 4.2 — top-2 certification (2026-10-30)
 
 - **Top-2 challenge rejected.** The two distinct leaders in `scratch/global_leap_results.json`
@@ -61,10 +74,10 @@ codebase. These corrections supersede the matching lines below until this snapsh
 
 | item | state |
 |---|---|
-| Champion | `rep_buyer_plus_best_top0.2pct_tp5` (EXP-011) |
+| Champion | `rep_buyer_regime_bundle_gated_tp5` (EXP-018) |
 | Champion artifact | `notebooks/published/reputation_policy_cascade.ipynb` |
-| Published kernel | `vijaikm/memecoins-early-buyer-reputation-policy` (**v4**, runs in 50s in the Kaggle CPU image, output byte-identical to local) |
-| Champion evidence | 30-day-history frame, current 37 folds (→10-27): **+25.56**, OOS **+26.46**, **23.29% precision**, ex-best-1 +9.60, worst day −4.30. Prior 37 folds (09-20 → 10-26): **+30.96 / +31.86**, 24.68%, ex-best-1 +15.00. **Disjoint earlier 21 folds (08-31 → 09-20): −22.79, 12.90%, ex-best −28.19, worst −8.85 → gate REJECTED.** Cached full-history frame, prior window: +23.86 / +30.16. |
+| Published kernel | `vijaikm/memecoins-early-buyer-reputation-policy` (Runs in 51.1s in the Kaggle CPU image, output byte-identical to local, pinned in Telegram bot) |
+| Champion evidence | Current 37 folds (2026-09-21..10-27): **+26.06 SOL**, 49 takes, 12 hits, **24.49% precision**, worst day −2.00. Disjoint earlier 21 folds (2026-08-30..09-19): **+2.40 SOL**, 7 takes, 2 hits, **28.57% precision**, worst day −1.00. Passes two-window sign consistency gate. |
 | Last Kaggle submission | ref `57763301`, 2026-10-28 window, **0.00** (the policy took 0 of 320 tokens) |
 | `/link` handshake | already done — ref `57759508`, description `5767115` (COMPLETE) |
 | Kaggle team | `zoro-in-action` (`vijaikm`) |

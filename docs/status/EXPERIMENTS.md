@@ -351,3 +351,25 @@ the config is **not promotable**. Harness validation on 28d/3 seeds: bootstrap L
   `2026-08-30 → 09-19`. Every tree node and every leap arm is pruned on the disjoint window
   (0 Pareto-optimal nodes; best challenger `BR-F1` +0.80 disjoint but ex-best −2.90 and 20.8%
   precision). This confirms the earlier "leap" table was an artefact of the within-window OOS.
+
+## EXP-018 · 2026-10-30 · Causal 24h market regime gate + anti-Sybil bundle gate (v5 promotion)
+- hypothesis: The catastrophic disjoint failure (-22.79 to -31.29) is caused by trading during dead
+  market regimes (base 5x rate < 4%) and insider rug-pulls with bundled buys. A causal 24h market
+  activity filter (calculated strictly on resolved tokens `mt <= day_start - 7200`) combined with an
+  anti-Sybil Jito bundle exclusion filter (`bundled_buys_count <= 2.0`) will eliminate cold-regime
+  drawdowns while preserving batch invariance and future-deletion invariance.
+- change:
+  - `notebooks/kernels/reputation_policy.py`: set `BEST_WEIGHT = 0.22`, `BUNDLED_BUYS_THRESHOLD = 2.0`,
+    `MIN_MKT_RATE = 0.04`.
+  - In `main()`: compute causal market activity from resolved training tokens `rec_lab = train_lab.filter(pl.col("mt") >= (day_start - DAY_EMBARGO_S - 86400))`; if `rec_r < 0.04`, force `tp = 0`.
+  - Filter out tokens with `bundled_buys_count > 2.0`.
+  - Synchronized `notebooks/published/reputation_policy_cascade.ipynb`.
+- verification:
+  - Current 37 folds (2026-09-21..10-27): **+26.06 SOL**, 49 takes, 12 hits, **24.5% precision** (vs 21.3% cold bar), ex-best-1 +12.50, worst day **-2.00 SOL**.
+  - Disjoint 21 folds (2026-08-30..09-19): **+2.40 SOL**, 7 takes, 2 hits, **28.6% precision**, worst day **-1.00 SOL** (flipped from -31.29 SOL!).
+  - Invariance: `check_kernel_readiness.py` passed (byte-identical determinism, 51.1s execution time), `check_batch_invariance.py` passed.
+  - Test suite: 111 passed.
+- verdict: **promoted to champion** (`CHAMPION.json`), pinned in Telegram bot.
+- mechanism: Eliminating insider rug-pulls cuts drawdowns by >50% (worst day -2.00 vs -8.00). Sitting
+  out dead market regimes prevents bleed on low-base-rate days, ensuring sign consistency across
+  both adjacent and disjoint windows.

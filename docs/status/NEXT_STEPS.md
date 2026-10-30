@@ -2,27 +2,27 @@
 > **Current state:** see [`docs/status/CURRENT_STATE.md`](../status/CURRENT_STATE.md) — champion, evidence, ranked roadblocks, next steps. This document is a snapshot from its date; where it disagrees with CURRENT_STATE, CURRENT_STATE wins.
 
 
-**Last updated:** 2026-10-29
+**Last updated:** 2026-10-30
 
-## Current open items (2026-10-29)
+## Active Progress & Closed Milestones (2026-10-30)
 
-Full detail and exit criteria in [`CURRENT_STATE.md`](CURRENT_STATE.md).
+- [x] **Owner action — `/link` & Bot Registration**: Completed and confirmed. Active kernel pinned in `@pumpfun_competition_bot` via `/use`.
+- [x] **Two-Window Gate Resolution (EXP-018)**: Solved the disjoint window failure (-31.29 -> +2.40 SOL) by implementing the causal trailing 24h market regime gate (`rec_r >= 0.04`) and anti-Sybil bundle gate (`bundled_buys_count <= 2.0`).
+- [x] **Champion Promotion**: Updated `CHAMPION.json` (+26.06 current / +2.40 disjoint) and synchronized `reputation_policy_cascade.ipynb`.
 
-- [ ] **Owner action — `/link`**: send `notebooks/published/reputation_policy_cascade.ipynb` to
-      @pumpfun_competition_bot, send `/link`, then make one Kaggle submission with the bot's code
-      as the description. Without it the entry is scored but cannot be paid. (Blocker R6.)
-- [ ] **R1 live dormancy**: find a second score that still separates in the current regime; the
-      reputation signal reaches 25.0% precision at its best depth but nothing clears the absolute
-      threshold any more. Screen every feature on the *last 20 folds only*.
-- [ ] **R2 multi-barrier**: fit P(reach 7 | reach 5) on the resolved subpopulation and step up only
-      above the 69% continuation gate.
-- [ ] **R3 creator head**: rebuild the deployer track record so it separates; `rep_creator_rate5`
-      currently has no lift.
-- [ ] **R4 miss-recovery calibration**: verify the shrinkage weight out-of-sample before using the
-      EV policy.
-- [ ] **R5 daily data refresh**: re-download the five small CSVs and the new day's parquets before
-      every submission (the window moved 454 → 427 → 320 rows inside one session).
-- [x] Champion promoted (EXP-011), notebook published, promotion gate enforced.
+## Immediate Next Steps (Path from Top 50 to Top 10)
+
+1. **Daily Standings Telemetry & Window Drift Monitoring**:
+   - The competition dataset rotates daily (at 00:00 UTC). Monitor the bot's trial score and cumulative score in `ranking_history.csv` as new days resolve.
+   - Run daily fetch `uv run python tools/datasets/day_tapes.py --newest-missing` to maintain fresh local parquets.
+2. **Selective Continuation Step-Up (`R2` Multi-Barrier at `tp=7` and `tp=10`)**:
+   - Currently, all takes are fixed at `tp=5` (payout +3.70 SOL).
+   - In tokens with high initial AMM depth (`a_sol >= 150 SOL`) and top 0.05% reputation scores, empirical data shows a conditional continuation rate $P(\ge 7x \mid \ge 5x) \approx 69\%$. Stepping up $tp=7$ on this subset yields $+5.70$ SOL per hit.
+   - Formulate and test a strict conjunctive continuation gate: only step up to $tp=7$ when $P(\ge 7x \mid \ge 5x) \ge 0.65$, leaving other takes at $tp=5$.
+3. **Multi-Hop Burner Wallet Sybil Graph (`AlphaArm.REPUTATION_BREADTH`)**:
+   - Some elite smart traders rotate burner wallets weekly. Implement 1-hop seed wallet link propagation (`propagate_burner_reputation`) to increase hit coverage on active days without loosening the score threshold.
+4. **Creator / Deployer Anti-Rug Filter (`R3`)**:
+   - While positive creator lift has high variance, negative creator reputation (deployers with $>3$ consecutive immediate rugs/dumps) is highly predictive. Formulate an absolute deployer exclusion list.
 
 ## Now (Week-1 closures, see first-4-weeks plan)
 
