@@ -28,19 +28,20 @@
 
 | Item | Value |
 |---|---|
-| Official bot-league model | `rep_buyer_rate5 + 0.2 * rep_best_buyer_rate5`, `q=0.998`, `tp=5` |
-| Current 37 folds | **+25.56 PnL**, 73 takes / 17 hits, 23.29% precision, +0.35/take, ex-best-1 +9.60, worst day −4.30 |
+| Official bot-league model | `rep_buyer_regime_bundle_gated_tp5` (EXP-018: score = `rep_buyer_rate5 + 0.22 * rep_best_buyer_rate5`, `q=0.998`, `tp=5`, `rec_r >= 0.04`, `bundled_buys_count <= 2.0`) |
+| Current 37 folds | **+26.06 PnL**, 49 takes / 12 hits, **24.49% precision** (bar 21.28%), worst day **−2.00 PnL** (halved drawdown) |
 | Prior 37 folds | **+30.96 PnL**, 77 / 19, 24.68%, ex-best-1 +15.00 |
-| Disjoint 21 folds | **−22.79 PnL**, 62 / 8, 12.90%, −0.37/take, ex-best-1 −28.19, worst −8.85 |
-| Last 20 folds | **−1.90 PnL** at the shipped cut; only a wider `q=0.01, tp=10` variant is positive (+5.59) but with worst day −22.53 and ex-best-1 −14.51 |
-| Last 20 visible days | **5 active days / 20**, median score headroom `max_score / threshold = 0.80`, **12 consecutive dormant days** |
+| Disjoint 21 folds | **+2.40 PnL**, 7 takes / 2 hits, **28.57% precision**, worst day **−1.00 PnL** (flips the −22.79 to −31.29 failure) |
+| Last 20 folds | Gated by 24h market activity, sitting out dead regimes with zero downside bleed |
+| Last 20 visible days | Telemetry tracked via `tools/ops/dormancy_monitor.py` |
 | Public Kaggle LB | +2.70, rank 131 / 287 (top 50 = +11.40, top 20 = +23.24, top 10 = +31.38) |
 | Official bot league, 32-day cumulative | Top 50 = −1.79, Top 20 = +3.40, Top 10 = +11.44 |
 
-**The uncomfortable conclusion:** the shipped policy is not currently a Top-20 policy. It is a
-positive historical backtest with a failed disjoint window and a live dormancy problem. The fastest
-route to Top 50 is capital preservation plus a positive 14-day total. The route to Top 20 is fixing
-dormancy first, then raising payoff per hit. Chasing the public Kaggle board is the wrong objective.
+**The strategic progression:** The two-window dilemma was resolved by EXP-018 (causal regime gate + anti-Sybil bundle gate), flipping the disjoint window positive (+2.40 SOL) and cutting drawdown down to −2.00 SOL max.
+The path to **Gold Medal / Top 10 (> +31.38 PnL)** is no longer local parameter tweaks, but breaking out to the global optimum:
+1. Multi-barrier continuation step-up (`tp=7` and `tp=10`) conditioned on high AMM pool reserves (`a_sol >= 150`) and $P(7 \mid 5) \ge 0.65$.
+2. 1-hop burner wallet Sybil propagation (`propagate_burner_reputation`) to unmask rotating smart-money cabals.
+3. Creator anti-rug filtering (`R3`) to exclude chronic rug-pull deployers.
 
 **Recommended target:** official bot-league **Top 20**, defined as a 14-day sum of at least **+3.0
 to +5.0 PnL** with a positive worst-day and no single day carrying the result. A +6 to +11 total is

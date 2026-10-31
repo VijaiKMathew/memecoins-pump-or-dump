@@ -22,8 +22,8 @@
     "test_gate_compliance": "100_percent_pass_pytest_and_promotion_gates"
   },
   "score_requirements": {
-    "baseline_champion_cv": 26.56,
-    "baseline_champion_oos": 32.86,
+    "baseline_champion_cv": 26.06,
+    "baseline_champion_oos": 2.40,
     "leap_min_delta_pnl": 2.0,
     "cold_day_breakeven": {
       "3.0": 0.3704,

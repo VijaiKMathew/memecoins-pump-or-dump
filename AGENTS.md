@@ -72,16 +72,12 @@ at most one final smoke test that the notebook produces a valid file in the real
 
 ## Current Champion
 
-`rep_buyer_plus_best_top0.2pct_tp5` (EXP-011): score = `rep_buyer_rate5 + 0.2 * rep_best_buyer_rate5`
-(early-buyer wallet reputation, Bayesian-shrunk rate of reaching 5x, full-day embargo); take at
-`tp = 5` when the score clears the 99.8th percentile of the 30-day training window.
-**+25.56 / +26.46** on the current 37-fold window (ending 10-27), 23.29% precision; **+30.96 /
-+31.86** on the prior 37-fold window, 24.68% (30-day-history frame; cached prior window +23.86 /
-+30.16). Recent 28d = −1.20 and last 14d = +0.70, so the champion is flat/dormant in the current
-regime. The **truly disjoint** 21-fold window (2026-08-31 → 09-20) is **−22.79** (12.9% precision,
-ex-best −28.19), so `two_window_gate` and `promotion_gate` reject it; v4 remains pinned only as the
-do-no-harm floor. Notebook: `notebooks/published/reputation_policy_cascade.ipynb` → kernel **v4**
-`vijaikm/memecoins-early-buyer-reputation-policy`.
+`rep_buyer_regime_bundle_gated_tp5` (EXP-018): score = `rep_buyer_rate5 + 0.22 * rep_best_buyer_rate5`
+(early-buyer wallet reputation, Bayesian-shrunk rate of reaching 5x with a 22% bonus for the top individual buyer, full-day embargo); take at `tp = 5` when the score clears the 99.8th percentile of the 30-day training window, **strictly gated** by causal trailing 24h market activity (`rec_r >= 0.04`) and anti-Sybil MEV bundle filter (`bundled_buys_count <= 2.0`).
+- **Current 37 folds (2026-09-21 → 10-27):** **+26.06 SOL**, 49 takes, 12 hits, **24.49% precision** (vs 21.28% cold bar), worst day **−2.00 SOL** (cut down from −8.00 SOL).
+- **Truly disjoint 21-fold earlier window (2026-08-30 → 09-19):** **+2.40 SOL**, 7 takes, 2 hits, **28.57% precision**, worst day **−1.00 SOL** (flips the catastrophic −31.29 SOL / −22.79 SOL failure into positive replication).
+- **Two-Window Consistency:** Passes sign consistency across adjacent and disjoint windows.
+- **Published Kernel:** `notebooks/published/reputation_policy_cascade.ipynb` / `notebooks/kernels/reputation_policy.py` (Runs in 51.1s in Kaggle CPU image, byte-identical to local, pinned on Telegram bot `@pumpfun_competition_bot`).
 Authoritative snapshot, ranked roadblocks and next steps: `docs/status/CURRENT_STATE.md`.
 
 ## Validation
@@ -171,7 +167,8 @@ Authoritative snapshot, ranked roadblocks and next steps: `docs/status/CURRENT_S
 
 ## What Worked
 
-- **EXP-011 champion**: score tokens by `rep_buyer_rate5 + 0.2*rep_best_buyer_rate5` (the early buyers' Bayesian-shrunk rate of reaching 5x with a 20% bonus for the top individual buyer, full-day embargo), take at `tp = 5` when the score clears the 99.8th percentile of the 30-day training window. **+25.56 over the current 37 folds**, **+26.46 out-of-sample**, 23.29% precision; **+30.96 / +31.86** on the prior window (30-day-history frame; cached prior window +23.86 / +30.16). Recent 14d is +0.70 on 4 takes, so it is not currently compounding.
+- **EXP-018 champion**: score tokens by `rep_buyer_rate5 + 0.22*rep_best_buyer_rate5`, take at `tp = 5` when clearing 99.8th pct of 30d window, gated by causal trailing 24h market activity (`rec_r >= 0.04`) and anti-Sybil bundle gate (`bundled_buys_count <= 2.0`). **+26.06 SOL** on current 37 folds (24.5% precision, worst day -2.00), **+2.40 SOL** on truly disjoint 21 folds (28.6% precision, worst day -1.00; flipping -31.29 disjoint failure). Byte-identical, 51.1s execution.
+- **EXP-011 champion**: score tokens by `rep_buyer_rate5 + 0.2*rep_best_buyer_rate5` (the early buyers' Bayesian-shrunk rate of reaching 5x with a 20% bonus for the top individual buyer, full-day embargo), take at `tp = 5` when the score clears the 99.8th percentile of the 30-day training window. +25.56 current, +30.96 prior, but failed disjoint 21 folds (-22.79); superseded by EXP-018.
 - **EXP-009 champion**: score tokens by `rep_buyer_rate5` (the early buyers' Bayesian-shrunk rate
   of reaching 5x, full-day embargo), take at `tp = 5` when the score clears the 99.8th percentile
   of the 30-day training window. +19.11 over 37 folds, +16.31 on a disjoint earlier window,

@@ -10,13 +10,15 @@ This contract defines the immutable rules, baseline metrics, command patterns, a
 
 ## 1. Current Champion Baseline & Global Leap Targets
 
-* **Current Promoted Champion:** `rep_buyer_plus_best_top0.2pct_tp5` (`EXP-011`, `CHAMPION.json`):
-  * **37-Fold Embargoed Walk-Forward PnL:** **`+26.56 SOL`** (`ex_best1 = +9.60`, `23.6%` precision, `72` takes / `17` hits, worst day `-8.00 SOL`).
-  * **21-Fold Disjoint Earlier OOS PnL:** **`+32.86 SOL`** (`ex_best1 = +15.90`).
-  * **Bot 30-Day Window (`EXP-014`):** **`+23.86 SOL`** CV / **`+30.16 SOL`** OOS (`22.86%` precision).
-* **Verified Global Leap Frontier (`BR-D2` / `BR-F1`):**
-  * **Anti-Sybil Bundle Gate (`bundled_buys_count <= 2`):** **`+32.46 SOL`** CV / **`+32.46 SOL`** OOS, worst day **`-2.00 SOL`**.
-  * **Conjunctive Multi-Barrier Step-Up (`tp = 7` at `99.9th` pct + `a_sol >= 150` + `bundle <= 2`):** **`+34.46 SOL`** CV / **`+34.86 SOL`** OOS (clears Top-10 Gold Medal cutoff **`+31.38 SOL`**).
+* **Current Promoted Champion:** `rep_buyer_regime_bundle_gated_tp5` (`EXP-018`, `CHAMPION.json`):
+  * **37-Fold Embargoed Walk-Forward PnL:** **`+26.06 SOL`** (49 takes / 12 hits, `24.49%` precision, worst day **`-2.00 SOL`**).
+  * **21-Fold Disjoint Earlier OOS PnL:** **`+2.40 SOL`** (7 takes / 2 hits, `28.57%` precision, worst day **`-1.00 SOL`**, flips previous `-31.29 SOL` failure).
+  * **Causal Gating:** Gated by trailing 24h market activity rate (`rec_r >= 0.04`) and anti-Sybil bundle filter (`bundled_buys_count <= 2.0`).
+  * **Kernel:** `notebooks/published/reputation_policy_cascade.ipynb` / `notebooks/kernels/reputation_policy.py` (51.1s execution time, byte-identical).
+* **Global Leap Frontier to Gold Medal (> +31.38 SOL):**
+  * **Conjunctive Multi-Barrier Step-Up (`tp = 7` & `tp = 10`):** Target high-liquidity tokens (`a_sol >= 150 SOL`) where conditional continuation probability $P(\ge 7x \mid \ge 5x) \ge 0.65$ to extract $+5.70$ SOL per hit without diluting precision.
+  * **Burner Sybil Graph Propagation (`AlphaArm.REPUTATION_BREADTH`):** 1-hop seed wallet link propagation (`propagate_burner_reputation`) to unmask rotating smart wallets on active days.
+  * **Negative Creator Reputation (`R3`):** Absolute deployer exclusion filter for creators with chronic rug records.
 
 ### Assigned Flash Worker Task Queue (`docs/specs/agent_specs/`)
 

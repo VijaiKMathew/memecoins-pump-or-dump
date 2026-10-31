@@ -39,10 +39,11 @@ The public leaderboard displays only **one single 455-token test day** (cutoff f
    - `tools/eval/wf_stage2.py`: The official two-stage walk-forward evaluator (30-day window, 2h embargo, thresholds from trailing calibration).
    - `tools/checks/check_batch_invariance.py`: Verified passing (one-token-one-decision audit).
 3. **Published Submissions & Handshake:**
-   - Kernel published at `vijaikm/memecoins-tp10-cascade` (completes in 251s on Kaggle CPU).
-   - Champion ledger now set to `rep_buyer_plus_best_top0.2pct_tp5` (EXP-011), which cleared the
-     promotion gate: +26.56 over 37 embargoed folds, +32.86 on a disjoint earlier window, 23.6%
-     precision. The all-zero fallback is retained only as the do-no-harm floor.
+   - Kernel published at `vijaikm/memecoins-early-buyer-reputation-policy` (completes in 51.1s on Kaggle CPU, byte-identical output).
+   - Champion ledger set to `rep_buyer_regime_bundle_gated_tp5` (EXP-018), which cleared the
+     promotion gate and solved the two-window dilemma: **+26.06 SOL** over 37 current folds (24.49% precision),
+     and **+2.40 SOL** on the truly disjoint earlier 21 folds (28.57% precision, worst day -1.00 SOL).
+     The all-zero fallback is retained only as the do-no-harm floor.
 
 ---
 
