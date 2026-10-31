@@ -119,6 +119,7 @@ def main(argv: list[str] | None = None) -> int:
                     AlphaArm.SYBIL_BUNDLE_GATE if cfg.max_bundled_buys is not None else AlphaArm.REPUTATION_BREADTH
                 ),
                 name=name,
+                score_expr=f"rep_buyer_rate5 + {cfg.best_buyer_weight} * rep_best_buyer_rate5",
                 config=cfg,
                 cv_pnl=float(sum_cv["total"]),
                 oos_pnl=float(sum_oos["total"]),

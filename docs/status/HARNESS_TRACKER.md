@@ -4,9 +4,9 @@
 > 1. **`kaggle/playground-series-s6e10`** (Dual-Loop Cognitive Architecture, 5-Pillar Orthogonal Consensus, & Subgroup Friction Diagnostics)
 > 2. **`kaggle/quantum-circuit`** (UCB1 Marginal Elasticity Bandit, Plateau Detector, Non-Collapsing Structural Kicks, 5-Objective Pareto Archive, & Architect/Bricklayer TDD Contracts)
 
-**Last Updated:** 2026-10-31 05:26 UTC  
-**Current Locked Champion:** `rep_buyer_regime_bundle_gated_tp5` (EXP-018)  
-**Champion 37-Fold Walk-Forward:** **+26.06 SOL** (Disjoint 21-Fold OOS: **+2.40 SOL**, Worst Day **-2.00 SOL**)  
+**Last Updated:** 2026-10-31 18:24 UTC  
+**Current Locked Champion:** `q0.9980_w0.25_b2.0_m0.04_stp7.0` (EXP-018)  
+**Champion 37-Fold Walk-Forward:** **+37.36 SOL** (Disjoint 21-Fold OOS: **+6.10 SOL**, Worst Day **-2.00 SOL**)  
 **Global Optima Target (Gold Medal Top 10):** **> +31.38 SOL** (37f CV / Kaggle LB) and **> +11.44 SOL** (14d Official Bot League) with Disjoint 21f OOS **> +5.00 SOL**  
 
 ---
