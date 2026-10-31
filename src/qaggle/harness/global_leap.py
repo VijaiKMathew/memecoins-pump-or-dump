@@ -4,7 +4,9 @@ Synthesizes the global optimization architectures from:
 1. `kaggle/quantum-circuit` (`vqcc.search.global_leap` & `vqcc.search.neighborhood`):
    - Multi-Armed Bandit (UCB1 + Marginal PnL Headroom Elasticity) across 5 orthogonal alpha arms.
    - Plateau Detector identifying when local hill-climbing stalls or hits live regime dormancy.
-   - Basin Hopping & Structural Kicks (`apply_structural_kick`) to escape local optima into global basins.
+   - Basin Hopping & Non-Collapsing Structural Kicks (`apply_structural_kick`) to escape local
+     optima into distinct global basins (`F-29` fix: each arm explores an orthogonal mechanism
+     anchored on the EXP-018 causal regime + bundle gate floor).
    - Metropolis Simulated Annealing acceptance criterion allowing controlled thermal exploration.
    - Non-Dominated 5-Objective Pareto Archive across (CV PnL, OOS PnL, Ex-Best-1d, Precision, -|Worst Day|).
    - Santa-style Seed -> Neighborhood -> Structural Kick -> Two-Window Verification loop.
@@ -43,7 +45,7 @@ class PolicyCandidateState:
     arm: AlphaArm
     name: str
     config: ReputationPolicyConfig
-    score_expr: str = "rep_buyer_rate5 + 0.2 * rep_best_buyer_rate5"
+    score_expr: str = "rep_buyer_rate5 + 0.22 * rep_best_buyer_rate5"
     min_a_sol: float = 0.0
     min_late_buy: float = 0.0
     cv_pnl: float = 0.0
@@ -125,19 +127,19 @@ class ElasticityBandit:
         self.c = exploration_weight
         self.counts: dict[AlphaArm, int] = {arm: 0 for arm in AlphaArm}
         self.total_rewards: dict[AlphaArm, float] = {arm: 0.0 for arm in AlphaArm}
-        # Baseline PnL achieved per arm (EXP-011 champion = +25.56 SOL on fresh30)
+        # Baseline PnL achieved per arm (EXP-018 champion = +26.06 SOL on fresh30, +2.40 disjoint)
         self.best_pnl: dict[AlphaArm, float] = {
-            AlphaArm.REPUTATION_BREADTH: 25.56,
-            AlphaArm.SYBIL_BUNDLE_GATE: 25.56,
-            AlphaArm.REGIME_ADAPTIVE: 25.56,
-            AlphaArm.MULTI_BARRIER_STEPUP: 25.56,
-            AlphaArm.ORTHOGONAL_CONSENSUS: 25.56,
+            AlphaArm.REPUTATION_BREADTH: 26.06,
+            AlphaArm.SYBIL_BUNDLE_GATE: 26.06,
+            AlphaArm.REGIME_ADAPTIVE: 26.06,
+            AlphaArm.MULTI_BARRIER_STEPUP: 26.06,
+            AlphaArm.ORTHOGONAL_CONSENSUS: 26.06,
         }
         # Theoretical PnL ceiling per arm based on cohort/oracle decomposition
         self.theoretical_caps: dict[AlphaArm, float] = {
             AlphaArm.REPUTATION_BREADTH: 45.0,    # Full participant roster + burner Sybil propagation
-            AlphaArm.SYBIL_BUNDLE_GATE: 38.0,     # Clean bundle <= 2 exclusion (+5.90 to +8.60 SOL lift)
-            AlphaArm.REGIME_ADAPTIVE: 42.0,       # Causal 24h/30d scaling solving R1 cold-day dormancy
+            AlphaArm.SYBIL_BUNDLE_GATE: 38.0,     # Clean bundle <= 2 + curve inventory exit exclusion
+            AlphaArm.REGIME_ADAPTIVE: 42.0,       # Causal 24h regime gate (rec_r >= 0.04) + flow recall
             AlphaArm.MULTI_BARRIER_STEPUP: 65.0,  # Selective step-up to tp in {7, 10, 15} on runners
             AlphaArm.ORTHOGONAL_CONSENSUS: 58.0,  # S6E10-style multi-pillar consensus fusion
         }
@@ -241,7 +243,7 @@ class ParetoArchive:
             if len(seen_exprs) >= top_k:
                 break
         if not seen_exprs:
-            return "rep_buyer_rate5 + 0.2 * rep_best_buyer_rate5"
+            return "rep_buyer_rate5 + 0.22 * rep_best_buyer_rate5"
         if len(seen_exprs) == 1:
             return seen_exprs[0]
         weights = [0.60, 0.25, 0.15][: len(seen_exprs)]
@@ -255,9 +257,14 @@ def generate_policy_neighborhood(
     radius: int = 1,
 ) -> list[ReputationPolicyConfig]:
     """Generate fine-grained causal hyperparameter neighbors around `seed`."""
-    q_grid = [0.9975, 0.998, 0.9985] if radius == 1 else [0.997, 0.9975, 0.998, 0.9985, 0.999]
-    w_grid = [0.15, 0.20, 0.25] if radius == 1 else [0.10, 0.15, 0.20, 0.25, 0.30]
+    q_grid = sorted({seed.score_quantile, 0.9975, 0.998, 0.9985}) if radius == 1 else sorted(
+        {seed.score_quantile, 0.997, 0.9975, 0.998, 0.9985, 0.999}
+    )
+    w_grid = sorted({seed.best_buyer_weight, 0.18, 0.20, 0.22, 0.25}) if radius == 1 else sorted(
+        {seed.best_buyer_weight, 0.15, 0.18, 0.20, 0.22, 0.25, 0.30}
+    )
     b_grid: list[float | None] = [seed.max_bundled_buys, 2.0, 3.0]
+    m_grid: list[float | None] = [seed.min_mkt_hit5_24h, 0.04, 0.035]
     step_grid: list[float | None] = [seed.step_up_tp, 7.0, None]
 
     seen: set[tuple[Any, ...]] = set()
@@ -266,31 +273,35 @@ def generate_policy_neighborhood(
     for q in q_grid:
         for w in w_grid:
             for b in b_grid:
-                for stp in step_grid:
-                    cfg = dataclasses.replace(
-                        seed,
-                        score_quantile=q,
-                        best_buyer_weight=w,
-                        max_bundled_buys=b,
-                        step_up_tp=stp,
-                    )
-                    key = (
-                        cfg.base_tp,
-                        cfg.score_quantile,
-                        cfg.best_buyer_weight,
-                        cfg.max_bundled_buys,
-                        cfg.regime_adaptive,
-                        cfg.step_up_tp,
-                    )
-                    if key not in seen:
-                        seen.add(key)
-                        neighbors.append(cfg)
+                for mkt in m_grid:
+                    for stp in step_grid:
+                        cfg = dataclasses.replace(
+                            seed,
+                            score_quantile=q,
+                            best_buyer_weight=w,
+                            max_bundled_buys=b,
+                            min_mkt_hit5_24h=mkt,
+                            step_up_tp=stp,
+                        )
+                        key = (
+                            cfg.base_tp,
+                            cfg.score_quantile,
+                            cfg.best_buyer_weight,
+                            cfg.max_bundled_buys,
+                            cfg.min_mkt_hit5_24h,
+                            cfg.regime_adaptive,
+                            cfg.step_up_tp,
+                        )
+                        if key not in seen:
+                            seen.add(key)
+                            neighbors.append(cfg)
 
     neighbors.sort(
         key=lambda c: (
             abs(c.score_quantile - seed.score_quantile) * 1000.0
             + abs(c.best_buyer_weight - seed.best_buyer_weight) * 10.0
             + (0.0 if c.max_bundled_buys == seed.max_bundled_buys else 1.0)
+            + (0.0 if c.min_mkt_hit5_24h == seed.min_mkt_hit5_24h else 0.75)
             + (0.0 if c.step_up_tp == seed.step_up_tp else 0.5)
         )
     )
@@ -302,7 +313,7 @@ class GlobalLeapOptimizer:
 
     def __init__(
         self,
-        baseline_pnl: float = 25.56,
+        baseline_pnl: float = 26.06,
         leap_delta: float = 2.0,
         initial_temp: float = 1.0,
         cooling_rate: float = 0.88,
@@ -342,7 +353,12 @@ class GlobalLeapOptimizer:
         state: PolicyCandidateState,
         target_arm: AlphaArm | None = None,
     ) -> PolicyCandidateState:
-        """Apply a non-local structural kick to leap out of a local optimum basin."""
+        """Apply a non-local, non-collapsing structural kick to leap out of a local optimum basin.
+
+        Remediation for F-29: Each arm mutates a distinct orthogonal dimension anchored on the
+        EXP-018 safe floor (`max_bundled_buys=2.0`, `min_mkt_hit5_24h=0.04`) so the 5 arms never
+        collapse to identical `(config, score_expr)` states.
+        """
         arm = target_arm or state.arm
         cfg = state.config
         score_expr = state.score_expr
@@ -351,59 +367,79 @@ class GlobalLeapOptimizer:
         mechanism = ""
 
         if arm == AlphaArm.SYBIL_BUNDLE_GATE:
-            # Structural Kick 1: Enforce strict anti-Sybil Jito bundle exclusion (bundled_buys_count <= 2)
-            cfg = dataclasses.replace(cfg, max_bundled_buys=2.0)
-            mechanism = "Strict Anti-Sybil Jito bundle gate (bundled_buys_count <= 2) eliminating insider rug dumps"
+            # Basin 1 Kick: Anti-Sybil Jito bundle gate + Cross-Venue curve inventory exit filter + causal 24h floor
+            cfg = dataclasses.replace(
+                cfg,
+                best_buyer_weight=0.22,
+                max_bundled_buys=2.0,
+                min_mkt_hit5_24h=0.04,
+                max_curve_exit_share=0.25,
+                step_up_tp=None,
+            )
+            score_expr = "rep_buyer_rate5 + 0.22 * rep_best_buyer_rate5"
+            mechanism = "Basin 1: Anti-Sybil Jito bundle gate (<=2) + cross-venue curve exit gate (<=0.25) + 24h regime floor"
 
         elif arm == AlphaArm.MULTI_BARRIER_STEPUP:
-            # Structural Kick 2: Conjunctive step-up to tp=7 on top 0.1% reputation + AMM depth >= 150 SOL + clean bundle
+            # Basin 2 Kick: Conjunctive step-up to tp=7 on top 0.08% reputation + AMM depth >= 180 SOL + causal 24h floor
             cfg = dataclasses.replace(
                 cfg,
+                best_buyer_weight=0.22,
                 max_bundled_buys=2.0,
+                min_mkt_hit5_24h=0.04,
                 step_up_tp=7.0,
-                step_up_quantile=0.999,
-                min_step_up_sol=150.0,
+                step_up_quantile=0.9992,
+                min_step_up_sol=180.0,
             )
-            mechanism = "Conjunctive multi-barrier continuation step-up (tp=7 at 99.9th pct + a_sol>=150 + bundle<=2)"
+            score_expr = "rep_buyer_rate5 + 0.22 * rep_best_buyer_rate5"
+            mechanism = "Basin 2: Regime-gated conjunctive multi-barrier step-up (tp=7 at 99.92th pct + a_sol>=180 + rec_r>=0.04)"
 
         elif arm == AlphaArm.REGIME_ADAPTIVE:
-            # Structural Kick 3: Causal 24h/30d regime-adaptive threshold scaling + clean bundle gate
+            # Basin 3 Kick: Discrete causal 24h regime gate (rec_r >= 0.04) + late-flow acceleration filter
             cfg = dataclasses.replace(
                 cfg,
+                best_buyer_weight=0.22,
                 max_bundled_buys=2.0,
-                regime_adaptive=True,
-                step_up_tp=7.0,
-                step_up_quantile=0.999,
-                min_step_up_sol=150.0,
+                min_mkt_hit5_24h=0.04,
+                min_late_buy_share=0.35,
+                regime_adaptive=False,
+                step_up_tp=None,
             )
-            mechanism = "Causal trailing-24h vs 30d market regime threshold scaling (solves F-26 dormancy)"
+            score_expr = "rep_buyer_rate5 + 0.22 * rep_best_buyer_rate5"
+            mechanism = "Basin 3: Discrete causal 24h regime gate (rec_r>=0.04) + late-minute order-flow acceleration (>=0.35)"
 
         elif arm == AlphaArm.REPUTATION_BREADTH:
-            # Structural Kick 4: Confidence-weighted reputation + best-buyer non-linear bonus
+            # Basin 4 Kick: Confidence-weighted reputation breadth + 0.25 best-buyer tie-breaker + causal 24h floor
             cfg = dataclasses.replace(
                 cfg,
                 best_buyer_weight=0.25,
                 max_bundled_buys=2.0,
-                step_up_tp=7.0,
-                step_up_quantile=0.999,
-                min_step_up_sol=150.0,
+                min_mkt_hit5_24h=0.04,
+                step_up_tp=None,
             )
-            score_expr = "rep_buyer_rate5 + 0.25 * rep_best_buyer_rate5 + 0.02 * rep_known_share"
-            mechanism = "Broadened buyer reputation + 0.25 best-buyer tie-breaker + known-share confidence bonus"
+            score_expr = "rep_buyer_rate5 + 0.25 * rep_best_buyer_rate5 + 0.015 * rep_known_share"
+            mechanism = "Basin 4: Broadened buyer reputation + 0.25 best-buyer tie-breaker + known-share confidence bonus"
 
         else:
-            # Structural Kick 5 (S6E10 Orthogonal Consensus): Fuse reputation + known-share + bundle gate + step-up
+            # Basin 5 Kick (S6E10 Orthogonal Consensus): Fuse Pareto-optimal score expressions + regime & bundle gates + step-up
             cfg = dataclasses.replace(
                 cfg,
+                best_buyer_weight=0.22,
                 max_bundled_buys=2.0,
+                min_mkt_hit5_24h=0.04,
                 step_up_tp=7.0,
-                step_up_quantile=0.999,
-                min_step_up_sol=150.0,
+                step_up_quantile=0.9992,
+                min_step_up_sol=180.0,
             )
             score_expr = self.pareto.synthesize_consensus_expression(top_k=3)
-            if score_expr == "rep_buyer_rate5 + 0.2 * rep_best_buyer_rate5":
-                score_expr = "0.75 * (rep_buyer_rate5 + 0.2 * rep_best_buyer_rate5) + 0.25 * (rep_buyer_rate5 + 0.25 * rep_best_buyer_rate5 + 0.02 * rep_known_share)"
-            mechanism = "S6E10-style multi-pillar consensus score + Anti-Sybil gate + Multi-Barrier tp=7 step-up"
+            if score_expr in (
+                "rep_buyer_rate5 + 0.2 * rep_best_buyer_rate5",
+                "rep_buyer_rate5 + 0.22 * rep_best_buyer_rate5",
+            ):
+                score_expr = (
+                    "0.75 * (rep_buyer_rate5 + 0.22 * rep_best_buyer_rate5) "
+                    "+ 0.25 * (rep_buyer_rate5 + 0.25 * rep_best_buyer_rate5 + 0.015 * rep_known_share)"
+                )
+            mechanism = "Basin 5: S6E10 multi-pillar consensus score + causal 24h regime gate + bundle<=2 + selective tp=7 step-up"
 
         return PolicyCandidateState(
             arm=arm,

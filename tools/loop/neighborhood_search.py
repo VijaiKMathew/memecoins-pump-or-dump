@@ -2,11 +2,11 @@
 
 Ported from `tools/loop/neighborhood_search.py` in `kaggle/quantum-circuit`:
 Implements the `Seed -> Neighborhood -> Structural Kick -> Two-Window Verification` loop:
-1. Seed: Starts from the active champion (`EXP-011`: `q=0.998, w=0.20, tp=5`).
+1. Seed: Starts from the active champion (`EXP-018`: `q=0.998, w=0.22, tp=5, max_bundled_buys=2.0, min_mkt_hit5_24h=0.04`).
 2. Neighborhood: Screens causal hyperparameter perturbations (`score_quantile`,
-   `best_buyer_weight`, `max_bundled_buys`, `step_up_tp`) around the seed.
+   `best_buyer_weight`, `max_bundled_buys`, `min_mkt_hit5_24h`, `step_up_tp`) around the seed.
 3. Structural Kick: Applies non-local jumps (`bundled_buys_count <= 2`, conjunctive
-   `tp=7` step-up, and `regime_adaptive` scaling) to escape local optima.
+   `tp=7` step-up, and `min_mkt_hit5_24h=0.04` regime gating) to escape local optima.
 4. Two-Window Gate: Evaluates every candidate on BOTH the 37-fold primary window
    and the 21-fold disjoint earlier out-of-sample window.
 
@@ -61,24 +61,34 @@ def main(argv: list[str] | None = None) -> int:
     all_days = sorted({d for d, ok in zip(df["day"].to_list(), labeled.tolist()) if ok and d is not None})
     primary_days, oos_days = primary_and_disjoint_days(all_days)
 
-    seed = ReputationPolicyConfig(base_tp=5.0, score_quantile=0.998, best_buyer_weight=0.20)
+    seed = ReputationPolicyConfig(
+        base_tp=5.0,
+        score_quantile=0.998,
+        best_buyer_weight=0.22,
+        max_bundled_buys=2.0,
+        min_mkt_hit5_24h=0.04,
+    )
     candidates = generate_policy_neighborhood(seed, radius=args.radius)
     if not args.no_kick:
         kicked_seed = ReputationPolicyConfig(
             base_tp=5.0,
             score_quantile=0.998,
-            best_buyer_weight=0.20,
+            best_buyer_weight=0.22,
             max_bundled_buys=2.0,
+            min_mkt_hit5_24h=0.04,
             step_up_tp=7.0,
-            step_up_quantile=0.999,
-            min_step_up_sol=150.0,
+            step_up_quantile=0.9992,
+            min_step_up_sol=180.0,
         )
         for kc in generate_policy_neighborhood(kicked_seed, radius=1):
             if kc not in candidates:
                 candidates.append(kc)
 
     eval_list = candidates[: args.max_evals]
-    print(f"  Seed Config   : q={seed.score_quantile}, best_w={seed.best_buyer_weight}, tp={seed.base_tp}")
+    print(
+        f"  Seed Config   : q={seed.score_quantile}, best_w={seed.best_buyer_weight}, "
+        f"tp={seed.base_tp}, bundle<={seed.max_bundled_buys}, mkt24h>={seed.min_mkt_hit5_24h}"
+    )
     print(f"  Candidates    : {len(eval_list)} configurations (Neighborhood + Structural Kicks)")
     print(f"  Two-Window CV : 37 primary folds ({primary_days[0]}..{primary_days[-1]}) + 21 disjoint OOS folds")
     print("-" * 90)
@@ -88,7 +98,7 @@ def main(argv: list[str] | None = None) -> int:
 
     bar = ProgressBar(total=len(eval_list), desc="Screening policy neighborhood", phase="Neighborhood", unit="cfg")
     try:
-        for idx, cfg in enumerate(eval_list, start=1):
+        for _idx, cfg in enumerate(eval_list, start=1):
             _, sum_cv = walk_forward_reputation_policy(df, cfg=cfg, fold_days=primary_days)
             _, sum_oos = walk_forward_reputation_policy(df, cfg=cfg, fold_days=oos_days)
 
@@ -101,6 +111,7 @@ def main(argv: list[str] | None = None) -> int:
             name = (
                 f"q{cfg.score_quantile:.4f}_w{cfg.best_buyer_weight:.2f}"
                 f"_b{cfg.max_bundled_buys if cfg.max_bundled_buys is not None else 'all'}"
+                f"_m{cfg.min_mkt_hit5_24h if cfg.min_mkt_hit5_24h is not None else 'none'}"
                 f"_stp{cfg.step_up_tp if cfg.step_up_tp is not None else 'none'}"
             )
             state = PolicyCandidateState(
@@ -118,7 +129,7 @@ def main(argv: list[str] | None = None) -> int:
                 hits=int(sum_cv["hits"]),
                 worst_day=float(sum_cv["worst"]),
                 passed_gates=passed,
-                is_leap=passed and float(sum_cv["total"]) >= 28.56,
+                is_leap=passed and float(sum_cv["total"]) >= 28.06,
                 gate_reasons=reasons,
             )
             if passed:
@@ -134,11 +145,11 @@ def main(argv: list[str] | None = None) -> int:
     print("-" * 90)
     print(f"  Screened {len(eval_list)} configurations in {dt:.2f}s ({len(passing_states)} pass Two-Window Gate)")
     print("-" * 90)
-    print(f"  {'Rank':<4} | {'Configuration Name':<32} | {'37f CV':<8} | {'21f OOS':<8} | {'Ex-Best1':<8} | {'Prec':<6} | {'Worst':<6}")
+    print(f"  {'Rank':<4} | {'Configuration Name':<38} | {'37f CV':<8} | {'21f OOS':<8} | {'Ex-Best1':<8} | {'Prec':<6} | {'Worst':<6}")
     print("-" * 90)
     for rank, st in enumerate(passing_states[:10], start=1):
         print(
-            f"  {rank:<4} | {st.name:<32} | {st.cv_pnl:+8.2f} | {st.oos_pnl:+8.2f} "
+            f"  {rank:<4} | {st.name:<38} | {st.cv_pnl:+8.2f} | {st.oos_pnl:+8.2f} "
             f"| {st.ex_best1:+8.2f} | {st.precision:5.1f}% | {st.worst_day:+6.2f}"
         )
     print("=" * 90)

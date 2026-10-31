@@ -25,11 +25,11 @@ Follow these strict rules:
 
 ## 1. ELI25 ("Explain Like I'm 25"): What This Task Solves
 
-Our promoted champion (`EXP-011`, `score = rep_buyer_rate5 + 0.2 * rep_best_buyer_rate5`, `tp = 5`) achieves **+26.56 PnL** over 37 walk-forward folds and **+32.86 PnL** out-of-sample, but faces three bottlenecks to cross the **Top-10 Gold Medal cutoff (+31.38 PnL)**:
+Our certified champion (`EXP-018`, `score = rep_buyer_rate5 + 0.22 * rep_best_buyer_rate5`, `tp = 5`, gated by discrete causal 24h market activity `rec_r >= 0.04` and `bundled_buys_count <= 2.0`) achieves **+26.06 SOL** over 37 walk-forward folds and **+2.40 SOL** on the 21 disjoint earlier folds (`2026-08-30 → 09-19`). To break out of this single-feature/single-barrier local optimum and cross the **Top-10 Gold Medal cutoff (+31.38 SOL Kaggle / +11.44 SOL 14d Bot League)**, this task provides three mathematical upgrades (paired with `TASK_08` for non-collapsing 5-basin search):
 
-1. **Cold-Regime Score Decay & Dormancy (`F-26`):** A static 30-day 99.8th percentile threshold takes 0 tokens when trailing 24-hour market pump velocity cools. `regime_conditioned_threshold()` scales the 30-day threshold by the strictly causal ratio $(R_{24h} / R_{30d})^\gamma$ computed at `mt <= day_start - 7200`, preventing 0-take dormancy while preserving one-token-one-decision batch invariance.
-2. **Burner Sybil Cabal Blindness:** Coordinated cabals rotate into fresh burner wallets (`n < 8`), which receive `NaN` in `cabal_wallet_scores()`. `propagate_burner_reputation()` transfers warm cabal scores across 1-hop co-buy edges with Empirical-Bayes shrinkage ($\alpha_0 = 5.0$).
-3. **Single-Barrier Ceiling (`tp = 5` caps hits at `+3.70`):** `fit_evt_gpd_tail()`, `gpd_tail_survival()`, `competing_risks_step_up_tp()`, `fit_platt_monotonic()`, `scrc_i_seed_gate()`, `calibrate_scrc_i_pac_threshold()`, and `estimate_competing_risks_hazards()` scale targets to $tp \in \{5, 7, 10, 15\}$ when tail continuation clears the exact marginal EV hurdle and early rug hazard is low.
+1. **Cold-Regime Dormancy & Regime Gating (`F-26` & `F-28`):** While continuous threshold scaling `regime_conditioned_threshold()` is retained as an optional utility, empirical two-window audits (`EXP-017`/`EXP-018`) proved that **discrete causal 24h market activity gating (`rec_r >= 0.04`, `min_mkt_hit5_24h=0.04`)** strictly dominates continuous scaling (`+2.40 SOL` vs `−7.35 SOL` on the disjoint window).
+2. **Burner Sybil Cabal Blindness (`Basin 4`):** Coordinated cabals rotate into fresh burner wallets (`n < 8`), which receive `NaN` in `cabal_wallet_scores()`. `propagate_burner_reputation()` transfers warm cabal scores across 1-hop co-buy edges with Empirical-Bayes shrinkage ($\alpha_0 = 5.0$).
+3. **Single-Barrier Ceiling (`Basin 2`, `tp = 5` caps hits at `+3.70`):** `fit_evt_gpd_tail()`, `gpd_tail_survival()`, `competing_risks_step_up_tp()`, `fit_platt_monotonic()`, `scrc_i_seed_gate()`, `calibrate_scrc_i_pac_threshold()`, and `estimate_competing_risks_hazards()` scale targets to $tp \in \{5, 7, 10, 15\}$ when tail continuation clears the exact marginal EV hurdle and early rug hazard is low.
 
 ```mermaid
 flowchart LR

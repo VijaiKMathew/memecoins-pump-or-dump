@@ -1,19 +1,19 @@
-# Master Execution Plan: Top 50 Leaderboard & Path to Top 10 (Gold Medal)
+# Master Execution Plan: Top 50 Leaderboard & Path to Top 10 (Gold Medal — Global Optima Edition)
 
 **Competition:** Memecoins Pump or Dump (`memecoins-pump-or-dump`)  
 **Metric:** Cumulative simulated PnL over 14 unseen daily windows (`tp = 0` skips for `0.00`, `tp in [3, 100]` enters with `0.30` fee/slippage and `-1.00` loss floor)  
 **Freeze Deadline:** `2026-11-30 23:59 UTC` · **Final Bot Scoring Window:** `2026-12-01` → `2026-12-14`  
-**Revision:** `4.1` · **Last Updated:** `2026-10-29`  
+**Revision:** `5.0 (Global Optima & Gold Medal Edition)` · **Last Updated:** `2026-10-31`  
 **Authoritative Snapshot:** [`docs/status/CURRENT_STATE.md`](../status/CURRENT_STATE.md). This document is the master execution and architecture roadmap; where any historical note disagrees with `CURRENT_STATE.md`, `CURRENT_STATE.md` governs.
 
-> **Implementation outcome (2026-10-30, Revision 4.3).** The Two-Window Gate Dilemma was resolved by **EXP-018** (commit `f1a9616`): implementing a causal trailing 24h market activity gate (`rec_r >= 0.04`) and an anti-Sybil MEV bundle gate (`bundled_buys_count <= 2.0`). This flipped the truly disjoint 21-fold earlier window (`2026-08-30 → 09-19`) from **−31.29 SOL** to **+2.40 SOL** (28.57% precision, worst day −1.00 SOL) while lifting current 37-fold PnL to **+26.06 SOL** (24.49% precision, worst day cut from −8.00 to −2.00 SOL). EXP-018 passed `two_window_gate.py` and `promotion_gate.py`, promoted to active champion in `CHAMPION.json`, and synced to `reputation_policy_cascade.ipynb` / `reputation_policy.py` (51.1s execution time, byte-identical).
->
-> **Global Frontier to Gold Medal (Top 10):** The baseline floor is now mathematically solid across both adjacent and disjoint windows. Reaching Gold Medal (>+31.38 PnL) requires breaking past the fixed `tp=5` ceiling through:
-> 1. Multi-barrier step-up (`tp=7` and `tp=10`) when $P(7 \mid 5) \ge 0.65$ on deep liquidity pools (`a_sol >= 150 SOL`).
-> 2. 1-hop burner wallet Sybil propagation (`propagate_burner_reputation`) to unmask rotating smart-money cabals.
-> 3. Negative creator reputation filtering (`R3`) to exclude chronic deployer rug-pulls.
->
-> **Merge note:** branch `impl/top50-rev3` was merged into `main` after committing the concurrent Revision 4.0 WIP as `efefa54`; the merged tree preserves the Global Leap harness/agent system and the P0/P1 implementation.
+> **Implementation outcome (2026-10-31, Revision 5.0 — Global Optima & Gold Medal Edition).**
+> 1. **Two-Window Gate Dilemma Resolved (`EXP-018`, commit `f1a9616`):** Implementing a causal trailing 24h market activity gate (`rec_r >= 0.04`) and an anti-Sybil MEV bundle gate (`bundled_buys_count <= 2.0`) flipped the truly disjoint 21-fold earlier window (`2026-08-30 → 09-19`) from **−31.29 SOL** to **+2.40 SOL** (`28.57%` precision, worst day `−1.00 SOL`) while lifting current 37-fold PnL to **+26.06 SOL** (`24.49%` precision, worst day cut from `−8.00` to `−2.00 SOL`). `EXP-018` passed `two_window_gate.py` and `promotion_gate.py`, promoted to active champion in `CHAMPION.json`, and synced to `reputation_policy_cascade.ipynb` / `reputation_policy.py` (`51.1s` execution time, byte-identical, pinned as **v5**).
+> 2. **Global Leap 5-Arm De-Collapse (`EXP-019` / `F-29` Fix):** Previously, `src/qaggle/policy.py::ReputationPolicyConfig` lacked the discrete `min_mkt_hit5_24h` gate and `src/qaggle/harness/global_leap.py` mutated all 5 `AlphaArm` levers to an identical un-gated `step_up_tp = 7.0` state (`−0.20 SOL` disjoint). In Revision 5.0, `policy.py` and `global_leap.py` are unified on the `EXP-018` floor (`min_mkt_hit5_24h = 0.04`, `max_bundled_buys = 2.0`), and each of the 5 `AlphaArm` levers explores a distinct, non-collapsing Global Optima basin ([`TASK_08`](../specs/agent_specs/TASK_08_GLOBAL_OPTIMA_MULTI_PILLAR_BREAKTHROUGH.md)):
+>    - **Basin 1 (`SYBIL_BUNDLE_GATE`):** `bundled_buys_count <= 2.0` + cross-venue curve inventory exit gate (`curve_inventory_exit_share <= 0.25`) + deployer rug veto (`creator_rug_rate_shrunk <= 0.55`).
+>    - **Basin 2 (`MULTI_BARRIER_STEPUP`):** Anchored on `min_mkt_hit5_24h = 0.04`, step up from `tp = 5` (`+3.70`) to `tp = 7` (`+5.70`) or `tp = 10` (`+8.70`) when `score >= 99.92th` pct, `a_sol >= 180 SOL`, `bundled_buys_count <= 2.0`, and calibrated continuation $P(\max_x \ge 7 \mid \max_x \ge 5) \ge 0.69$.
+>    - **Basin 3 (`REGIME_ADAPTIVE`):** Discrete causal 24h market gate (`min_mkt_hit5_24h = 0.04`) paired with late-minute AMM order-flow acceleration (`a_late_buy_share >= 0.35` & `hawkes_whale_to_retail_excite`) to convert dormant active-regime days into high-precision trades.
+>    - **Basin 4 (`REPUTATION_BREADTH`):** Full-participant 30d buyer roster (`breadth_reputation_features`) + 1-hop burner co-buy spectral propagation (`propagate_burner_reputation` + PPMI `TruncatedSVD`) + `+ 0.015 * rep_known_share`.
+>    - **Basin 5 (`ORTHOGONAL_CONSENSUS`):** S6E10 Multi-Pillar Consensus (`ParetoArchive.synthesize_consensus_expression`) + conditional miss-recovery regressor ($\mathbb{E}[\text{loss}\mid\text{miss}] > -0.75$) + 5-seed `SCRC-I` LCB gate.
 
 ---
 

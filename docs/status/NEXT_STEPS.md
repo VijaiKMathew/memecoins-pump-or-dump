@@ -2,27 +2,27 @@
 > **Current state:** see [`docs/status/CURRENT_STATE.md`](../status/CURRENT_STATE.md) — champion, evidence, ranked roadblocks, next steps. This document is a snapshot from its date; where it disagrees with CURRENT_STATE, CURRENT_STATE wins.
 
 
-**Last updated:** 2026-10-30
+**Last updated:** 2026-10-31 (Revision 5.0 Global Optima Edition)
 
-## Active Progress & Closed Milestones (2026-10-30)
+## Active Progress & Closed Milestones (2026-10-31)
 
 - [x] **Owner action — `/link` & Bot Registration**: Completed and confirmed. Active kernel pinned in `@pumpfun_competition_bot` via `/use`.
-- [x] **Two-Window Gate Resolution (EXP-018)**: Solved the disjoint window failure (-31.29 -> +2.40 SOL) by implementing the causal trailing 24h market regime gate (`rec_r >= 0.04`) and anti-Sybil bundle gate (`bundled_buys_count <= 2.0`).
-- [x] **Champion Promotion**: Updated `CHAMPION.json` (+26.06 current / +2.40 disjoint) and synchronized `reputation_policy_cascade.ipynb`.
+- [x] **Two-Window Gate Resolution (`EXP-018`)**: Solved the disjoint window failure (`-31.29 -> +2.40 SOL`) by implementing the causal trailing 24h market regime gate (`rec_r >= 0.04`) and anti-Sybil bundle gate (`bundled_buys_count <= 2.0`).
+- [x] **Champion Promotion**: Updated `CHAMPION.json` (`+26.06` current / `+2.40` disjoint) and synchronized `reputation_policy_cascade.ipynb`.
+- [x] **Global Leap 5-Basin De-Collapse (`EXP-019` / `F-29` Fix)**: Wired `min_mkt_hit5_24h`, `max_curve_exit_share`, `min_a_sol`, and `min_late_buy_share` into `src/qaggle/policy.py` and fixed `src/qaggle/harness/global_leap.py` so all 5 `AlphaArm` levers explore orthogonal Global Optima basins anchored on `EXP-018`.
 
-## Immediate Next Steps (Path from Top 50 to Top 10)
+## Immediate Next Steps (Path from `EXP-018` `+26.06 SOL` to Gold Medal Top 10 `> +31.38 SOL` / `> +11.44 SOL` 14d Bot League)
 
-1. **Daily Standings Telemetry & Window Drift Monitoring**:
-   - The competition dataset rotates daily (at 00:00 UTC). Monitor the bot's trial score and cumulative score in `ranking_history.csv` as new days resolve.
-   - Run daily fetch `uv run python tools/datasets/day_tapes.py --newest-missing` to maintain fresh local parquets.
-2. **Selective Continuation Step-Up (`R2` Multi-Barrier at `tp=7` and `tp=10`)**:
-   - Currently, all takes are fixed at `tp=5` (payout +3.70 SOL).
-   - In tokens with high initial AMM depth (`a_sol >= 150 SOL`) and top 0.05% reputation scores, empirical data shows a conditional continuation rate $P(\ge 7x \mid \ge 5x) \approx 69\%$. Stepping up $tp=7$ on this subset yields $+5.70$ SOL per hit.
-   - Formulate and test a strict conjunctive continuation gate: only step up to $tp=7$ when $P(\ge 7x \mid \ge 5x) \ge 0.65$, leaving other takes at $tp=5$.
-3. **Multi-Hop Burner Wallet Sybil Graph (`AlphaArm.REPUTATION_BREADTH`)**:
-   - Some elite smart traders rotate burner wallets weekly. Implement 1-hop seed wallet link propagation (`propagate_burner_reputation`) to increase hit coverage on active days without loosening the score threshold.
-4. **Creator / Deployer Anti-Rug Filter (`R3`)**:
-   - While positive creator lift has high variance, negative creator reputation (deployers with $>3$ consecutive immediate rugs/dumps) is highly predictive. Formulate an absolute deployer exclusion list.
+1. **Basin 4 (`REPUTATION_BREADTH` — Graph & Burner Co-Buy Propagation, `+2.5` to `+5.0 SOL` 14d Lift)**:
+   - Wire `breadth_reputation_features`, `propagate_burner_reputation` (1-hop seed co-buyer decay `0.80`), and PPMI `TruncatedSVD` (`cabal_score_max`) into the 30-day rolling bot frame (`rep_clean_30dhist.parquet`) under [`TASK_08`](../specs/agent_specs/TASK_08_GLOBAL_OPTIMA_MULTI_PILLAR_BREAKTHROUGH.md).
+2. **Basin 3 (`REGIME_ADAPTIVE` — Dormancy Breaker on Active Regimes, `+2.0` to `+4.5 SOL` 14d Lift)**:
+   - Keep the discrete causal 24h regime gate (`min_mkt_hit5_24h = 0.04`) strictly active, and pair it with late-minute AMM order-flow acceleration (`a_late_buy_share >= 0.35` and `hawkes_whale_to_retail_excite`) to convert dormant active-regime days into high-precision trades (`>= 5` takes over last 20 folds at `>= 25%` precision).
+3. **Basin 2 (`MULTI_BARRIER_STEPUP` — Calibrated `tp = 7 / 10` Continuation, `+3.0` to `+8.0 SOL` 14d Lift)**:
+   - Fit out-of-time conditional continuation heads $P(\text{reach } 7 \mid \text{reach } 5)$ and $P(\text{reach } 10 \mid \text{reach } 5)$ on resolved `5x` winners; step up to `tp = 7` (`+5.70`) or `tp = 10` (`+8.70`) strictly when `min_mkt_hit5_24h >= 0.04`, `score >= 99.92th` pct, `a_sol >= 180 SOL`, `bundled_buys_count <= 2.0`, and $P(7 \mid 5) \ge 0.69$.
+4. **Basin 1 (`SYBIL_BUNDLE_GATE` — Cross-Venue Curve Exit & Deployer Rug Veto, `+1.5` to `+3.0 SOL` 14d Lift)**:
+   - Combine `bundled_buys_count <= 2.0` with `curve_inventory_exit_share <= 0.25` and negative creator rug veto (`creator_rug_rate_shrunk <= 0.55`) to eliminate fast-flipper and chronic-deployer losses.
+5. **Basin 5 (`ORTHOGONAL_CONSENSUS` — S6E10 Multi-Pillar Consensus & Miss-Recovery Gate, `+2.0` to `+4.5 SOL` 14d Lift)**:
+   - Synthesize non-dominated Pareto frontier arms via `ParetoArchive.synthesize_consensus_expression`, gate entries by conditional miss-recovery ($\mathbb{E}[\max(\text{final}_x - 1.3, -1.0) \mid \text{miss}] > -0.75$) and 5-seed `SCRC-I` LCB, and promote **v6** only after clearing `two_window_gate.py`, `promotion_gate.py`, and `validation.py --seeds 10` (`PBO < 0.20`).
 
 ## Now (Week-1 closures, see first-4-weeks plan)
 

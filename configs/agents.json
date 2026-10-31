@@ -1,5 +1,7 @@
 {
   "session": "memecoins",
+  "version": "5.0",
+  "updated": "2026-10-31",
   "hardware": {
     "device": "apple-silicon-m5",
     "cpu_cores": 10,
@@ -19,11 +21,15 @@
     "causal_embargo": "mt_past_le_min_mt_curr_minus_3600_day_start_minus_7200",
     "direction_polarity": "unsigned_sol_use_direction_and_invert_wsol_base_token",
     "platt_calibration": "logistic_log_loss_in_logit_space_never_least_squares",
-    "test_gate_compliance": "100_percent_pass_pytest_and_promotion_gates"
+    "anti_arm_collapse": "dedupe_by_config_and_score_expr_preserve_orthogonal_basins",
+    "test_gate_compliance": "100_percent_pass_pytest_and_two_window_promotion_gates"
   },
   "score_requirements": {
+    "baseline_champion_label": "rep_buyer_regime_bundle_gated_tp5",
     "baseline_champion_cv": 26.06,
     "baseline_champion_oos": 2.40,
+    "gold_medal_kaggle_target": 31.38,
+    "gold_medal_bot_14d_target": 11.44,
     "leap_min_delta_pnl": 2.0,
     "cold_day_breakeven": {
       "3.0": 0.3704,
@@ -38,7 +44,14 @@
       "regime_adaptive",
       "multi_barrier_stepup",
       "orthogonal_consensus"
-    ]
+    ],
+    "global_optima_basins": {
+      "basin_1_reputation_breadth": "30d full-participant buyer + 1-hop burner Sybil propagation + negative creator rug veto",
+      "basin_2_sybil_and_inventory_gate": "Jito bundle filter (bundled_buys_count <= 2) + cross-venue curve_inventory_exit_share <= 0.25",
+      "basin_3_causal_regime_gate": "Discrete trailing-24h resolved 5x hit-rate gate (min_mkt_hit5_24h >= 0.04) + orthogonal flow recall",
+      "basin_4_multi_barrier_stepup": "Fitted P(reach 7 | reach 5) >= 0.69 & EVT GPD tail step-up to tp in {7, 10} when a_sol >= 150 SOL",
+      "basin_5_orthogonal_consensus": "Dual-Critic Structural EV + Direct Payoff Critic + Miss-Recovery Regressor + SCRC-I LCB gate"
+    }
   },
   "telemetry": {
     "progress_bars_enabled": true,
@@ -47,9 +60,9 @@
     "log_milestone_pct": 10.0
   },
   "roles": {
-    "scout": "Profile leaderboard cohorts, ranking_history.csv, and subgroup friction points (MEV bundles, AMM SOL depth, late-buy flow, cold/hot market regimes) via tools/eval/subgroup_diagnostics.py. Write findings to docs/status/. Do not edit kernels.",
-    "engineer": "Execute one atomic TASK_0X or micro-task card in a worktree. Enforce 1h resolution lag + 2h day embargo, WSOL inversion, failed==0 curve filter, and one-token-one-decision invariance. Run tools/harness/run_global_leap_harness.py and tools/loop/neighborhood_search.py with ProgressBar telemetry.",
-    "falsifier": "Try to break candidate policies before promotion: run tools/checks/two_window_gate.py across the 37-fold recent window and 21-fold disjoint earlier OOS window, tools/checks/promotion_gate.py, tools/checks/check_batch_invariance.py, and tools/checks/check_pitfalls.py. Reject any candidate that flips sign across windows or falls below cold-day break-even precision.",
-    "assembler": "Promote verified architectural leaps via tools/loop/merge_champion.py and main.py only after two-window, batch-invariance, pitfalls, and kernel readiness gates pass. Update CHAMPION.json and docs/status/HARNESS_TRACKER.md."
+    "scout": "Profile leaderboard cohorts, ranking_history.csv, and subgroup friction points (MEV bundles, AMM SOL depth, curve-to-AMM inventory exits, late-buy flow, cold/hot market regimes) via tools/eval/subgroup_diagnostics.py and tools/ops/dormancy_monitor.py. Identify local optima traps and write findings to docs/status/. Do not edit kernels.",
+    "engineer": "Execute one atomic TASK_0X (TASK_01..TASK_08) or micro-task card in a worktree. Enforce 1h resolution lag + 2h day embargo, WSOL inversion, failed==0 curve filter, causal 24h regime gate (min_mkt_hit5_24h >= 0.04), and one-token-one-decision invariance. Run tools/harness/run_global_leap_harness.py and tools/loop/neighborhood_search.py across non-collapsing orthogonal basins.",
+    "falsifier": "Try to break candidate policies before promotion: run tools/checks/two_window_gate.py across the 37-fold recent window and 21-fold disjoint earlier OOS window (2026-08-30..09-19), tools/checks/promotion_gate.py, tools/checks/check_batch_invariance.py, and tools/checks/check_pitfalls.py. Reject any candidate that collapses arms (F-29), flips sign across windows (F-28), or falls below cold-day break-even precision.",
+    "assembler": "Promote verified Global Optima architectural leaps via tools/loop/merge_champion.py and main.py only after two-window, batch-invariance, pitfalls, and kernel readiness gates pass on fresh30. Sync notebooks/kernels/reputation_policy.py and notebooks/published/reputation_policy_cascade.ipynb, and update CHAMPION.json and docs/status/HARNESS_TRACKER.md."
   }
 }

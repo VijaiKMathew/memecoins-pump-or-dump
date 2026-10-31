@@ -54,6 +54,29 @@ def test_reputation_policy_bundle_gate_and_step_up_are_batch_invariant():
     tp_sub = apply_reputation_policy(sub_df, sub_scores, thr_base, thr_step, cfg=cfg)
     assert np.array_equal(tp_full[:3], tp_sub)
 
+    # Discrete 24h market regime gate (EXP-018) and curve inventory exit gate (Basin 1)
+    cfg_gated = ReputationPolicyConfig(
+        base_tp=5.0,
+        score_quantile=0.90,
+        best_buyer_weight=0.22,
+        max_bundled_buys=2.0,
+        min_mkt_hit5_24h=0.04,
+        max_curve_exit_share=0.25,
+    )
+    eval_regime_df = pl.DataFrame({
+        "mint": ["m_active_clean", "m_dead_regime", "m_curve_dump"],
+        "rep_buyer_rate5": [0.15, 0.16, 0.16],
+        "rep_best_buyer_rate5": [0.20, 0.25, 0.25],
+        "bundled_buys_count": [1.0, 1.0, 1.0],
+        "mkt_resolved_hit5_24h": [0.055, 0.025, 0.060],
+        "curve_inventory_exit_share": [0.10, 0.10, 0.45],
+    })
+    scores_gated = compute_reputation_score(eval_regime_df, cfg=cfg_gated)
+    tp_gated = apply_reputation_policy(eval_regime_df, scores_gated, thr_base, None, cfg=cfg_gated)
+    assert tp_gated[0] == 5.0   # active market (>=4%) and low curve exit (<=0.25) -> take
+    assert tp_gated[1] == 0.0   # dead market (<4%) -> skip
+    assert tp_gated[2] == 0.0   # curve dump (>0.25) -> skip
+
 
 def test_two_window_gate_rejects_sign_flip_and_accepts_dual_positive():
     rec_good = {

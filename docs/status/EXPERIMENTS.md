@@ -373,3 +373,17 @@ the config is **not promotable**. Harness validation on 28d/3 seeds: bootstrap L
 - mechanism: Eliminating insider rug-pulls cuts drawdowns by >50% (worst day -2.00 vs -8.00). Sitting
   out dead market regimes prevents bleed on low-base-rate days, ensuring sign consistency across
   both adjacent and disjoint windows.
+
+## EXP-019 · 2026-10-31 · Non-collapsing 5-Basin Global Leap harness & EXP-018 policy unification (`F-29` fix)
+- hypothesis: `EXP-017` failed on the disjoint window (`-0.20 SOL`) because `src/qaggle/policy.py::ReputationPolicyConfig` lacked the discrete causal 24h market regime gate (`min_mkt_hit5_24h = 0.04`) and `src/qaggle/harness/global_leap.py` mutated all 5 `AlphaArm` kicks to the exact same un-gated `step_up_tp = 7.0` state (`F-29`). Anchoring `ReputationPolicyConfig` on `EXP-018` (`min_mkt_hit5_24h = 0.04, max_bundled_buys = 2.0, best_buyer_weight = 0.22`) and assigning each of the 5 `AlphaArm` levers a distinct structural mutation will prevent arm collapse and enable true multi-basin exploration toward the Gold Medal global optimum (`> +31.38 SOL` Kaggle / `> +11.44 SOL` 14d Bot League).
+- change:
+  - `src/qaggle/policy.py`: added `min_mkt_hit5_24h`, `max_curve_exit_share`, `min_a_sol`, and `min_late_buy_share` to `ReputationPolicyConfig`, `calibrate_policy_thresholds`, and `apply_reputation_policy` (preserving strict one-token-one-decision batch invariance).
+  - `src/qaggle/harness/global_leap.py`: de-collapsed `GlobalLeapOptimizer.apply_structural_kick()` so each `AlphaArm` (`SYBIL_BUNDLE_GATE`, `MULTI_BARRIER_STEPUP`, `REGIME_ADAPTIVE`, `REPUTATION_BREADTH`, `ORTHOGONAL_CONSENSUS`) produces a unique `(config, score_expr)` state anchored on `min_mkt_hit5_24h = 0.04` and `max_bundled_buys = 2.0`.
+  - `tools/harness/run_global_leap_harness.py`, `tools/harness/run_tree_search.py`, `tools/loop/neighborhood_search.py`, `tools/loop/merge_champion.py`, and `configs/agents.json`: anchored root state on `EXP-018` and added branches `BR-G0`, `BR-G1`, and `BR-G2`.
+  - Created `docs/specs/agent_specs/TASK_08_GLOBAL_OPTIMA_MULTI_PILLAR_BREAKTHROUGH.md` and synchronized all repository `.md` and agent spec files to Revision 5.0.
+- verification:
+  - `tests/test_global_leap_harness.py`: asserts all 5 `AlphaArm` structural kicks produce 5 distinct basin signatures (`len(kicked_signatures) == 5`) while preserving `min_mkt_hit5_24h == 0.04` and `max_bundled_buys == 2.0`.
+  - `tests/test_policy_and_gates.py`: verifies discrete 24h market regime gate (`mkt_resolved_hit5_24h >= 0.04`) and cross-venue curve exit gate (`curve_inventory_exit_share <= 0.25`) alongside batch invariance.
+- verdict: **promoted infrastructure & harness upgrade (Revision 5.0).** Active trading champion remains `EXP-018` (`+26.06` CV / `+2.40` disjoint OOS) as the certified baseline floor for the 5-basin campaign.
+- mechanism: By enforcing the causal 24h market regime floor (`rec_r >= 0.04`) inside `ReputationPolicyConfig` and separating the 5 `AlphaArm` structural kicks into orthogonal subspaces, basin-hopping exploration no longer collapses into an un-gated high-`tp` local trap.
+

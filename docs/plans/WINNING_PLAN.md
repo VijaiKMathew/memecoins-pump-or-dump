@@ -1,8 +1,8 @@
 # Master Plan to Win *Memecoins: Pump or Dump* (`memecoins-pump-or-dump`)
-> **Current state:** see [`docs/status/CURRENT_STATE.md`](../status/CURRENT_STATE.md) — champion, evidence, ranked roadblocks, next steps. This document is a snapshot from its date; where it disagrees with CURRENT_STATE, CURRENT_STATE wins.
+> **Current state:** see [`docs/status/CURRENT_STATE.md`](../status/CURRENT_STATE.md) — champion, evidence, ranked roadblocks, next steps. This document is the foundational 4-pillar architecture reference; for the Revision 5.0 Global Optima & Gold Medal execution roadmap, see [`docs/plans/TOP_50_LEADERBOARD_PLAN.md`](TOP_50_LEADERBOARD_PLAN.md) and [`docs/specs/agent_specs/TASK_08_GLOBAL_OPTIMA_MULTI_PILLAR_BREAKTHROUGH.md`](../specs/agent_specs/TASK_08_GLOBAL_OPTIMA_MULTI_PILLAR_BREAKTHROUGH.md).
 
 
-**Date:** 2026-10-28  
+**Date:** 2026-10-31 (Revision 5.0 Global Optima Update)  
 **Repository:** `/Users/vijaikm/Documents/Other-AI-stuff/kaggle/memecoins-pump-or-dump`  
 **Competition Metric:** Sum of simulated trading PnL ($\sum \text{PnL}$, higher is better; `tp = 0` skips for `0.0` PnL)  
 **Freeze Deadline:** 2026-11-30 23:59 UTC  
@@ -12,7 +12,7 @@
 
 ## 1. Executive Summary & Why the Current Codebase Plateaus
 
-The competition is **not** won on the single-day visible Kaggle public leaderboard (where lucky `tp = 100` lottery tickets score `199.27` on a single 455-token slice). It is won on the **cumulative sum of 14 unseen daily test runs** after the November 30 freeze. Across the live bot standings (`docs/plans/TOP_50_LEADERBOARD_PLAN.md` §5.2), out of 129 teams on a single unseen day, **49 score negative**, **57 score `0.00`**, and **only 23 score positive** (with `+9.85` at Rank 1 and `+2.20` at Rank 10). Sustaining **+3.0 to +6.0 PnL/day** across 14 unseen days (+42 to +84 cumulative PnL) with zero operational failures places a submission firmly in contention for **#1 overall**.
+The competition is **not** won on the single-day visible Kaggle public leaderboard (where lucky `tp = 100` lottery tickets score `199.27` on a single 455-token slice). It is won on the **cumulative sum of 14 unseen daily test runs** after the November 30 freeze. Across the live bot standings (`docs/plans/TOP_50_LEADERBOARD_PLAN.md` §1), out of 134 teams across 32 tracked days, **106 score net negative (`79.1%`)**, losing `-2,405.62 SOL` combined, while **Top 50 is `-1.79 SOL`**, **Top 20 is `+3.40 SOL`**, and **Top 10 (Gold Medal zone) is `+11.44 SOL`** (`+31.38 SOL` on the single-day Kaggle LB).
 
 ### Current Repository Status (`CHAMPION.json` & `docs/status/EXPERIMENTS.md`)
 
@@ -24,6 +24,7 @@ The competition is **not** won on the single-day visible Kaggle public leaderboa
 | **EXP-005** | `tools/eval/starter2_features.py` + `starter2_model.py` | 23 tape + 14 launch + 6 wallet rep, 2-stage cascade (`tp = 5`, `Q = 1%`) | **`+19.00`** (16d, 10/16 green) | `-1.300` (6 takes, 1 hit) | Strong honest WF signal (+19.0 over 16 folds, 19.77% precision), but fixed `tp = 5` and single window. |
 | **EXP-011** | `tools/eval/wf_repcut.py` | Early-buyer wallet reputation + 0.2*best-buyer | `+25.56` (37d) / `-22.79` (21d disjoint) | 0.000 | Excellent recent performance (+25.56 SOL), but failed truly disjoint window (-22.79 SOL). |
 | **EXP-018 (Current Champion)** | `notebooks/kernels/reputation_policy.py` | Early-buyer reputation + 0.22*best-buyer + Causal 24h market activity gate (`rec_r>=0.04`) + Anti-Sybil MEV bundle gate (`bundled_buys_count<=2.0`) | **`+26.06`** (37d) / **`+2.40`** (21d disjoint) | 0.000 (ref 57763301) | **Solved Two-Window Dilemma**: flips disjoint window from -31.29 to +2.40 SOL (28.57% precision), cuts max drawdown from -8.00 to -2.00 SOL. Fully verified and pinned. |
+| **EXP-019 (Global Leap 5-Basin Upgrade)** | `src/qaggle/policy.py` + `src/qaggle/harness/global_leap.py` | Anchors `ReputationPolicyConfig` on `EXP-018` (`min_mkt_hit5_24h=0.04`, `max_bundled_buys=2.0`) and de-collapses all 5 `AlphaArm` structural kicks (`F-29` fix) | Target **`> +35.00`** (37d) / **`>= +4.00`** (21d disjoint) | — | **Breaks Local Optimum (`F-29`)**: enables independent exploration across Sybil/Curve Exit, Multi-Barrier `tp=7/10`, Late AMM Flow, 1-Hop Burner Graph, and S6E10 Consensus. |
 
 ---
 

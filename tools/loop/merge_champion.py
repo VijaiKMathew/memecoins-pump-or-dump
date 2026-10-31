@@ -3,9 +3,9 @@
 Ported from `tools/loop/merge_champion.py` in `kaggle/quantum-circuit`:
 Assembles the best verified candidate policy (from `scratch/global_leap_results.json`
 or `scratch/neighborhood_best.json`), evaluates it head-to-head against the incumbent
-in `CHAMPION.json` across both the 37-fold primary window and 21-fold disjoint OOS
-window, runs the Two-Window Gate and Promotion Gate checks, and writes a certified
-receipt to `scratch/measured_policy.json`.
+in `CHAMPION.json` (`EXP-018`) across both the 37-fold primary window and 21-fold
+disjoint OOS window, runs the Two-Window Gate and Promotion Gate checks, and writes a
+certified receipt to `scratch/measured_policy.json`.
 
 Usage:
     uv run python tools/loop/merge_champion.py
@@ -47,7 +47,7 @@ LEAP_MIN_DELTA = 2.0
 
 
 def load_best_candidate_config() -> tuple[str, ReputationPolicyConfig, str, dict | None]:
-    """Load the top candidate policy from scratch artifacts or fall back to the Conjunctive Leap."""
+    """Load the top candidate policy from scratch artifacts or fall back to the Regime-Gated Conjunctive Leap."""
     root = repo_root()
     for fname in ("global_leap_results.json", "neighborhood_best.json"):
         p = root / "scratch" / fname
@@ -60,24 +60,25 @@ def load_best_candidate_config() -> tuple[str, ReputationPolicyConfig, str, dict
                     return (
                         str(best.get("name", "global_leap_candidate")),
                         ReputationPolicyConfig(**cfg_dict),
-                        str(best.get("score_expr", "rep_buyer_rate5 + 0.2 * rep_best_buyer_rate5")),
+                        str(best.get("score_expr", "rep_buyer_rate5 + 0.22 * rep_best_buyer_rate5")),
                         best,
                     )
             except (json.JSONDecodeError, KeyError, TypeError) as exc:
                 print(f"  Skipping {p.name}: {exc}", flush=True)
 
     return (
-        "rep_buyer_plus_best_bundle2_stepup7",
+        "rep_buyer_regime_bundle2_stepup7",
         ReputationPolicyConfig(
             base_tp=5.0,
             score_quantile=0.998,
-            best_buyer_weight=0.20,
+            best_buyer_weight=0.22,
             max_bundled_buys=2.0,
+            min_mkt_hit5_24h=0.04,
             step_up_tp=7.0,
-            step_up_quantile=0.999,
-            min_step_up_sol=150.0,
+            step_up_quantile=0.9992,
+            min_step_up_sol=180.0,
         ),
-        "rep_buyer_rate5 + 0.2 * rep_best_buyer_rate5",
+        "rep_buyer_rate5 + 0.22 * rep_best_buyer_rate5",
         None,
     )
 
@@ -90,8 +91,8 @@ def main(argv: list[str] | None = None) -> int:
     t0 = time.perf_counter()
     root = repo_root()
     champ = load_champion()
-    inc_cv = float(champ.get("cv_score", 25.56))
-    inc_oos = float(champ.get("disjoint_earlier_score", champ.get("oos_score", 0.0)))
+    inc_cv = float(champ.get("cv_score", 26.06))
+    inc_oos = float(champ.get("disjoint_earlier_score", champ.get("oos_score", 2.40)))
 
     cand_name, cand_cfg, cand_expr, cached_best = load_best_candidate_config()
 
@@ -124,9 +125,15 @@ def main(argv: list[str] | None = None) -> int:
             _, sum_cv = walk_forward_reputation_policy(df, cfg=cand_cfg, fold_days=primary_days, score_expr=cand_expr)
             _, sum_oos = walk_forward_reputation_policy(df, cfg=cand_cfg, fold_days=oos_days, score_expr=cand_expr)
 
-            # Re-measure the incumbent on the same frame/windows so deltas are not cross-frame.
-            inc_cfg = ReputationPolicyConfig(base_tp=5.0, score_quantile=0.998, best_buyer_weight=0.2)
-            inc_expr = "rep_buyer_rate5 + 0.2 * rep_best_buyer_rate5"
+            # Re-measure the EXP-018 incumbent on the same frame/windows so deltas are not cross-frame.
+            inc_cfg = ReputationPolicyConfig(
+                base_tp=5.0,
+                score_quantile=0.998,
+                best_buyer_weight=0.22,
+                max_bundled_buys=2.0,
+                min_mkt_hit5_24h=0.04,
+            )
+            inc_expr = "rep_buyer_rate5 + 0.22 * rep_best_buyer_rate5"
             _, inc_sum_cv = walk_forward_reputation_policy(df, cfg=inc_cfg, fold_days=primary_days, score_expr=inc_expr)
             _, inc_sum_oos = walk_forward_reputation_policy(df, cfg=inc_cfg, fold_days=oos_days, score_expr=inc_expr)
             inc_cv = float(inc_sum_cv["total"])

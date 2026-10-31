@@ -1,128 +1,109 @@
-# Master Strategy & Execution Runbook: Top-10 Leaderboard Path
-> **Current state:** see [`docs/status/CURRENT_STATE.md`](../status/CURRENT_STATE.md) — champion, evidence, ranked roadblocks, next steps. This document is a snapshot from its date; where it disagrees with CURRENT_STATE, CURRENT_STATE wins.
-
+# Master Strategy & Execution Runbook: Gold Medal & Top-10 Leaderboard Path (Revision 5.0 — Global Optima Edition)
+> **Current state:** see [`docs/status/CURRENT_STATE.md`](../status/CURRENT_STATE.md) — champion, evidence, ranked roadblocks, next steps. This document is the tactical Top-10 / Gold Medal runbook; where it disagrees with CURRENT_STATE, CURRENT_STATE wins.
 
 **Target Competition:** Memecoins Pump or Dump (`memecoins-pump-or-dump`)  
-**Target Rank:** Top 10 (Cutoff: ~31.38 PnL; Leaders: 62.69–199.27 PnL)  
-**Scoring Window:** 14 unseen post-freeze days (2026-12-01 to 2026-12-14)  
-**Date Created:** 2026-10-28  
+**Target Rank:** Top 10 / Gold Medal (`> +31.38 SOL` Kaggle LB · `> +11.44 SOL` 32d / `> +6.50 to +11.50 SOL` 14d Official Telegram Bot League)  
+**Active Certified Champion:** `EXP-018` (`rep_buyer_regime_bundle_gated_tp5`: **+26.06 SOL** 37f CV / **+2.40 SOL** disjoint 21f OOS)  
+**Scoring Window:** 14 unseen post-freeze days (`2026-12-01` to `2026-12-14`)  
+**Last Updated:** `2026-10-31` (Revision 5.0)
 
 ---
 
-## 1. Executive Summary & The Top-10 Math
+## 1. Executive Summary & The Gold Medal Math
 
-The public leaderboard displays only **one single 455-token test day** (cutoff for Top 10 is **31.38**). However, the competition prizes are awarded exclusively by the organizers' automated bot re-running notebooks over **14 unseen daily windows** (2026-12-01 to 2026-12-14).
+The public Kaggle leaderboard displays only **one rotating 24-hour test day** (where Top 10 is **+31.38 SOL**). However, official competition prizes and medals are awarded exclusively by the organizers' automated Telegram bot (`@pumpfun_competition_bot`) re-running pinned notebooks over **14 unseen daily windows** (`2026-12-01` to `2026-12-14`).
 
-### Mathematical Requirements to Medals / Top 10:
-- **Daily Target:** $+2.25$ to $+4.50$ PnL/day. Over 14 days, this yields $+31.50$ to $+63.00$ cumulative PnL, securing a Top-10 spot.
+### Mathematical Requirements for Gold Medal / Top 10:
+- **14-Day Cumulative Target:** **+6.50 to +11.50+ SOL** on the 14-day bot evaluation window (and **> +31.38 SOL** over the 37-fold walk-forward benchmark, with **≥ +4.00 SOL** on the 21-fold disjoint earlier window).
 - **Payoff Structure:**
-  - $tp = 0 \to 0$ payoff (Skip).
-  - $tp = 5 \to +3.70$ on hit, $\approx -0.85$ to $-1.00$ on miss. Break-even precision is **$18.7\%$** (or **$21.3\%$** on cold days).
-  - $tp = 7 \to +5.70$ on hit, $\approx -0.85$ to $-1.00$ on miss. Break-even precision is **$12.9\%$** (or **$14.9\%$** on cold days).
-  - $tp = 10 \to +8.70$ on hit, $\approx -0.90$ to $-1.00$ on miss. Break-even precision is **$9.3\%$** (or **$10.3\%$** on cold days).
-- **The Core Law Discovered in Audit EXP-007 / EXP-008:**
-  - Aggressive taking ($> 15$ takes/day) inevitably hits the $-1.00$ floor repeatedly, destroying score down to $-20.0$ PnL.
-  - At the same time, single-stage models sitting at $16–17\%$ precision fail out-of-sample replication (recent window $+5.71$ vs earlier window $-14.35$).
-  - **To reach Top 10 safely without luck dependence, the model requires an out-of-sample feature AUC $\ge 0.72$ and sustained precision $\ge 25\%$ across both windows.**
+  - $tp = 0 \to 0.00$ payoff (Skip — free capital preservation option).
+  - $tp = 5 \to +3.70$ on hit, $\approx -0.85$ to $-1.00$ on miss. Cold-day break-even precision is **$21.28\%$**.
+  - $tp = 7 \to +5.70$ on hit, $\approx -0.85$ to $-1.00$ on miss. Cold-day break-even precision is **$14.93\%$** (step-up over $tp=5$ requires conditional continuation $P(\max_x \ge 7 \mid \max_x \ge 5) \ge 69.5\%$).
+  - $tp = 10 \to +8.70$ on hit, $\approx -0.90$ to $-1.00$ on miss. Cold-day break-even precision is **$10.31\%$**.
+- **Why Local Parameter Tweaking Plateaus at `+26.06 SOL` (`F-29` Diagnosis):**
+  - **EXP-018** (`rep_buyer_rate5 + 0.22 * rep_best_buyer_rate5`, `q = 0.998, tp = 5`, gated by causal 24h market 5x rate `rec_r >= 0.04` and Jito bundle count `bundled_buys_count <= 2.0`) solved the Two-Window Sign Flip (`F-28`), flipping the disjoint 21-fold window from `−31.29 SOL` to **+2.40 SOL** (`28.57%` precision, worst day `−1.00 SOL`) and achieving **+26.06 SOL** on 37 current folds (`24.49%` precision, worst day `−2.00 SOL`).
+  - However, fixed `tp = 5` caps every runner at `+3.70 SOL`, top-8 buyer lists miss rotating 1-hop burner wallets, and previously (`F-29`) the Global Leap harness mutated all 5 `AlphaArm` levers to an un-gated `step_up_tp = 7.0` state without `min_mkt_hit5_24h = 0.04`.
+  - **In Revision 5.0 (`EXP-019`), `src/qaggle/policy.py` and `src/qaggle/harness/global_leap.py` are unified on the `EXP-018` floor (`min_mkt_hit5_24h = 0.04`, `max_bundled_buys = 2.0`), unlocking 5 non-collapsing Global Optima basins.**
 
 ---
 
-## 2. Current State of the Repository
-
-### What Is Verified & Working
-1. **Data Lake Completed:**
-   - All 38,828 historical tokens (`train_archive.csv` + `train.csv`).
-   - Daily swap parquets for bonding curves and AMMs downloaded and verified.
-   - Deduped feature cache in `data/processed/` loaded via `qaggle.dataset.load_dataset`.
-2. **Harness & Promotion Gates:**
-   - `tools/checks/promotion_gate.py`: Mechanical gate enforcing positive total, ex-best-1 $\ge 0$, green folds $\ge 1/3$, and out-of-sample replication.
-   - `tools/eval/wf_stage2.py`: The official two-stage walk-forward evaluator (30-day window, 2h embargo, thresholds from trailing calibration).
-   - `tools/checks/check_batch_invariance.py`: Verified passing (one-token-one-decision audit).
-3. **Published Submissions & Handshake:**
-   - Kernel published at `vijaikm/memecoins-early-buyer-reputation-policy` (completes in 51.1s on Kaggle CPU, byte-identical output).
-   - Champion ledger set to `rep_buyer_regime_bundle_gated_tp5` (EXP-018), which cleared the
-     promotion gate and solved the two-window dilemma: **+26.06 SOL** over 37 current folds (24.49% precision),
-     and **+2.40 SOL** on the truly disjoint earlier 21 folds (28.57% precision, worst day -1.00 SOL).
-     The all-zero fallback is retained only as the do-no-harm floor.
-
----
-
-## 3. The 4 Alpha Frontiers to Reach Top 10
-
-The recent audit proved that parameter tuning on existing features cannot cross the break-even threshold. Reaching Top 10 requires extracting the 4 missing alpha signals:
+## 2. The 5 Non-Collapsing Global Optima Basins (`TASK_08` Architecture)
 
 ```mermaid
 flowchart TD
-    subgraph F1["Frontier 1: Full-Breadth Wallet Reputation"]
-        A1["Score all entry-minute buyers (not just top 8)"] --> A2["Empirical Bayes shrinkage with recency weighting"]
-    end
-    subgraph F2["Frontier 2: Continuation Model P(7|5)"]
-        B1["Fit P(max_x >= 7 | max_x >= 5) on resolved winners"] --> B2["Step up tp to 7 only when continuation prob > 69%"]
-    end
-    subgraph F3["Frontier 3: Miss-Recovery Regressor"]
-        C1["Predict E[loss | miss] = max(final_x - 1.3, -1.0)"] --> C2["Tokens retaining pool liquidity exit at -0.4 instead of -1.0"]
-    end
-    subgraph F4["Frontier 4: Asymmetric Flow Microstructure"]
-        D1["PumpSwap AMM buy flow acceleration"] --> D2["Late buy ratio (sec 45-60) and Kyle's lambda"]
-    end
+    Floor["EXP-018 Certified Floor\nscore = rep_buyer_rate5 + 0.22 * rep_best_buyer_rate5\nmin_mkt_hit5_24h = 0.04 & max_bundled_buys = 2.0\n(+26.06 CV / +2.40 Disjoint OOS)"]
 
-    F1 --> Model["Two-Stage EV Engine (wf_ev2.py)"]
-    F2 --> Model
-    F3 --> Model
-    F4 --> Model
-    Model --> Gate["tools/checks/promotion_gate.py"]
+    Floor --> B1["Basin 1: SYBIL_BUNDLE_GATE\n+ curve_inventory_exit_share <= 0.25\n+ creator_rug_rate_shrunk <= 0.55\n(+1.5 to +3.0 SOL 14d lift)"]
+    Floor --> B2["Basin 2: MULTI_BARRIER_STEPUP\n+ Conjunctive tp=7/10 at 99.92th pct\n+ a_sol >= 180 SOL & P(7|5) >= 0.69\n(+3.0 to +8.0 SOL 14d lift)"]
+    Floor --> B3["Basin 3: REGIME_ADAPTIVE\n+ Discrete rec_r >= 0.04 floor\n+ a_late_buy_share >= 0.35 & Hawkes excite\n(+2.0 to +4.5 SOL 14d lift)"]
+    Floor --> B4["Basin 4: REPUTATION_BREADTH\n+ 1-Hop Burner Co-Buy Propagation (0.80 decay)\n+ PPMI SVD Cabal + 0.015 * rep_known_share\n(+2.5 to +5.0 SOL 14d lift)"]
+
+    B1 --> B5["Basin 5: ORTHOGONAL_CONSENSUS\nS6E10 Multi-Pillar Consensus + Miss-Recovery Gate\nE[loss | miss] > -0.75 + 5-Seed SCRC-I LCB"]
+    B2 --> B5
+    B3 --> B5
+    B4 --> B5
+
+    B5 --> Gate["Two-Window Gate + Promotion Gate + PBO < 0.20\nTarget: > +35.0 CV / >= +4.0 Disjoint / > +11.44 14d Bot"]
 ```
 
-### Frontier 1: Full-Breadth Wallet Reputation
-- **Current Bottleneck:** The current pipeline checks only top-8 or top-15 buyers. 82% of tokens have unmapped creators.
-- **The Alpha:** Track all wallets participating in the first 60 seconds across the 38k token history. Early-buyer reputation (`rep_buyer_rate5`) provides $3.2\times$ lift (16.0% vs 4.98% base rate). Expanding coverage to all first-minute buyers increases take opportunities while keeping precision high.
-
-### Frontier 2: Continuation Classifier $P(\text{reach } 7 \mid \text{reach } 5)$
-- **The Alpha:** A token hitting $5x$ has an empirical $47\%$ chance to reach $7x$.
-- When $P(\text{reach } 7 \mid \text{reach } 5) > 69\%$, the expected value of selecting $tp=7$ strictly dominates $tp=5$ ($+5.70$ vs $+3.70$). Training a dedicated continuation head on resolved winners eliminates premature exits on runners.
-
-### Frontier 3: Miss-Recovery Regressor
-- **The Alpha:** Misses are not all $-1.00$. Tokens with genuine organic buyers often close the hour at $0.70x$ to $0.90x$ of entry price, yielding a loss of only $-0.40$ to $-0.60$ instead of the $-1.00$ floor.
-- Incorporating an empirical miss-recovery prediction into the EV formula ($P \cdot (tp - 1.3) + (1-P) \cdot \mathbb{E}[\text{loss} \mid \text{miss}]$) raises the net EV on tokens with deep pools.
-
-### Frontier 4: Microstructure Flow & Order Imbalance
-- **The Alpha:** On PumpSwap parquets, `a_late_buy_share` (volume arriving in seconds 45–60) shows clean monotone separation (6.39% down to 2.99%). Adding Kyle's $\lambda$, intra-minute drawdown, and Order Flow Imbalance (OFI) filters out tokens whose volume is purely front-loaded sniper dumps.
+| Basin | `AlphaArm` Lever | Mechanism & Key Parameters | Target Lift (14d / 37f) | Primary Files |
+|---|---|---|---|---|
+| **Basin 1** | `SYBIL_BUNDLE_GATE` | `max_bundled_buys = 2.0` + cross-venue curve dump gate (`max_curve_exit_share = 0.25`) + deployer rug veto (`creator_rug_rate_shrunk <= 0.55`). | `+1.5 to +3.0 SOL` (14d) · Worst day `>= -1.50` | `src/qaggle/policy.py`, `src/qaggle/features.py` |
+| **Basin 2** | `MULTI_BARRIER_STEPUP` | Anchored on `min_mkt_hit5_24h = 0.04`; step up from `tp=5` (`+3.70`) to `tp=7` (`+5.70`) or `tp=10` (`+8.70`) when `score >= 99.92th` pct, `min_step_up_sol = 180.0`, and calibrated $P(7\mid 5) \ge 0.69$. | `+3.0 to +8.0 SOL` (14d) · `+4.0 to +9.0 SOL` (37f) | `src/qaggle/policy.py`, `src/qaggle/ev_engine.py` |
+| **Basin 3** | `REGIME_ADAPTIVE` | Discrete causal 24h market gate (`min_mkt_hit5_24h = 0.04`) paired with late-minute AMM order-flow acceleration (`min_late_buy_share = 0.35`, `min_a_sol = 75.0`). | `+2.0 to +4.5 SOL` (14d) · `>= 5` takes / 20f | `src/qaggle/policy.py`, `tools/eval/regime_feature_scan.py` |
+| **Basin 4** | `REPUTATION_BREADTH` | Full-participant 30d buyer roster + 1-hop burner co-buy spectral propagation (`propagate_burner_reputation`) + PPMI `TruncatedSVD` + `0.015 * rep_known_share`. | `+2.5 to +5.0 SOL` (14d) · Disjoint prec `>= 30%` | `src/qaggle/reputation.py`, `tools/eval/wf_repcut.py` |
+| **Basin 5** | `ORTHOGONAL_CONSENSUS` | S6E10 Multi-Pillar Consensus (`ParetoArchive.synthesize_consensus_expression`) + conditional miss-recovery gate ($\mathbb{E}[\text{loss}\mid\text{miss}] > -0.75$) + 5-seed `SCRC-I` LCB. | `+2.0 to +4.5 SOL` (14d) · `PBO < 0.20` | `src/qaggle/harness/global_leap.py`, `src/qaggle/model_engine.py` |
 
 ---
 
-## 4. Step-by-Step Execution Plan
+## 3. Step-by-Step Execution Runbook
 
-### Step 1: Human-Only Telegram / Kaggle Handshake (/link)
-> [!IMPORTANT]
-> The competition rules mandate that the Telegram bot must verify your Kaggle account before freeze.
-1. Open Telegram and search for [@pumpfun_competition_bot](https://t.me/pumpfun_competition_bot).
-2. Type `/link` to receive your unique token code.
-3. Make a submission on Kaggle containing that code in the description.
+### Step 1: Daily Data Sync & Dormancy Telemetry
+```bash
+uv run python tools/ops/daily_automation.py
+uv run python tools/ops/dormancy_monitor.py --days 20 --source fresh30
+```
 
-### Step 2: Extract Full-Breadth Wallet & Continuation Features
-1. Run feature augmentation: expand `tools/eval/starter2_features.py` with:
-   - Full participant wallet scoring (`rep_buyer_rate5_broad`).
-   - Miss-recovery target: `target_miss_payoff = clip(final_x - 1.3, -1.0, 0.0)`.
-   - Continuation target: `target_p7_given_p5`.
-2. Inspect AUC using `python tools/eval/feature_auc.py --level 5`. Target: best feature $\ge 0.70$ AUC.
+### Step 2: Run the 5-Basin Global Leap & Tree Search Suite
+```bash
+# 1. Structured tree search across BR-G0 (EXP-018), BR-G1 (Regime + Step-Up tp=7), and BR-G2 (S6E10 Consensus)
+uv run python tools/harness/run_tree_search.py
 
-### Step 3: Run the Walk-Forward Sweep across Both Windows
-1. Execute `tools/eval/wf_stage2.py` on recent window (2026-10-11 to 2026-10-26):
+# 2. Multi-cycle UCB1 + Structural Kick exploration across all 5 non-collapsing Global Optima basins
+uv run python tools/harness/run_global_leap_harness.py --cycles 6
+
+# 3. Santa neighborhood perturbation screen around EXP-018
+uv run python tools/loop/neighborhood_search.py --max-evals 18
+
+# 4. Update docs/status/HARNESS_TRACKER.md with latest milestone & Pareto telemetry
+uv run python tools/harness/track_harness_impact.py
+```
+
+### Step 3: Verify Three-Window & Statistical Promotion Gates
+```bash
+# Evaluate candidate on Current 37f, Prior 37f, and Truly Disjoint 21f (2026-08-31 -> 09-20)
+uv run python tools/eval/wf_repcut.py --source fresh30 \
+  --score "rep_buyer_rate5 + 0.22 * rep_best_buyer_rate5" \
+  --max-bundled-buys 2 --fold-range=-37: --out-prefix scratch/cand_curr
+
+uv run python tools/eval/wf_repcut.py --source fresh30 \
+  --score "rep_buyer_rate5 + 0.22 * rep_best_buyer_rate5" \
+  --max-bundled-buys 2 --fold-range=-58:-37 --out-prefix scratch/cand_disjoint
+
+# Mechanical two-window and promotion gates
+uv run python tools/checks/two_window_gate.py --recent scratch/cand_curr_agg.csv --earlier scratch/cand_disjoint_agg.csv
+uv run python tools/checks/promotion_gate.py --results scratch/cand_curr_agg.csv --oos scratch/cand_disjoint_agg.csv
+
+# 10-seed CSCV PBO (< 0.20), stationary block bootstrap, and batch invariance
+uv run python tools/eval/validation.py --seeds 10
+uv run python tools/checks/check_batch_invariance.py
+uv run python tools/checks/check_kernel_readiness.py --max-days 2
+```
+
+### Step 4: Promote & Pin Kernel Version (`v5` / `v6`) on `@pumpfun_competition_bot`
+1. Only when all mechanical gates pass (`Current 37f > +26.06`, `Disjoint 21f >= +2.40`, `ex_best1 >= 0`, `worst_day >= -2.00`, `PBO < 0.20`), run:
    ```bash
-   python tools/eval/wf_stage2.py --preset rep97 --fold-range -16:0 > scratch/wf_stage2_recent_agg.csv
+   uv run python tools/loop/merge_champion.py --promote
+   uv run python main.py
    ```
-2. Execute `tools/eval/wf_stage2.py` on out-of-sample window (2026-09-25 to 2026-10-10):
-   ```bash
-   python tools/eval/wf_stage2.py --preset rep97 --fold-range -32:-16 > scratch/wf_stage2_oos_agg.csv
-   ```
-3. Evaluate against the promotion gate:
-   ```bash
-   python tools/checks/promotion_gate.py --results scratch/wf_stage2_recent_agg.csv --oos scratch/wf_stage2_oos_agg.csv
-   ```
-
-### Step 4: Promote and Export to Kaggle Kernel
-1. Once a candidate policy passes all 6 promotion checks:
-   - Update `CHAMPION.json` with the new sum PnL.
-   - Run `python main.py` to write the verified champion manifest.
-2. Update `notebooks/published/tp10_abs035_published.ipynb` with the winning model parameters.
-3. Push kernel update to Kaggle using `kaggle kernels push -p notebooks/published`.
+2. Port the winning parameters to `notebooks/kernels/reputation_policy.py` and `notebooks/published/reputation_policy_cascade.ipynb`, push to Kaggle (`kaggle kernels push -p notebooks/published`), upload to `@pumpfun_competition_bot`, and pin with `/use`.

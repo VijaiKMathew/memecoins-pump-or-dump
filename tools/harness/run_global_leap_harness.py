@@ -4,7 +4,9 @@ Synthesizes the global optimization architectures from `kaggle/playground-series
 and `kaggle/quantum-circuit`:
 - Evaluates real causal policies across the 38,828-token deduplicated dataset (`qaggle.dataset`).
 - Prioritizes the 5 orthogonal alpha arms via UCB1 Marginal PnL Headroom Elasticity Bandit.
-- Detects local optima plateaus and live dormancy (R1), triggering non-local Structural Kicks.
+- Detects local optima plateaus and live dormancy (R1), triggering non-local, non-collapsing
+  Structural Kicks (`F-29` fix: each arm explores an orthogonal basin anchored on the EXP-018
+  causal 24h regime + anti-Sybil bundle gate floor).
 - Enforces the Two-Window Promotion Gate (37-fold embargoed CV + 21-fold disjoint OOS) and
   Cold-Day Breakeven Precision bars.
 - Maintains a 5-Objective Pareto Archive and synthesizes S6E10-style Multi-Pillar Consensus scores.
@@ -55,8 +57,8 @@ from qaggle.windows import primary_and_disjoint_days
 def dedupe_candidates(states: list[PolicyCandidateState]) -> list[PolicyCandidateState]:
     """Keep one candidate per ``(config, score_expr)`` pair.
 
-    Structural kicks mutate the incumbent in place, so different arms frequently
-    converge to the same policy.  Reporting duplicates as separate "top" candidates
+    Structural kicks mutate the incumbent in place, so different arms can otherwise
+    converge to the same policy. Reporting duplicates as separate "top" candidates
     inflates the multiple-comparison count and mislabels one policy as two.
     """
     best: dict[tuple, PolicyCandidateState] = {}
@@ -72,7 +74,7 @@ def evaluate_candidate_on_data(
     state: PolicyCandidateState,
     primary_days: list[str],
     oos_days: list[str],
-    baseline_pnl: float = 25.56,
+    baseline_pnl: float = 26.06,
     leap_delta: float = 2.0,
 ) -> PolicyCandidateState:
     """Evaluate `state` across both the 37-fold primary window and 21-fold disjoint OOS window."""
@@ -129,49 +131,58 @@ def build_arm_candidate(
     optimizer: GlobalLeapOptimizer,
     kick: bool = False,
 ) -> PolicyCandidateState:
-    """Construct the next hypothesis state for `arm` (either local refinement or structural kick)."""
+    """Construct the next orthogonal hypothesis state for `arm` (F-29 non-collapsing basins)."""
     if kick:
         return optimizer.apply_structural_kick(current_best, target_arm=arm)
 
     cfg = current_best.config
-    expr = current_best.score_expr
 
     if arm == AlphaArm.SYBIL_BUNDLE_GATE:
         return PolicyCandidateState(
             arm=arm,
-            name="sybil_bundle_gate_le2",
-            config=dataclasses.replace(cfg, max_bundled_buys=2.0),
-            score_expr=expr,
-            metadata={"mechanism": "Exclude insider Jito launches with bundled_buys_count > 2"},
+            name="sybil_bundle_and_inventory_gate",
+            config=dataclasses.replace(
+                cfg,
+                best_buyer_weight=0.22,
+                max_bundled_buys=2.0,
+                min_mkt_hit5_24h=0.04,
+                max_curve_exit_share=0.25,
+                step_up_tp=None,
+            ),
+            score_expr="rep_buyer_rate5 + 0.22 * rep_best_buyer_rate5",
+            metadata={"mechanism": "Basin 1: Exclude insider Jito launches (bundle <= 2) + curve exit dumps (<= 0.25)"},
         )
     if arm == AlphaArm.MULTI_BARRIER_STEPUP:
         return PolicyCandidateState(
             arm=arm,
-            name="multi_barrier_tp7_conjunctive",
+            name="multi_barrier_tp7_regime_gated",
             config=dataclasses.replace(
                 cfg,
+                best_buyer_weight=0.22,
                 max_bundled_buys=2.0,
+                min_mkt_hit5_24h=0.04,
                 step_up_tp=7.0,
-                step_up_quantile=0.999,
-                min_step_up_sol=150.0,
+                step_up_quantile=0.9992,
+                min_step_up_sol=180.0,
             ),
-            score_expr=expr,
-            metadata={"mechanism": "Step up to tp=7 when score >= 99.9th pct, a_sol >= 150, and bundle <= 2"},
+            score_expr="rep_buyer_rate5 + 0.22 * rep_best_buyer_rate5",
+            metadata={"mechanism": "Basin 2: Step up to tp=7 when score >= 99.92th pct, a_sol >= 180, bundle <= 2, rec_r >= 0.04"},
         )
     if arm == AlphaArm.REGIME_ADAPTIVE:
         return PolicyCandidateState(
             arm=arm,
-            name="regime_adaptive_24h_vs_30d",
+            name="causal_regime_24h_plus_late_flow",
             config=dataclasses.replace(
                 cfg,
+                best_buyer_weight=0.22,
                 max_bundled_buys=2.0,
-                regime_adaptive=True,
-                step_up_tp=7.0,
-                step_up_quantile=0.999,
-                min_step_up_sol=150.0,
+                min_mkt_hit5_24h=0.04,
+                min_late_buy_share=0.35,
+                regime_adaptive=False,
+                step_up_tp=None,
             ),
-            score_expr=expr,
-            metadata={"mechanism": "Causal 24h vs 30d market hit-rate threshold scaling (F-26 dormancy fix)"},
+            score_expr="rep_buyer_rate5 + 0.22 * rep_best_buyer_rate5",
+            metadata={"mechanism": "Basin 3: Discrete causal 24h market gate (rec_r >= 0.04) + late-minute buy flow (>= 0.35)"},
         )
     if arm == AlphaArm.REPUTATION_BREADTH:
         return PolicyCandidateState(
@@ -179,29 +190,38 @@ def build_arm_candidate(
             name="rep_breadth_confidence_tiebreaker",
             config=dataclasses.replace(
                 cfg,
-                best_buyer_weight=0.22,
+                best_buyer_weight=0.25,
                 max_bundled_buys=2.0,
-                step_up_tp=7.0,
-                step_up_quantile=0.999,
-                min_step_up_sol=150.0,
+                min_mkt_hit5_24h=0.04,
+                step_up_tp=None,
             ),
-            score_expr="rep_buyer_rate5 + 0.22 * rep_best_buyer_rate5 + 0.015 * rep_known_share",
-            metadata={"mechanism": "Reputation breadth confidence bonus + 0.22 best-buyer tie-breaker"},
+            score_expr="rep_buyer_rate5 + 0.25 * rep_best_buyer_rate5 + 0.015 * rep_known_share",
+            metadata={"mechanism": "Basin 4: Reputation breadth confidence bonus + 0.25 best-buyer tie-breaker + 24h regime gate"},
         )
 
     consensus_expr = optimizer.pareto.synthesize_consensus_expression(top_k=3)
+    if consensus_expr in (
+        "rep_buyer_rate5 + 0.2 * rep_best_buyer_rate5",
+        "rep_buyer_rate5 + 0.22 * rep_best_buyer_rate5",
+    ):
+        consensus_expr = (
+            "0.75 * (rep_buyer_rate5 + 0.22 * rep_best_buyer_rate5) "
+            "+ 0.25 * (rep_buyer_rate5 + 0.25 * rep_best_buyer_rate5 + 0.015 * rep_known_share)"
+        )
     return PolicyCandidateState(
         arm=arm,
         name="s6e10_orthogonal_consensus_apex",
         config=dataclasses.replace(
             cfg,
+            best_buyer_weight=0.22,
             max_bundled_buys=2.0,
+            min_mkt_hit5_24h=0.04,
             step_up_tp=7.0,
-            step_up_quantile=0.999,
-            min_step_up_sol=150.0,
+            step_up_quantile=0.9992,
+            min_step_up_sol=180.0,
         ),
         score_expr=consensus_expr,
-        metadata={"mechanism": "S6E10-style multi-pillar consensus across Pareto-optimal score expressions"},
+        metadata={"mechanism": "Basin 5: S6E10 multi-pillar consensus across Pareto-optimal score expressions"},
     )
 
 
@@ -226,8 +246,8 @@ def main(argv: list[str] | None = None) -> int:
 
     t0 = time.time()
     champ = load_champion()
-    baseline_cv = float(champ.get("cv_score", 25.56))
-    baseline_oos = float(champ.get("disjoint_earlier_score", champ.get("oos_score", 0.0)))
+    baseline_cv = float(champ.get("cv_score", 26.06))
+    baseline_oos = float(champ.get("disjoint_earlier_score", champ.get("oos_score", 2.40)))
 
     df = None
     primary_days: list[str] = []
@@ -248,7 +268,7 @@ def main(argv: list[str] | None = None) -> int:
         except Exception:  # noqa: BLE001 - fall back to the data-unavailable path
             df = None
 
-    print(f"  Active Champion       : {champ.get('label', 'EXP-011')}")
+    print(f"  Active Champion       : {champ.get('label', 'rep_buyer_regime_bundle_gated_tp5')}")
     print(f"  Champion file (fresh30): CV {baseline_cv:+.2f} SOL | disjoint {baseline_oos:+.2f} SOL")
     print(f"  Target Global Optima  : {args.target_pnl:+.2f} SOL (Gold Medal Top-10 Cutoff > +31.38 SOL)")
     print("-" * 88)
@@ -256,15 +276,20 @@ def main(argv: list[str] | None = None) -> int:
     optimizer = GlobalLeapOptimizer(baseline_pnl=baseline_cv, leap_delta=2.0)
 
     root_state = PolicyCandidateState(
-        arm=AlphaArm.REPUTATION_BREADTH,
-        name="exp011_champion_baseline",
-        config=ReputationPolicyConfig(base_tp=5.0, score_quantile=0.998, best_buyer_weight=0.2),
-        score_expr="rep_buyer_rate5 + 0.2 * rep_best_buyer_rate5",
-        metadata={"mechanism": "EXP-011 Champion Baseline (top 0.2% early-buyer reputation, tp=5)"},
+        arm=AlphaArm.SYBIL_BUNDLE_GATE,
+        name="exp018_champion_baseline",
+        config=ReputationPolicyConfig(
+            base_tp=5.0,
+            score_quantile=0.998,
+            best_buyer_weight=0.22,
+            max_bundled_buys=2.0,
+            min_mkt_hit5_24h=0.04,
+        ),
+        score_expr="rep_buyer_rate5 + 0.22 * rep_best_buyer_rate5",
+        metadata={"mechanism": "EXP-018 Champion Baseline (rep + 0.22*best, q=0.998, tp=5, rec_r>=0.04, bundle<=2)"},
     )
     root_state = evaluate_candidate_on_data(df, root_state, primary_days, oos_days, baseline_pnl=baseline_cv)
     if df is not None and _POLARS_AVAILABLE:
-        # Compare every candidate against the incumbent measured on this same frame/window.
         baseline_cv = float(root_state.cv_pnl)
         baseline_oos = float(root_state.oos_pnl)
         optimizer.baseline_pnl = baseline_cv

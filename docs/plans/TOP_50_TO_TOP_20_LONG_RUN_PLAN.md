@@ -1,10 +1,10 @@
-# Top 50 → Top 20: Metrics, Roadblocks, and Long-Run Execution Plan
+# Top 50 → Top 20 → Top 10 (Gold Medal): Metrics, Roadblocks, and Global Optima Execution Plan (Revision 5.0)
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use `superpowers:subagent-driven-development` (recommended) or `superpowers:executing-plans` to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Reach the official bot-league Top 20 (and at minimum hold Top 50) by fixing the metrics that actually determine the 14-day sum-PnL, instead of adding more models.
+**Goal:** Reach the official bot-league Top 20 (`> +3.40 SOL`) and Top 10 / Gold Medal (`> +11.44 SOL` 14d Bot League / `> +31.38 SOL` Kaggle LB) by escaping the `EXP-018` local optimum (`+26.06` CV / `+2.40` disjoint) across the 5 non-collapsing Global Optima basins ([`TASK_08`](../specs/agent_specs/TASK_08_GLOBAL_OPTIMA_MULTI_PILLAR_BREAKTHROUGH.md)).
 
-**Architecture:** Three layers. First, a trustworthy measurement layer (30-day bot frame, disjoint window, daily dormancy telemetry). Second, an alpha layer with one job per experiment: break dormancy, then raise payoff per hit, then reduce miss severity. Third, a promotion layer that refuses any candidate failing the current, prior, and disjoint windows. Long runs are orchestrated as resumable cycles around the existing `GlobalLeapOptimizer`, `wf_repcut`, and four-role `tmux` harness.
+**Architecture:** Three layers. First, a trustworthy measurement layer (30-day bot frame, disjoint window, daily dormancy telemetry). Second, a 5-basin Global Optima alpha layer anchored on `EXP-018` (`min_mkt_hit5_24h = 0.04`, `max_bundled_buys = 2.0`): (1) `SYBIL_BUNDLE_GATE` (`curve_inventory_exit_share <= 0.25` + deployer rug veto), (2) `MULTI_BARRIER_STEPUP` (calibrated `tp = 7 / 10` continuation at $P(7\mid 5) \ge 0.69$), (3) `REGIME_ADAPTIVE` (late AMM flow acceleration on active regimes), (4) `REPUTATION_BREADTH` (1-hop burner co-buy propagation + PPMI SVD cabal), and (5) `ORTHOGONAL_CONSENSUS` (S6E10 multi-pillar consensus + miss-recovery gate). Third, a promotion layer that refuses any candidate failing the current, prior, and disjoint windows.
 
 **Tech Stack:** Python 3 via `uv`, Polars, pandas, NumPy, scikit-learn/LightGBM where already present, the repo's `qaggle` package, Kaggle CPU image, Telegram `@pumpfun_competition_bot`.
 
@@ -24,28 +24,28 @@
 
 ## 0. One-Page Decision
 
-**Where we are (measured 2026-10-30):**
+**Where we are (measured 2026-10-31, Revision 5.0):**
 
 | Item | Value |
 |---|---|
-| Official bot-league model | `rep_buyer_regime_bundle_gated_tp5` (EXP-018: score = `rep_buyer_rate5 + 0.22 * rep_best_buyer_rate5`, `q=0.998`, `tp=5`, `rec_r >= 0.04`, `bundled_buys_count <= 2.0`) |
+| Official bot-league model | `rep_buyer_regime_bundle_gated_tp5` (`EXP-018`, pinned **v5**: score = `rep_buyer_rate5 + 0.22 * rep_best_buyer_rate5`, `q=0.998`, `tp=5`, `rec_r >= 0.04`, `bundled_buys_count <= 2.0`) |
 | Current 37 folds | **+26.06 PnL**, 49 takes / 12 hits, **24.49% precision** (bar 21.28%), worst day **−2.00 PnL** (halved drawdown) |
 | Prior 37 folds | **+30.96 PnL**, 77 / 19, 24.68%, ex-best-1 +15.00 |
 | Disjoint 21 folds | **+2.40 PnL**, 7 takes / 2 hits, **28.57% precision**, worst day **−1.00 PnL** (flips the −22.79 to −31.29 failure) |
-| Last 20 folds | Gated by 24h market activity, sitting out dead regimes with zero downside bleed |
+| Global Leap Harness (`EXP-019`) | De-collapsed all 5 `AlphaArm` structural kicks (`F-29` fix) on top of `EXP-018` (`min_mkt_hit5_24h = 0.04`) |
 | Last 20 visible days | Telemetry tracked via `tools/ops/dormancy_monitor.py` |
 | Public Kaggle LB | +2.70, rank 131 / 287 (top 50 = +11.40, top 20 = +23.24, top 10 = +31.38) |
 | Official bot league, 32-day cumulative | Top 50 = −1.79, Top 20 = +3.40, Top 10 = +11.44 |
 
-**The strategic progression:** The two-window dilemma was resolved by EXP-018 (causal regime gate + anti-Sybil bundle gate), flipping the disjoint window positive (+2.40 SOL) and cutting drawdown down to −2.00 SOL max.
-The path to **Gold Medal / Top 10 (> +31.38 PnL)** is no longer local parameter tweaks, but breaking out to the global optimum:
-1. Multi-barrier continuation step-up (`tp=7` and `tp=10`) conditioned on high AMM pool reserves (`a_sol >= 150`) and $P(7 \mid 5) \ge 0.65$.
-2. 1-hop burner wallet Sybil propagation (`propagate_burner_reputation`) to unmask rotating smart-money cabals.
-3. Creator anti-rug filtering (`R3`) to exclude chronic rug-pull deployers.
+**The strategic progression:** The two-window dilemma was resolved by `EXP-018` (causal regime gate + anti-Sybil bundle gate), flipping the disjoint window positive (`+2.40 SOL`) and cutting drawdown down to `−2.00 SOL` max. Furthermore, `EXP-019` fixed the 5-arm harness collapse (`F-29`) in `src/qaggle/policy.py` and `src/qaggle/harness/global_leap.py`.
+The path to **Gold Medal / Top 10 (> +31.38 PnL Kaggle / > +11.44 SOL Bot League)** is no longer local parameter tweaks, but executing the 5 non-collapsing Global Optima basins (`TASK_08`):
+1. **Basin 4 (`REPUTATION_BREADTH`):** 1-hop burner wallet Sybil propagation (`propagate_burner_reputation`) + PPMI SVD (`cabal_score_max`) + `0.015 * rep_known_share`.
+2. **Basin 3 (`REGIME_ADAPTIVE`):** Discrete `min_mkt_hit5_24h = 0.04` floor paired with late-minute AMM order-flow acceleration (`a_late_buy_share >= 0.35`).
+3. **Basin 2 (`MULTI_BARRIER_STEPUP`):** Multi-barrier continuation step-up (`tp=7` and `tp=10`) conditioned on high AMM pool reserves (`a_sol >= 180`) and $P(7 \mid 5) \ge 0.69$.
+4. **Basin 1 (`SYBIL_BUNDLE_GATE`):** Cross-venue curve exit (`curve_inventory_exit_share <= 0.25`) and negative creator anti-rug veto (`creator_rug_rate_shrunk <= 0.55`).
+5. **Basin 5 (`ORTHOGONAL_CONSENSUS`):** S6E10 multi-pillar consensus + conditional miss-recovery gate ($\mathbb{E}[\text{loss}\mid\text{miss}] > -0.75$).
 
-**Recommended target:** official bot-league **Top 20**, defined as a 14-day sum of at least **+3.0
-to +5.0 PnL** with a positive worst-day and no single day carrying the result. A +6 to +11 total is
-Top-10 territory and requires either materially higher precision or a validated `tp=7/10` step-up.
+**Recommended target:** official bot-league **Top 20** (`+3.0 to +5.0 PnL` over 14d) as the immediate milestone, and **Top 10 / Gold Medal** (`+6.5 to +11.5+ PnL` over 14d; `> +35.0 SOL` over 37f CV and `>= +4.0 SOL` over 21f disjoint OOS) as the Global Optima breakthrough target.
 
 ---
 

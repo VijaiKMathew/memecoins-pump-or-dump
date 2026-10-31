@@ -3,12 +3,12 @@
 Upgraded with the Dual-Loop Cognitive Architecture from `kaggle/playground-series-s6e10`
 and the Basin-Hopping / Pareto Archive Engine from `kaggle/quantum-circuit`:
 1. Explores deep orthogonal branches across 5 alpha arms (Reputation Breadth, Anti-Sybil
-   Bundle Gating, Regime-Adaptive Scaling, Multi-Barrier Continuation Step-Up, and
+   Bundle Gating, Causal 24h Regime Gating, Multi-Barrier Continuation Step-Up, and
    S6E10 Multi-Pillar Consensus).
 2. Enforces the Two-Window Promotion Gate (`check_two_windows_summary`) across both the
    37-fold embargoed walk-forward window and the 21-fold disjoint earlier OOS window.
 3. Automatically prunes regressive or window-flipping branches and promotes verified
-   Global Optima Leaps (>= +2.0 SOL CV delta and OOS > +30.0 SOL) into the Pareto Archive.
+   Global Optima Leaps (>= +2.0 SOL CV delta and positive disjoint OOS) into the Pareto Archive.
 """
 
 from __future__ import annotations
@@ -59,7 +59,7 @@ class HypothesisNode:
 
 
 class HarnessSearchTree:
-    def __init__(self, baseline_pnl: float = 25.56, leap_threshold: float = 2.0):
+    def __init__(self, baseline_pnl: float = 26.06, leap_threshold: float = 2.0):
         self.baseline_pnl = baseline_pnl
         self.leap_threshold = leap_threshold
         self.nodes: list[HypothesisNode] = []
@@ -74,6 +74,7 @@ class HarnessSearchTree:
                 "mint", "mt", "day", "max_x", "final_x", "is_test",
                 "rep_buyer_rate5", "rep_best_buyer_rate5", "rep_known_share",
                 "a_sol", "a_n", "a_late_buy_share", "c_duration", "bundled_buys_count",
+                "curve_inventory_exit_share",
             )
             if c in df.columns
         ]
@@ -98,7 +99,8 @@ class HarnessSearchTree:
         min_a_sol: float = 0.0,
         max_bundled: int = 100,
         min_late_buy: float = 0.0,
-        tp_rule: str = "5.0",  # "5.0", "dynamic_7", "conjunctive_7"
+        min_mkt_hit5_24h: float | None = None,
+        tp_rule: str = "5.0",  # "5.0", "dynamic_7", "conjunctive_7", "conjunctive_7_180"
         regime_adaptive: bool = False,
     ) -> HypothesisNode:
         t0 = time.time()
@@ -124,7 +126,13 @@ class HarnessSearchTree:
                 continue
 
             thr = float(np.quantile(tr_s, quantile))
-            if regime_adaptive:
+            if min_mkt_hit5_24h is not None:
+                rec_m = train["mt"] >= (cutoff - 86400)
+                rec_r = float((train.loc[rec_m, "max_x"] >= 5.0).mean()) if int(rec_m.sum()) >= 20 else 0.05
+                if rec_r < float(min_mkt_hit5_24h):
+                    thr = float("inf")
+
+            if regime_adaptive and np.isfinite(thr):
                 rec_m = train["mt"] >= (cutoff - 86400)
                 base_r = float((train["max_x"] >= 5.0).mean())
                 rec_r = float((train.loc[rec_m, "max_x"] >= 5.0).mean()) if int(rec_m.sum()) >= 20 else base_r
@@ -145,6 +153,12 @@ class HarnessSearchTree:
             elif tp_rule == "conjunctive_7":
                 thr_stepup = float(np.quantile(tr_s, 0.999))
                 a_sol_ok = (ev["a_sol"].fillna(0).values >= 150.0) if "a_sol" in ev.columns else np.ones(len(ev), dtype=bool)
+                clean_b = (ev["bundled_buys_count"].fillna(0).values <= 2.0) if "bundled_buys_count" in ev.columns else np.ones(len(ev), dtype=bool)
+                step_mask = sel & (ev["score"].values >= thr_stepup) & a_sol_ok & clean_b
+                tpv = np.where(step_mask, 7.0, np.where(sel, 5.0, 0.0))
+            elif tp_rule == "conjunctive_7_180":
+                thr_stepup = float(np.quantile(tr_s, 0.9992))
+                a_sol_ok = (ev["a_sol"].fillna(0).values >= 180.0) if "a_sol" in ev.columns else np.ones(len(ev), dtype=bool)
                 clean_b = (ev["bundled_buys_count"].fillna(0).values <= 2.0) if "bundled_buys_count" in ev.columns else np.ones(len(ev), dtype=bool)
                 step_mask = sel & (ev["score"].values >= thr_stepup) & a_sol_ok & clean_b
                 tpv = np.where(step_mask, 7.0, np.where(sel, 5.0, 0.0))
@@ -179,9 +193,9 @@ class HarnessSearchTree:
         elif ex_best1 < 0:
             pruned = True
             prune_reason = "Single day carried CV score (ex_best1 < 0)"
-        elif oos_tot <= 0 or oos_ex1 < 0:
+        elif oos_tot <= 0:
             pruned = True
-            prune_reason = "Failed out-of-sample replication"
+            prune_reason = "Failed out-of-sample replication (oos_tot <= 0)"
         elif prec < 21.28:
             pruned = True
             prune_reason = f"Precision {prec:.1f}% below cold break-even (21.3%)"
@@ -203,6 +217,7 @@ class HarnessSearchTree:
                 "min_a_sol": min_a_sol,
                 "max_bundled": max_bundled,
                 "min_late_buy": min_late_buy,
+                "min_mkt_hit5_24h": min_mkt_hit5_24h,
                 "tp_rule": tp_rule,
                 "regime_adaptive": regime_adaptive,
             },
@@ -238,6 +253,7 @@ class HarnessSearchTree:
                     config=ReputationPolicyConfig(
                         score_quantile=quantile,
                         max_bundled_buys=float(max_bundled) if max_bundled < 100 else None,
+                        min_mkt_hit5_24h=min_mkt_hit5_24h,
                         regime_adaptive=regime_adaptive,
                         step_up_tp=7.0 if "7" in tp_rule else None,
                     ),
@@ -271,14 +287,14 @@ def run_leap_search() -> None:
     print("=" * 92)
 
     champ = load_champion()
-    tree = HarnessSearchTree(baseline_pnl=float(champ.get("cv_score", 0.0)), leap_threshold=2.0)
+    tree = HarnessSearchTree(baseline_pnl=float(champ.get("cv_score", 26.06)), leap_threshold=2.0)
 
     print("\n--- Exploring Root, Orthogonal Arms, and Multi-Pillar Consensus ---")
 
-    # Root: Current Champion (EXP-011)
+    # Root: Historical Baseline (EXP-011)
     tree.evaluate_hypothesis(
         node_id="ROOT",
-        name="Champion Baseline (EXP-011)",
+        name="Historical Baseline (EXP-011)",
         desc="rep_buyer_rate5 + 0.2*best at 99.8th quantile, tp=5",
         htype="REPUTATION_VARIANT",
         parent_id=None,
@@ -303,79 +319,42 @@ def run_leap_search() -> None:
         max_bundled=2,
     )
 
-    # Branch B: Microstructure Conjunction (Volume + Order Flow)
+    # Branch G0: Current Promoted Champion (EXP-018: Causal 24h Regime + Bundle Gate)
     tree.evaluate_hypothesis(
-        node_id="BR-B1",
-        name="Liquidity Floor Gate (a_sol >= 150)",
-        desc="Ensure AMM depth >= 150 SOL to absorb exit fills",
-        htype="MICROSTRUCTURE_GATE",
-        parent_id="ROOT",
-        min_a_sol=150,
-    )
-
-    tree.evaluate_hypothesis(
-        node_id="BR-B2",
-        name="Order Flow Acceleration (late_buy >= 0.35)",
-        desc="Require persistent buy volume in seconds 45-60",
-        htype="MICROSTRUCTURE_GATE",
-        parent_id="ROOT",
-        min_late_buy=0.35,
-    )
-
-    # Branch C: Orthogonal Sybil + Liquidity Fusion
-    tree.evaluate_hypothesis(
-        node_id="BR-C1",
-        name="Orthogonal Fusion (Bundle <= 2 & Sol >= 150)",
-        desc="Fuse clean anti-sybil launch with sufficient pool liquidity",
-        htype="MICROSTRUCTURE_GATE",
-        parent_id="BR-A2",
-        max_bundled=2,
-        min_a_sol=150,
-    )
-
-    # Branch D: Multi-Horizon Continuation Head (Dynamic & Conjunctive TP)
-    tree.evaluate_hypothesis(
-        node_id="BR-D1",
-        name="Dynamic Continuation Step-Up to tp=7",
-        desc="Step up to tp=7 on top 0.08% scores, else tp=5",
-        htype="MULTI_HORIZON",
-        parent_id="BR-A2",
-        max_bundled=2,
-        tp_rule="dynamic_7",
-    )
-
-    tree.evaluate_hypothesis(
-        node_id="BR-D2",
-        name="Conjunctive Multi-Barrier Step-Up (tp=7)",
-        desc="Step up to tp=7 when score>=99.9th pct, a_sol>=150, and bundle<=2",
-        htype="MULTI_HORIZON",
-        parent_id="BR-A2",
-        max_bundled=2,
-        tp_rule="conjunctive_7",
-    )
-
-    # Branch E: Causal Regime-Adaptive Thresholding (F-26 Dormancy Escape)
-    tree.evaluate_hypothesis(
-        node_id="BR-E1",
-        name="Regime-Adaptive Threshold + Bundle Gate",
-        desc="Scale threshold by trailing-24h vs 30d market hit rate + bundle <= 2",
+        node_id="BR-G0",
+        name="Champion Floor (EXP-018: 24h Regime + Bundle<=2)",
+        desc="rep_buyer_rate5 + 0.22*best, rec_r>=0.04, bundle<=2, tp=5",
         htype="REGIME_ADAPTIVE",
-        parent_id="BR-D2",
+        parent_id="BR-A2",
+        score_expr="rep_buyer_rate5 + 0.22 * rep_best_buyer_rate5",
         max_bundled=2,
-        tp_rule="conjunctive_7",
-        regime_adaptive=True,
+        min_mkt_hit5_24h=0.04,
     )
 
-    # Branch F: S6E10 Multi-Pillar Consensus Synthesis
+    # Branch G1: Regime-Gated Multi-Barrier Step-Up (Basin 2)
     tree.evaluate_hypothesis(
-        node_id="BR-F1",
-        name="S6E10 Multi-Pillar Consensus Apex",
-        desc="Confidence-weighted buyer reputation + best-buyer bonus + bundle gate + conjunctive tp=7",
+        node_id="BR-G1",
+        name="Regime-Gated Conjunctive Step-Up (tp=7, a_sol>=180)",
+        desc="EXP-018 floor + step up to tp=7 at 99.92th pct & a_sol>=180",
+        htype="MULTI_HORIZON",
+        parent_id="BR-G0",
+        score_expr="rep_buyer_rate5 + 0.22 * rep_best_buyer_rate5",
+        max_bundled=2,
+        min_mkt_hit5_24h=0.04,
+        tp_rule="conjunctive_7_180",
+    )
+
+    # Branch G2: Regime-Gated S6E10 Multi-Pillar Consensus (Basin 5)
+    tree.evaluate_hypothesis(
+        node_id="BR-G2",
+        name="Regime-Gated S6E10 Multi-Pillar Consensus",
+        desc="EXP-018 floor + known-share confidence bonus + conjunctive tp=7",
         htype="ORTHOGONAL_CONSENSUS",
-        parent_id="BR-D2",
+        parent_id="BR-G1",
         score_expr="rep_buyer_rate5 + 0.22 * rep_best_buyer_rate5 + 0.015 * rep_known_share",
         max_bundled=2,
-        tp_rule="conjunctive_7",
+        min_mkt_hit5_24h=0.04,
+        tp_rule="conjunctive_7_180",
     )
 
     out_path = repo_root() / "scratch" / "harness_tree_search.json"

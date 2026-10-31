@@ -14,7 +14,9 @@ import hashlib
 import json
 import os
 import threading
-from datetime import UTC, datetime
+from datetime import datetime, timezone
+
+UTC = timezone.utc
 from pathlib import Path
 
 import numpy as np

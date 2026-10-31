@@ -104,8 +104,12 @@ def test_pareto_archive_dominance_and_consensus_synthesis() -> None:
 
 
 def test_global_leap_optimizer_structural_kicks_and_neighborhood() -> None:
-    opt = GlobalLeapOptimizer(baseline_pnl=26.56, leap_delta=2.0)
-    seed_cfg = ReputationPolicyConfig()
+    opt = GlobalLeapOptimizer(baseline_pnl=26.06, leap_delta=2.0)
+    seed_cfg = ReputationPolicyConfig(
+        best_buyer_weight=0.22,
+        max_bundled_buys=2.0,
+        min_mkt_hit5_24h=0.04,
+    )
     neighbors = generate_policy_neighborhood(seed_cfg, radius=1)
     assert len(neighbors) >= 9
     assert neighbors[0] == seed_cfg
@@ -115,11 +119,22 @@ def test_global_leap_optimizer_structural_kicks_and_neighborhood() -> None:
         name="root",
         config=seed_cfg,
     )
+    kicked_signatures = set()
     for arm in AlphaArm:
         kicked = opt.apply_structural_kick(root, target_arm=arm)
         assert kicked.arm == arm
         assert kicked.metadata.get("kicked") is True
         assert kicked.config.max_bundled_buys == 2.0
+        assert kicked.config.min_mkt_hit5_24h == 0.04
+        sig = (
+            kicked.config.step_up_tp,
+            kicked.config.max_curve_exit_share,
+            kicked.config.min_late_buy_share,
+            kicked.score_expr,
+        )
+        kicked_signatures.add(sig)
+    # F-29 regression guard: all 5 AlphaArm kicks must produce 5 distinct basin states
+    assert len(kicked_signatures) == len(AlphaArm)
 
 
 def test_load_agents_and_role_commands() -> None:

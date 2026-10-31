@@ -1,5 +1,5 @@
-
 > **Current state:** [`docs/status/CURRENT_STATE.md`](../docs/status/CURRENT_STATE.md).
+
 # Notebooks
 
 All league notebooks must:
@@ -13,8 +13,8 @@ All league notebooks must:
 
 | File | Role |
 |---|---|
-| **`published/reputation_policy_cascade.ipynb`** | **CHAMPION** — early-buyer reputation policy (tp=5, absolute cut at the 99.8th percentile of the score over the 30-day training window). Published as `vijaikm/memecoins-early-buyer-reputation-policy` (v3) |
-| `kernels/reputation_policy.py` | Same logic as a plain script; writes `submission.csv` for the live window |
+| **`published/reputation_policy_cascade.ipynb`** | **CHAMPION (`EXP-018`)** — early-buyer reputation policy (`rep_buyer_rate5 + 0.22 * rep_best_buyer_rate5`, `tp=5`, `99.8th` percentile over 30-day training window, gated by causal trailing 24h market activity `rec_r >= 0.04` and anti-Sybil bundle filter `bundled_buys_count <= 2.0`). **+26.06 SOL** over 37 current folds, **+2.40 SOL** over 21 disjoint earlier folds. Published as `vijaikm/memecoins-early-buyer-reputation-policy` (`v5` ready / `v4` pinned, 51.1s CPU runtime) |
+| **`kernels/reputation_policy.py`** | Exact stand-alone Python script backing `published/reputation_policy_cascade.ipynb`; writes byte-identical `submission.csv` for the live window |
 | `published/starter2_cascade_corrected.ipynb` | Earlier corrected-feature cascade (all-zero on the live window) — kept for provenance |
 | `published/tp10_abs035_published.ipynb` | Superseded: published as `vijaikm/memecoins-tp10-cascade` |
 | `kernels/starter2_cascade.ipynb` | Self-contained local cascade notebook, `tp=10` absolute cut |
@@ -25,5 +25,6 @@ All league notebooks must:
 
 ## Contract
 
-The canonical policy and evidence are in `docs/plans/TOP_50_LEADERBOARD_PLAN.md` and
-`docs/status/`; the notebook is the deployment surface, not the source of truth for promotion.
+The canonical policy, evidence, and 5-Basin Global Optima Gold Medal roadmap live in
+`docs/status/CURRENT_STATE.md` and `docs/plans/TOP_50_LEADERBOARD_PLAN.md`; the notebook is the
+deployment surface, not the source of truth for promotion.
