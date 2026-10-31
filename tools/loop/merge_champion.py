@@ -57,10 +57,14 @@ def load_best_candidate_config() -> tuple[str, ReputationPolicyConfig, str, dict
                 best = data.get("best_candidate") or data.get("best")
                 if best and "config" in best:
                     cfg_dict = best["config"]
+                    cand_cfg = ReputationPolicyConfig(**cfg_dict)
+                    cand_expr = str(best.get("score_expr", ""))
+                    if not cand_expr or ("0.22" in cand_expr and cand_cfg.best_buyer_weight != 0.22):
+                        cand_expr = f"rep_buyer_rate5 + {cand_cfg.best_buyer_weight} * rep_best_buyer_rate5"
                     return (
                         str(best.get("name", "global_leap_candidate")),
-                        ReputationPolicyConfig(**cfg_dict),
-                        str(best.get("score_expr", "rep_buyer_rate5 + 0.22 * rep_best_buyer_rate5")),
+                        cand_cfg,
+                        cand_expr,
                         best,
                     )
             except (json.JSONDecodeError, KeyError, TypeError) as exc:
