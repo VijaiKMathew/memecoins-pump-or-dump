@@ -13,16 +13,18 @@
   "verified": "2026-10-31 (EXP-020: Promoted Basin 2 Multi-Barrier Step-Up tp=7 on deep AMM pools + causal 24h market regime gate + bundle<=2)",
   "disjoint_earlier_score": 6.1,
   "disjoint_earlier_detail": "2026-08-30..2026-09-19, 8 takes, 3 hits, 37.50%, ex-best-1 +2.40, worst -1.00",
-  "gate_status": "PASSED two-window sign consistency, ex-best1 >= 0, and disjoint earlier window (+6.10 SOL > 0). Kernel v6 published on Kaggle (COMPLETE).",
+  "gate_status": "PASSED two-window sign consistency, ex-best1 >= 0, and disjoint earlier window (+6.10 SOL > 0). Kernel v7 published on Kaggle (COMPLETE).",
   "lb_score": 0.0,
-  "lb_ref": 57846909,
-  "files": [],
-  "promoted": "2026-10-31 via tools/loop/merge_champion.py",
+  "lb_ref": 57847501,
+  "files": [
+    "submissions/submission_exp020_v7_champion_2026-11-01.csv"
+  ],
+  "promoted": "2026-11-01 via tools/loop/merge_champion.py",
   "previous_champion": {
     "label": "rep_buyer_regime_stepup_bundle_gated_tp7",
     "cv_score": 26.06,
     "oos_score": 2.4
   },
   "stability": "anti-sybil bundle filter eliminates fake pump insider rugs (worst day cut to -2.00 SOL); trailing 24h market rate gate sits out frozen/dormant regimes; step-up to tp=7 on deep AMM pools (a_sol >= 180) extracts +5.70 payoff without precision loss",
-  "lb_note": "Trial score 0.00 on fresh 2026-10-30 test day (369 rows, ref 57846909). Pinned v6 ready for Telegram bot (/use v6)."
+  "lb_note": "Trial score 0.00 on fresh 2026-10-30 test day (369 rows, ref 57847501). Pinned v7 ready for Telegram bot (/use v7)."
 }
