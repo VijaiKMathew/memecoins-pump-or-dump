@@ -36,12 +36,15 @@ import polars as pl
 
 COST = 0.3
 TP = 5.0
+STEP_UP_TP = 7.0
+STEP_UP_QUANTILE = 0.9992
+MIN_STEP_UP_SOL = 180.0
 TOP_AMM_BUYERS = 8
 TOP_CURVE_WALLETS = 3
 PRIOR_N = 10.0
 KNOWN_MIN = 3
 SCORE_QUANTILE = 0.998
-BEST_WEIGHT = 0.22  # weight of the single best buyer's rate inside the score
+BEST_WEIGHT = 0.25  # weight of the single best buyer's rate inside the score
 TRAIN_WINDOW_DAYS = 30
 # The league bot attaches a 30-day rolling tape window, so a token's buyers can only be matched
 # against the roster of the last N days. Reproduce that here (the local tape is longer).
@@ -209,7 +212,8 @@ def main() -> None:
     rec_r = float((rec_lab["max_x"] >= 5.0).mean()) if rec_lab.height >= 20 else 0.05
     min_mkt = float(os.environ.get("MIN_MKT_HIT5_24H", "0.04"))
     thr = float(np.quantile(train_scores, SCORE_QUANTILE))
-    print(f"threshold {thr:.5f} from {len(train_scores)} training scores "
+    thr_step = float(np.quantile(train_scores, STEP_UP_QUANTILE))
+    print(f"threshold {thr:.5f} (step_up {thr_step:.5f}) from {len(train_scores)} training scores "
           f"(30-day window, {len(train_days)} days; trailing 24h market hit5 rate: {rec_r:.3f})", flush=True)
 
     te = test.join(scores, on=["mint", "day"], how="left")
@@ -222,15 +226,40 @@ def main() -> None:
     else:
         te = te.with_columns(pl.lit(0.0).alias("bundled_buys_count"))
 
+    # Join AMM pool volume/depth if available for step-up continuation
+    pumpswap_path = os.path.join(DATA, f"day_{test_day}_pumpswap_all_swaps.parquet")
+    if os.path.exists(pumpswap_path):
+        try:
+            amm_swaps = pl.read_parquet(pumpswap_path)
+            raw_b = amm_swaps["direction"].cast(pl.String).str.to_uppercase().str.starts_with("B")
+            sol_is_base = amm_swaps["base_token"].cast(pl.String).str.strip_chars("\x00").eq(WSOL)
+            is_buy = pl.when(sol_is_base).then(~raw_b).otherwise(raw_b)
+            amm_sol_df = amm_swaps.filter(
+                (pl.col("ts_rel") >= 0) & (pl.col("ts_rel") <= 60) & is_buy
+            ).group_by("mint").agg(pl.col("sol").sum().alias("a_sol"))
+            te = te.join(amm_sol_df, on="mint", how="left")
+            te = te.with_columns(pl.col("a_sol").cast(pl.Float64).fill_null(0.0))
+        except Exception:
+            te = te.with_columns(pl.lit(0.0).alias("a_sol"))
+    else:
+        te = te.with_columns(pl.lit(0.0).alias("a_sol"))
+
     # If market regime is active (rec_r >= min_mkt), take tokens clearing threshold and bundle gate;
-    # Otherwise exercise free skip option (tp=0) to protect against cold bear-market decay.
+    # Step up to tp=7 when score clears step_up_quantile, liquidity a_sol >= 180, and bundle <= 2.
     if rec_r >= min_mkt:
         take = te.filter((pl.col("score") >= thr) & (pl.col("bundled_buys_count") <= max_bundles))
+        step_mask = (
+            (take["score"] >= thr_step)
+            & (take["a_sol"] >= MIN_STEP_UP_SOL)
+            & (take["bundled_buys_count"] <= 2.0)
+        )
+        step_mints = set(take.filter(step_mask)["mint"].to_list())
     else:
         print(f"Market regime inactive ({rec_r:.3f} < {min_mkt:.3f}); skipping all tokens.", flush=True)
         take = te.filter(pl.lit(False))
-    tp_map = {m: TP for m in take["mint"].to_list()}
-    print(f"taking {len(take)} of {te.height} test tokens at tp={TP:g}", flush=True)
+        step_mints = set()
+    tp_map = {m: (STEP_UP_TP if m in step_mints else TP) for m in take["mint"].to_list()}
+    print(f"taking {len(take)} of {te.height} test tokens (step_up to tp={STEP_UP_TP:g}: {len(step_mints)})", flush=True)
 
     sub_path = os.path.join(DATA, "sample_submission.csv")
     sample = pl.read_csv(sub_path) if os.path.exists(sub_path) else te.select(["mint"])
