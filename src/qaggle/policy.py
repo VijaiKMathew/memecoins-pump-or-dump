@@ -70,6 +70,7 @@ class ReputationPolicyConfig:
     step_up_tp: float | None = None
     step_up_quantile: float = 0.999
     min_step_up_sol: float = 150.0
+    step_up_max_curve_exit_share: float | None = None
 
 
 def compute_reputation_score(
@@ -193,11 +194,16 @@ def apply_reputation_policy(
             else np.full(n, float(cfg.min_step_up_sol), dtype=np.float64)
         )
         clean_bundle = (bundles <= 2.0) if bundles is not None else np.ones(n, dtype=bool)
+        clean_step_exit = np.ones(n, dtype=bool)
+        if cfg.step_up_max_curve_exit_share is not None and "curve_inventory_exit_share" in eval_df.columns:
+            step_exit_sh = eval_df["curve_inventory_exit_share"].cast(pl.Float64).fill_null(0.0).to_numpy()
+            clean_step_exit = step_exit_sh <= float(cfg.step_up_max_curve_exit_share)
         step_mask = (
             sel
             & (scores >= float(thr_step_up))
             & (amm_sol >= float(cfg.min_step_up_sol))
             & clean_bundle
+            & clean_step_exit
         )
         tp = np.where(step_mask, float(cfg.step_up_tp), tp)
 

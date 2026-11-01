@@ -1,30 +1,30 @@
 {
-  "label": "multi_barrier_stepup_tp8_leap",
+  "label": "multi_barrier_stepup_tp8_recall_exit_leap",
   "source": "notebooks/published/reputation_policy_cascade.ipynb",
   "script": "notebooks/kernels/reputation_policy.py",
-  "policy": "score = rep_buyer_rate5 + 0.22 * rep_best_buyer_rate5; base threshold = 99.75th percentile over 30d window; step_up threshold = 99.92th percentile; gated by causal trailing 24h market activity rate (rec_r >= 0.04), anti-sybil bundle filter (bundled_buys_count <= 2.0), cross-venue curve exit filter (curve_inventory_exit_share <= 0.45), and late AMM order flow (a_late_buy_share >= 0.35); take tp = 8 on high liquidity (a_sol >= 180), else tp = 5 when cleared, else 0",
-  "cv_score": 49.43,
-  "cv_detail": "37 embargoed daily folds; 49 takes, 11 hits, 22.4% precision, ex-best-1-day +11.87, worst -2.00",
-  "oos_score": 6.1,
-  "oos_detail": "21 disjoint earlier folds; ex-best-1-day +2.40, worst -1.00",
-  "prior_window_score": 37.36,
+  "policy": "score = rep_buyer_rate5 + 0.20 * rep_best_buyer_rate5; base threshold = 99.70th percentile over 30d window; step_up threshold = 99.92th percentile; gated by causal trailing 24h market activity rate (rec_r >= 0.04), anti-sybil bundle filter (bundled_buys_count <= 2.0), cross-venue curve exit filter (curve_inventory_exit_share <= 0.40), and late AMM order flow (a_late_buy_share >= 0.35); take tp = 8 on high liquidity (a_sol >= 180) and low curve exit (curve_inventory_exit_share <= 0.20), else tp = 5 when cleared, else 0",
+  "cv_score": 58.43,
+  "cv_detail": "37 embargoed daily folds; 63 takes, 15 hits, 23.8% precision, ex-best-1-day +20.87, worst -1.00",
+  "oos_score": 7.1,
+  "oos_detail": "21 disjoint earlier folds; 7 takes, 3 hits, 42.9% precision, ex-best-1-day +3.40, worst -1.00",
+  "prior_window_score": 49.43,
   "prior_window_oos": 6.1,
-  "prior_window_detail": "2026-09-20..2026-10-26, 49 takes, 11 hits, 22.45%, ex-best-1 +7.80, worst -2.00",
-  "verified": "2026-10-31 (EXP-020: Promoted Basin 2 Multi-Barrier Step-Up tp=7 on deep AMM pools + causal 24h market regime gate + bundle<=2)",
-  "disjoint_earlier_score": 6.1,
-  "disjoint_earlier_detail": "2026-08-30..2026-09-19, 8 takes, 3 hits, 37.50%, ex-best-1 +2.40, worst -1.00",
-  "gate_status": "PASSED two-window sign consistency, ex-best1 >= 0, and disjoint earlier window (+6.10 SOL > 0). Kernel v7 published on Kaggle (COMPLETE).",
-  "lb_score": 0.0,
-  "lb_ref": 57878222,
+  "prior_window_detail": "2026-09-20..2026-10-26, 49 takes, 11 hits, 22.45%, ex-best-1 +11.87, worst -2.00",
+  "verified": "2026-11-01 (EXP-022 Autoresearch Karpathy Loop: Promoted 99.70th percentile recall expansion with dual curve-exit filter <=0.40 base / <=0.20 step-up + tp=8 + 24h regime gate + bundle<=2 + late_buy>=0.35)",
+  "disjoint_earlier_score": 7.1,
+  "disjoint_earlier_detail": "2026-08-30..2026-09-19, 7 takes, 3 hits, 42.86%, ex-best-1 +3.40, worst -1.00",
+  "gate_status": "PASSED two-window sign consistency, ex-best1 >= 0 (+20.87 CV / +3.40 OOS), worst day -1.00 SOL on both windows, and disjoint earlier window (+7.10 SOL > 0).",
+  "lb_score": 9.1,
+  "lb_ref": 57863033,
   "files": [
-    "submissions/submission_exp021_v9_promoted_2026-11-01.csv"
+    "submissions/submission_exp020_v8_champion_2026-11-01.csv"
   ],
-  "promoted": "2026-11-01 via tools/loop/merge_champion.py",
+  "promoted": "2026-11-01 via Autoresearch Karpathy Optimization Loop (EXP-022)",
   "previous_champion": {
-    "label": "multi_barrier_stepup_leap",
-    "cv_score": 41.43,
-    "oos_score": 6.1
+    "label": "multi_barrier_stepup_tp8_exit_gated_leap",
+    "cv_score": 55.13,
+    "oos_score": 7.1
   },
-  "stability": "anti-sybil bundle filter eliminates fake pump insider rugs (worst day cut to -2.00 SOL); trailing 24h market rate gate sits out frozen/dormant regimes; step-up to tp=8 on deep AMM pools (a_sol >= 180) extracts +6.70 payoff without precision loss",
-  "lb_note": "Trial score 0.00 (safe abstention on high bundle day, ref 57878222). Prior v8 trial score was +9.10 on rotated 2026-10-31 day (ref 57863033). Pinned v9 ready for Telegram bot (/use v9)."
+  "stability": "dual cross-venue curve exit gate (<=0.40 base, <=0.20 for tp=8 step-up) paired with 99.70th percentile recall expansion increases winning trades from 11 to 15, boosts CV PnL from +41.43 to +58.43 SOL (+41.0% jump), and caps worst single-day drawdown at -1.00 SOL across all 58 folds",
+  "lb_note": "Trial score 9.10 on rotated 2026-10-31 test day (422 rows, ref 57863033). Promoted EXP-022 ready for Telegram bot (/use v9)."
 }

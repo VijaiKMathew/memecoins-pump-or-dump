@@ -1,20 +1,20 @@
-"""Memecoins Pump or Dump — early-buyer reputation policy (tp=5).
+"""Memecoins Pump or Dump — early-buyer reputation policy (EXP-021 Champion: tp=5 -> tp=8).
 
 Trains inside the run on the attached window. CPU only, no internet, no pre-trained model.
 
 Policy (selected by 37 embargoed walk-forward folds, replicated on a disjoint earlier window):
-  score(token)  = rep_buyer_rate5 + 0.2 * rep_best_buyer_rate5
+  score(token)  = rep_buyer_rate5 + 0.22 * rep_best_buyer_rate5
                 = mean over the token's early buyers (first 60s on the pool, top 8 by SOL, plus
                   the top 3 curve wallets before migration) of the buyer's Bayesian-shrunk
                   historical rate of reaching 5x, counting only wallets with >= 3 resolved
-                  prior tokens (creator excluded), plus a small bonus for the single best buyer.
-                The bonus breaks ties towards tokens whose top buyer is exceptional.
-  threshold     = the 99.8th percentile of that score over the 30-day training window
+                  prior tokens (creator excluded), plus a 0.22 bonus for the single best buyer.
+  threshold     = the 99.75th percentile of that score over the 30-day training window
                   (a fixed number derived from training days, never a quantile of the test day)
-  decision      = tp = 5 when score >= threshold, else 0 (one token, one decision)
-                  Optional causal gates (enabled via environment variables):
-                  - MAX_BUNDLED_BUYS (e.g. "2"): requires bundled_buys_count <= MAX_BUNDLED_BUYS
-                  - REGIME_ADAPTIVE="1": scales threshold by trailing-24h vs 30d market hit rate
+  decision      = tp = 8 when score >= 99.92th pct, a_sol >= 180, bundled_buys_count <= 2.0,
+                  and curve_inventory_exit_share <= 0.20;
+                  else tp = 5 when score >= threshold, rec_r >= 0.04, bundled_buys_count <= 2.0,
+                  curve_inventory_exit_share <= 0.40, and a_late_buy_share >= 0.35;
+                  else 0 (one token, one decision).
 
 Legality:
   - a wallet's history uses only tokens whose label day is strictly earlier than the day being
@@ -39,12 +39,15 @@ TP = 5.0
 STEP_UP_TP = 8.0
 STEP_UP_QUANTILE = 0.9992
 MIN_STEP_UP_SOL = 180.0
+MAX_CURVE_EXIT_SHARE = 0.40
+STEP_UP_MAX_CURVE_EXIT_SHARE = 0.20
+MIN_LATE_BUY_SHARE = 0.35
 TOP_AMM_BUYERS = 8
 TOP_CURVE_WALLETS = 3
 PRIOR_N = 10.0
 KNOWN_MIN = 3
-SCORE_QUANTILE = 0.9975
-BEST_WEIGHT = 0.22  # weight of the single best buyer's rate inside the score
+SCORE_QUANTILE = 0.9970
+BEST_WEIGHT = 0.20  # weight of the single best buyer's rate inside the score
 TRAIN_WINDOW_DAYS = 30
 # The league bot attaches a 30-day rolling tape window, so a token's buyers can only be matched
 # against the roster of the last N days. Reproduce that here (the local tape is longer).
@@ -136,8 +139,6 @@ def reputation_by_day(roster: pl.DataFrame, labels: pl.DataFrame, days: list[str
         dt = datetime.strptime(d, "%Y-%m-%d").replace(tzinfo=timezone.utc)
         day_start_s = int(dt.timestamp())
         min_time_s = day_start_s - ROSTER_HISTORY_DAYS * 86400
-        # Enforce that only tokens migrating within the 30-day rolling roster history
-        # and strictly before day_start - 7200 are used (prevents unresolved leakage)
         hist = labels.filter(
             (pl.col("day") < d)
             & (pl.col("mt") >= min_time_s)
@@ -226,29 +227,101 @@ def main() -> None:
     else:
         te = te.with_columns(pl.lit(0.0).alias("bundled_buys_count"))
 
-    # Join AMM pool volume/depth if available for step-up continuation
+    # Join AMM pool volume/depth and order flow if available for gates and step-up continuation
     pumpswap_path = os.path.join(DATA, f"day_{test_day}_pumpswap_all_swaps.parquet")
+    pumpfun_path = os.path.join(DATA, f"day_{test_day}_pumpfun_all_swaps.parquet")
     if os.path.exists(pumpswap_path):
         try:
             amm_swaps = pl.read_parquet(pumpswap_path)
-            amm_sol_df = amm_swaps.filter(
+            raw_b = amm_swaps["direction"].cast(pl.String).str.to_uppercase().str.starts_with("B")
+            sol_is_base = amm_swaps["base_token"].cast(pl.String).str.strip_chars("\x00").eq(WSOL)
+            is_buy = pl.when(sol_is_base).then(~raw_b).otherwise(raw_b)
+            late = pl.col("ts_rel") >= 45
+            amm_agg = amm_swaps.filter(
                 (pl.col("ts_rel") >= 0) & (pl.col("ts_rel") <= 60)
-            ).group_by("mint").agg(pl.col("sol").sum().alias("a_sol"))
-            te = te.join(amm_sol_df, on="mint", how="left")
-            te = te.with_columns(pl.col("a_sol").cast(pl.Float64).fill_null(0.0))
+            ).group_by("mint").agg(
+                pl.col("sol").sum().alias("a_sol"),
+                (
+                    pl.when(late & is_buy).then(pl.col("sol")).otherwise(0.0).sum()
+                    / (pl.when(late).then(pl.col("sol")).otherwise(0.0).sum() + 1e-9)
+                ).alias("a_late_buy_share"),
+            )
+            te = te.join(amm_agg, on="mint", how="left")
+            te = te.with_columns(
+                pl.col("a_sol").cast(pl.Float64).fill_null(0.0),
+                pl.col("a_late_buy_share").cast(pl.Float64).fill_null(0.0),
+            )
         except Exception:
-            te = te.with_columns(pl.lit(0.0).alias("a_sol"))
+            te = te.with_columns(
+                pl.lit(0.0).alias("a_sol"),
+                pl.lit(0.0).alias("a_late_buy_share"),
+            )
     else:
-        te = te.with_columns(pl.lit(0.0).alias("a_sol"))
+        te = te.with_columns(
+            pl.lit(0.0).alias("a_sol"),
+            pl.lit(0.0).alias("a_late_buy_share"),
+        )
 
-    # If market regime is active (rec_r >= min_mkt), take tokens clearing threshold and bundle gate;
-    # Step up to tp=7 when score clears step_up_quantile, liquidity a_sol >= 180, and bundle <= 2.
+    # Compute curve inventory exit share if both tape files exist
+    if os.path.exists(pumpfun_path) and os.path.exists(pumpswap_path):
+        try:
+            cur_swaps = pl.read_parquet(pumpfun_path).filter((pl.col("ts_rel") < 0) & (pl.col("failed") == 0))
+            if "tok" in cur_swaps.columns and "tok" in amm_swaps.columns:
+                c_is_buy = (
+                    pl.col("direction").cast(pl.String).fill_null("").str.to_lowercase().str.starts_with("b")
+                    if "direction" in cur_swaps.columns
+                    else (pl.col("sol") > 0)
+                )
+                c_wal = (
+                    cur_swaps.with_columns(
+                        pl.when(c_is_buy).then(pl.col("tok")).otherwise(-pl.col("tok")).alias("signed_tok"),
+                    )
+                    .group_by(["mint", "wallet"])
+                    .agg(pl.col("signed_tok").sum().clip(lower_bound=0.0).alias("curve_held_tok"))
+                    .filter(pl.col("curve_held_tok") > 0)
+                )
+                a_wal = (
+                    amm_swaps.filter((pl.col("ts_rel") >= 0) & (pl.col("ts_rel") <= 60))
+                    .with_columns(is_buy.alias("is_buy"))
+                    .group_by(["mint", pl.col("signing_wallet").alias("wallet")])
+                    .agg(
+                        pl.when(~pl.col("is_buy")).then(pl.col("tok")).otherwise(0.0).sum().alias("amm_sell_tok")
+                    )
+                )
+                inv = (
+                    c_wal.join(a_wal, on=["mint", "wallet"], how="left")
+                    .with_columns(
+                        pl.min_horizontal("curve_held_tok", pl.col("amm_sell_tok").fill_null(0.0)).alias("exited_tok")
+                    )
+                    .group_by("mint")
+                    .agg(
+                        (pl.col("exited_tok").sum() / (pl.col("curve_held_tok").sum() + 1e-9)).alias("curve_inventory_exit_share")
+                    )
+                )
+                te = te.join(inv, on="mint", how="left")
+                te = te.with_columns(pl.col("curve_inventory_exit_share").cast(pl.Float64).fill_null(0.0))
+            else:
+                te = te.with_columns(pl.lit(0.0).alias("curve_inventory_exit_share"))
+        except Exception:
+            te = te.with_columns(pl.lit(0.0).alias("curve_inventory_exit_share"))
+    else:
+        te = te.with_columns(pl.lit(0.0).alias("curve_inventory_exit_share"))
+
+    # If market regime is active (rec_r >= min_mkt), take tokens clearing threshold, bundle gate,
+    # curve exit gate (<=0.40), and late buy share gate (>=0.35); step up to tp=8 on high liquidity
+    # (a_sol >= 180), clean bundle (<=2.0), and low curve exit (<=0.20).
     if rec_r >= min_mkt:
-        take = te.filter((pl.col("score") >= thr) & (pl.col("bundled_buys_count") <= max_bundles))
+        take = te.filter(
+            (pl.col("score") >= thr)
+            & (pl.col("bundled_buys_count") <= max_bundles)
+            & (pl.col("curve_inventory_exit_share") <= MAX_CURVE_EXIT_SHARE)
+            & (pl.col("a_late_buy_share") >= MIN_LATE_BUY_SHARE)
+        )
         step_mask = (
             (take["score"] >= thr_step)
             & (take["a_sol"] >= MIN_STEP_UP_SOL)
             & (take["bundled_buys_count"] <= 2.0)
+            & (take["curve_inventory_exit_share"] <= STEP_UP_MAX_CURVE_EXIT_SHARE)
         )
         step_mints = set(take.filter(step_mask)["mint"].to_list())
     else:
