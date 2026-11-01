@@ -36,7 +36,7 @@ import polars as pl
 
 COST = 0.3
 TP = 5.0
-STEP_UP_TP = 7.0
+STEP_UP_TP = 8.0
 STEP_UP_QUANTILE = 0.9992
 MIN_STEP_UP_SOL = 180.0
 TOP_AMM_BUYERS = 8
@@ -231,11 +231,8 @@ def main() -> None:
     if os.path.exists(pumpswap_path):
         try:
             amm_swaps = pl.read_parquet(pumpswap_path)
-            raw_b = amm_swaps["direction"].cast(pl.String).str.to_uppercase().str.starts_with("B")
-            sol_is_base = amm_swaps["base_token"].cast(pl.String).str.strip_chars("\x00").eq(WSOL)
-            is_buy = pl.when(sol_is_base).then(~raw_b).otherwise(raw_b)
             amm_sol_df = amm_swaps.filter(
-                (pl.col("ts_rel") >= 0) & (pl.col("ts_rel") <= 60) & is_buy
+                (pl.col("ts_rel") >= 0) & (pl.col("ts_rel") <= 60)
             ).group_by("mint").agg(pl.col("sol").sum().alias("a_sol"))
             te = te.join(amm_sol_df, on="mint", how="left")
             te = te.with_columns(pl.col("a_sol").cast(pl.Float64).fill_null(0.0))

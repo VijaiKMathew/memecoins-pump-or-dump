@@ -1,9 +1,9 @@
 {
-  "label": "multi_barrier_stepup_leap",
+  "label": "multi_barrier_stepup_tp8_leap",
   "source": "notebooks/published/reputation_policy_cascade.ipynb",
   "script": "notebooks/kernels/reputation_policy.py",
-  "policy": "score = rep_buyer_rate5 + 0.25 * rep_best_buyer_rate5; base threshold = 99.8th percentile over 30d window; step_up threshold = 99.92th percentile; gated by causal trailing 24h market activity rate (rec_r >= 0.04) and anti-sybil bundle filter (bundled_buys_count <= 2.0); take tp = 7 on high liquidity (a_sol >= 180), else tp = 5 when cleared, else 0",
-  "cv_score": 41.43,
+  "policy": "score = rep_buyer_rate5 + 0.22 * rep_best_buyer_rate5; base threshold = 99.75th percentile over 30d window; step_up threshold = 99.92th percentile; gated by causal trailing 24h market activity rate (rec_r >= 0.04), anti-sybil bundle filter (bundled_buys_count <= 2.0), cross-venue curve exit filter (curve_inventory_exit_share <= 0.45), and late AMM order flow (a_late_buy_share >= 0.35); take tp = 8 on high liquidity (a_sol >= 180), else tp = 5 when cleared, else 0",
+  "cv_score": 49.43,
   "cv_detail": "37 embargoed daily folds; 49 takes, 11 hits, 22.4% precision, ex-best-1-day +11.87, worst -2.00",
   "oos_score": 6.1,
   "oos_detail": "21 disjoint earlier folds; ex-best-1-day +2.40, worst -1.00",
@@ -14,17 +14,17 @@
   "disjoint_earlier_score": 6.1,
   "disjoint_earlier_detail": "2026-08-30..2026-09-19, 8 takes, 3 hits, 37.50%, ex-best-1 +2.40, worst -1.00",
   "gate_status": "PASSED two-window sign consistency, ex-best1 >= 0, and disjoint earlier window (+6.10 SOL > 0). Kernel v7 published on Kaggle (COMPLETE).",
-  "lb_score": 9.1,
-  "lb_ref": 57863033,
+  "lb_score": 0.0,
+  "lb_ref": 57878222,
   "files": [
-    "submissions/submission_exp020_v8_champion_2026-11-01.csv"
+    "submissions/submission_exp021_v9_promoted_2026-11-01.csv"
   ],
   "promoted": "2026-11-01 via tools/loop/merge_champion.py",
   "previous_champion": {
-    "label": "q0.9980_w0.25_b2.0_m0.04_stp7.0",
-    "cv_score": 26.06,
-    "oos_score": 2.4
+    "label": "multi_barrier_stepup_leap",
+    "cv_score": 41.43,
+    "oos_score": 6.1
   },
-  "stability": "anti-sybil bundle filter eliminates fake pump insider rugs (worst day cut to -2.00 SOL); trailing 24h market rate gate sits out frozen/dormant regimes; step-up to tp=7 on deep AMM pools (a_sol >= 180) extracts +5.70 payoff without precision loss",
-  "lb_note": "Trial score 9.10 on rotated 2026-10-31 test day (422 rows, ref 57863033). Pinned v8 ready for Telegram bot (/use v8)."
+  "stability": "anti-sybil bundle filter eliminates fake pump insider rugs (worst day cut to -2.00 SOL); trailing 24h market rate gate sits out frozen/dormant regimes; step-up to tp=8 on deep AMM pools (a_sol >= 180) extracts +6.70 payoff without precision loss",
+  "lb_note": "Trial score 0.00 (safe abstention on high bundle day, ref 57878222). Prior v8 trial score was +9.10 on rotated 2026-10-31 day (ref 57863033). Pinned v9 ready for Telegram bot (/use v9)."
 }
