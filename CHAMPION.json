@@ -14,10 +14,10 @@
   "disjoint_earlier_score": 6.1,
   "disjoint_earlier_detail": "2026-08-30..2026-09-19, 8 takes, 3 hits, 37.50%, ex-best-1 +2.40, worst -1.00",
   "gate_status": "PASSED two-window sign consistency, ex-best1 >= 0, and disjoint earlier window (+6.10 SOL > 0). Kernel v7 published on Kaggle (COMPLETE).",
-  "lb_score": 0.0,
-  "lb_ref": 57847501,
+  "lb_score": 9.1,
+  "lb_ref": 57863033,
   "files": [
-    "submissions/submission_exp020_v7_champion_2026-11-01.csv"
+    "submissions/submission_exp020_v8_champion_2026-11-01.csv"
   ],
   "promoted": "2026-11-01 via tools/loop/merge_champion.py",
   "previous_champion": {
@@ -26,5 +26,5 @@
     "oos_score": 2.4
   },
   "stability": "anti-sybil bundle filter eliminates fake pump insider rugs (worst day cut to -2.00 SOL); trailing 24h market rate gate sits out frozen/dormant regimes; step-up to tp=7 on deep AMM pools (a_sol >= 180) extracts +5.70 payoff without precision loss",
-  "lb_note": "Trial score 0.00 on fresh 2026-10-30 test day (369 rows, ref 57847501). Pinned v7 ready for Telegram bot (/use v7)."
+  "lb_note": "Trial score 9.10 on rotated 2026-10-31 test day (422 rows, ref 57863033). Pinned v8 ready for Telegram bot (/use v8)."
 }
