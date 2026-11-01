@@ -1,10 +1,10 @@
 {
-  "label": "q0.9980_w0.25_b2.0_m0.04_stp7.0",
+  "label": "multi_barrier_stepup_leap",
   "source": "notebooks/published/reputation_policy_cascade.ipynb",
   "script": "notebooks/kernels/reputation_policy.py",
   "policy": "score = rep_buyer_rate5 + 0.25 * rep_best_buyer_rate5; base threshold = 99.8th percentile over 30d window; step_up threshold = 99.92th percentile; gated by causal trailing 24h market activity rate (rec_r >= 0.04) and anti-sybil bundle filter (bundled_buys_count <= 2.0); take tp = 7 on high liquidity (a_sol >= 180), else tp = 5 when cleared, else 0",
-  "cv_score": 37.36,
-  "cv_detail": "37 embargoed daily folds; 49 takes, 11 hits, 22.4% precision, ex-best-1-day +7.80, worst -2.00",
+  "cv_score": 41.43,
+  "cv_detail": "37 embargoed daily folds; 49 takes, 11 hits, 22.4% precision, ex-best-1-day +11.87, worst -2.00",
   "oos_score": 6.1,
   "oos_detail": "21 disjoint earlier folds; ex-best-1-day +2.40, worst -1.00",
   "prior_window_score": 37.36,
@@ -21,7 +21,7 @@
   ],
   "promoted": "2026-11-01 via tools/loop/merge_champion.py",
   "previous_champion": {
-    "label": "rep_buyer_regime_stepup_bundle_gated_tp7",
+    "label": "q0.9980_w0.25_b2.0_m0.04_stp7.0",
     "cv_score": 26.06,
     "oos_score": 2.4
   },

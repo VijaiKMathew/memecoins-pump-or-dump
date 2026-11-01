@@ -265,6 +265,7 @@ def generate_policy_neighborhood(
     )
     b_grid: list[float | None] = [seed.max_bundled_buys, 2.0, 3.0]
     m_grid: list[float | None] = [seed.min_mkt_hit5_24h, 0.04, 0.035]
+    exit_grid: list[float | None] = [seed.max_curve_exit_share, 0.45, 0.50, None]
     step_grid: list[float | None] = [seed.step_up_tp, 7.0, None]
 
     seen: set[tuple[Any, ...]] = set()
@@ -274,27 +275,30 @@ def generate_policy_neighborhood(
         for w in w_grid:
             for b in b_grid:
                 for mkt in m_grid:
-                    for stp in step_grid:
-                        cfg = dataclasses.replace(
-                            seed,
-                            score_quantile=q,
-                            best_buyer_weight=w,
-                            max_bundled_buys=b,
-                            min_mkt_hit5_24h=mkt,
-                            step_up_tp=stp,
-                        )
-                        key = (
-                            cfg.base_tp,
-                            cfg.score_quantile,
-                            cfg.best_buyer_weight,
-                            cfg.max_bundled_buys,
-                            cfg.min_mkt_hit5_24h,
-                            cfg.regime_adaptive,
-                            cfg.step_up_tp,
-                        )
-                        if key not in seen:
-                            seen.add(key)
-                            neighbors.append(cfg)
+                    for ex in exit_grid:
+                        for stp in step_grid:
+                            cfg = dataclasses.replace(
+                                seed,
+                                score_quantile=q,
+                                best_buyer_weight=w,
+                                max_bundled_buys=b,
+                                min_mkt_hit5_24h=mkt,
+                                max_curve_exit_share=ex,
+                                step_up_tp=stp,
+                            )
+                            key = (
+                                cfg.base_tp,
+                                cfg.score_quantile,
+                                cfg.best_buyer_weight,
+                                cfg.max_bundled_buys,
+                                cfg.min_mkt_hit5_24h,
+                                cfg.max_curve_exit_share,
+                                cfg.regime_adaptive,
+                                cfg.step_up_tp,
+                            )
+                            if key not in seen:
+                                seen.add(key)
+                                neighbors.append(cfg)
 
     neighbors.sort(
         key=lambda c: (
@@ -302,6 +306,7 @@ def generate_policy_neighborhood(
             + abs(c.best_buyer_weight - seed.best_buyer_weight) * 10.0
             + (0.0 if c.max_bundled_buys == seed.max_bundled_buys else 1.0)
             + (0.0 if c.min_mkt_hit5_24h == seed.min_mkt_hit5_24h else 0.75)
+            + (0.0 if c.max_curve_exit_share == seed.max_curve_exit_share else 0.6)
             + (0.0 if c.step_up_tp == seed.step_up_tp else 0.5)
         )
     )
@@ -370,14 +375,15 @@ class GlobalLeapOptimizer:
             # Basin 1 Kick: Anti-Sybil Jito bundle gate + Cross-Venue curve inventory exit filter + causal 24h floor
             cfg = dataclasses.replace(
                 cfg,
+                score_quantile=0.9975,
                 best_buyer_weight=0.22,
                 max_bundled_buys=2.0,
                 min_mkt_hit5_24h=0.04,
-                max_curve_exit_share=0.25,
+                max_curve_exit_share=0.45,
                 step_up_tp=None,
             )
             score_expr = "rep_buyer_rate5 + 0.22 * rep_best_buyer_rate5"
-            mechanism = "Basin 1: Anti-Sybil Jito bundle gate (<=2) + cross-venue curve exit gate (<=0.25) + 24h regime floor"
+            mechanism = "Basin 1: Anti-Sybil Jito bundle gate (<=2) + cross-venue curve exit gate (<=0.45) + 24h regime floor"
 
         elif arm == AlphaArm.MULTI_BARRIER_STEPUP:
             # Basin 2 Kick: Conjunctive step-up to tp=7 on top 0.08% reputation + AMM depth >= 180 SOL + causal 24h floor

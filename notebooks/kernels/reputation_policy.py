@@ -43,8 +43,8 @@ TOP_AMM_BUYERS = 8
 TOP_CURVE_WALLETS = 3
 PRIOR_N = 10.0
 KNOWN_MIN = 3
-SCORE_QUANTILE = 0.998
-BEST_WEIGHT = 0.25  # weight of the single best buyer's rate inside the score
+SCORE_QUANTILE = 0.9975
+BEST_WEIGHT = 0.22  # weight of the single best buyer's rate inside the score
 TRAIN_WINDOW_DAYS = 30
 # The league bot attaches a 30-day rolling tape window, so a token's buyers can only be matched
 # against the roster of the last N days. Reproduce that here (the local tape is longer).
