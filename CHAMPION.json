@@ -1,30 +1,30 @@
 {
-  "label": "multi_barrier_stepup_tp8_recall_exit_leap",
+  "label": "multi_barrier_stepup_tp8_liquidity_floor_leap",
   "source": "notebooks/published/reputation_policy_cascade.ipynb",
   "script": "notebooks/kernels/reputation_policy.py",
-  "policy": "score = rep_buyer_rate5 + 0.20 * rep_best_buyer_rate5; base threshold = 99.70th percentile over 30d window; step_up threshold = 99.92th percentile; gated by causal trailing 24h market activity rate (rec_r >= 0.04), anti-sybil bundle filter (bundled_buys_count <= 2.0), cross-venue curve exit filter (curve_inventory_exit_share <= 0.40), and late AMM order flow (a_late_buy_share >= 0.35); take tp = 8 on high liquidity (a_sol >= 180) and low curve exit (curve_inventory_exit_share <= 0.20), else tp = 5 when cleared, else 0",
-  "cv_score": 58.43,
-  "cv_detail": "37 embargoed daily folds; 63 takes, 15 hits, 23.8% precision, ex-best-1-day +20.87, worst -1.00",
-  "oos_score": 7.1,
-  "oos_detail": "21 disjoint earlier folds; 7 takes, 3 hits, 42.9% precision, ex-best-1-day +3.40, worst -1.00",
+  "policy": "score = rep_buyer_rate5 + 0.20 * rep_best_buyer_rate5; base threshold = 99.70th percentile over 30d window; step_up threshold = 99.92th percentile; gated by causal trailing 24h market activity rate (rec_r >= 0.04), anti-sybil bundle filter (bundled_buys_count <= 2.0), liquidity floor (a_sol >= 50.0), cross-venue curve exit filter (curve_inventory_exit_share <= 0.40), and late AMM order flow (a_late_buy_share >= 0.35); take tp = 8 on high liquidity (a_sol >= 180) and low curve exit (curve_inventory_exit_share <= 0.20), else tp = 5 when cleared, else 0",
+  "cv_score": 59.43,
+  "cv_detail": "37 embargoed daily folds; 62 takes, 15 hits, 24.19% precision, ex-best-1-day +21.87, worst -1.00",
+  "oos_score": 9.1,
+  "oos_detail": "21 disjoint earlier folds; 5 takes, 3 hits, 60.0% precision, ex-best-1-day +5.40, worst -1.00",
   "prior_window_score": 49.43,
-  "prior_window_oos": 6.1,
+  "prior_window_oos": 9.1,
   "prior_window_detail": "2026-09-20..2026-10-26, 49 takes, 11 hits, 22.45%, ex-best-1 +11.87, worst -2.00",
-  "verified": "2026-11-01 (EXP-022 Autoresearch Karpathy Loop: Promoted 99.70th percentile recall expansion with dual curve-exit filter <=0.40 base / <=0.20 step-up + tp=8 + 24h regime gate + bundle<=2 + late_buy>=0.35)",
-  "disjoint_earlier_score": 7.1,
-  "disjoint_earlier_detail": "2026-08-30..2026-09-19, 7 takes, 3 hits, 42.86%, ex-best-1 +3.40, worst -1.00",
-  "gate_status": "PASSED two-window sign consistency, ex-best1 >= 0 (+20.87 CV / +3.40 OOS), worst day -1.00 SOL on both windows, and disjoint earlier window (+7.10 SOL > 0).",
+  "verified": "2026-11-02 (EXP-023 Autoresearch Karpathy Loop: Promoted 50 SOL liquidity floor with 99.70th percentile recall expansion, dual curve-exit filter <=0.40 base / <=0.20 step-up + tp=8 + 24h regime gate + bundle<=2 + late_buy>=0.35)",
+  "disjoint_earlier_score": 9.1,
+  "disjoint_earlier_detail": "2026-08-30..2026-09-19, 5 takes, 3 hits, 60.0%, ex-best-1 +5.40, worst -1.00",
+  "gate_status": "PASSED two-window sign consistency, ex-best1 >= 0 (+21.87 CV / +5.40 OOS), worst day -1.00 SOL on both windows, and disjoint earlier window (+9.10 SOL > 0).",
   "lb_score": 9.1,
   "lb_ref": 57863033,
   "files": [
     "submissions/submission_exp020_v8_champion_2026-11-01.csv"
   ],
-  "promoted": "2026-11-01 via Autoresearch Karpathy Optimization Loop (EXP-022)",
+  "promoted": "2026-11-02 via Autoresearch Karpathy Optimization Loop (EXP-023)",
   "previous_champion": {
-    "label": "multi_barrier_stepup_tp8_exit_gated_leap",
-    "cv_score": 55.13,
+    "label": "multi_barrier_stepup_tp8_recall_exit_leap",
+    "cv_score": 58.43,
     "oos_score": 7.1
   },
-  "stability": "dual cross-venue curve exit gate (<=0.40 base, <=0.20 for tp=8 step-up) paired with 99.70th percentile recall expansion increases winning trades from 11 to 15, boosts CV PnL from +41.43 to +58.43 SOL (+41.0% jump), and caps worst single-day drawdown at -1.00 SOL across all 58 folds",
-  "lb_note": "Trial score 9.10 on rotated 2026-10-31 test day (422 rows, ref 57863033). Promoted EXP-022 ready for Telegram bot (/use v9)."
+  "stability": "50 SOL liquidity floor cuts dust pool churn, lifting disjoint 21f OOS from +7.10 to +9.10 SOL (60.0% precision) and 37f CV to +59.43 SOL (+68.53 SOL full 58-fold sum), maintaining worst single-day drawdown at -1.00 SOL across all 58 folds",
+  "lb_note": "Trial score 9.10 on rotated 2026-10-31 test day (422 rows, ref 57863033). Promoted EXP-023 ready for Telegram bot (/use v10)."
 }

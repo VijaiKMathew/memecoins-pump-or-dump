@@ -39,6 +39,7 @@ TP = 5.0
 STEP_UP_TP = 8.0
 STEP_UP_QUANTILE = 0.9992
 MIN_STEP_UP_SOL = 180.0
+MIN_A_SOL = 50.0
 MAX_CURVE_EXIT_SHARE = 0.40
 STEP_UP_MAX_CURVE_EXIT_SHARE = 0.20
 MIN_LATE_BUY_SHARE = 0.35
@@ -308,12 +309,13 @@ def main() -> None:
         te = te.with_columns(pl.lit(0.0).alias("curve_inventory_exit_share"))
 
     # If market regime is active (rec_r >= min_mkt), take tokens clearing threshold, bundle gate,
-    # curve exit gate (<=0.40), and late buy share gate (>=0.35); step up to tp=8 on high liquidity
-    # (a_sol >= 180), clean bundle (<=2.0), and low curve exit (<=0.20).
+    # liquidity floor (a_sol >= 50.0), curve exit gate (<=0.40), and late buy share gate (>=0.35);
+    # step up to tp=8 on high liquidity (a_sol >= 180), clean bundle (<=2.0), and low curve exit (<=0.20).
     if rec_r >= min_mkt:
         take = te.filter(
             (pl.col("score") >= thr)
             & (pl.col("bundled_buys_count") <= max_bundles)
+            & (pl.col("a_sol") >= MIN_A_SOL)
             & (pl.col("curve_inventory_exit_share") <= MAX_CURVE_EXIT_SHARE)
             & (pl.col("a_late_buy_share") >= MIN_LATE_BUY_SHARE)
         )
