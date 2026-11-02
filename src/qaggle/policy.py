@@ -71,6 +71,11 @@ class ReputationPolicyConfig:
     step_up_quantile: float = 0.999
     min_step_up_sol: float = 150.0
     step_up_max_curve_exit_share: float | None = None
+    exit_absorption_enabled: bool = False
+    goldilocks_max_sol: float | None = None
+    goldilocks_tp_low_obi: float | None = None
+    goldilocks_tp_high_obi: float | None = None
+    hawkes_breakout_tp: float | None = None
 
 
 def compute_reputation_score(
