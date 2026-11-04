@@ -3,7 +3,10 @@
 Candidates:
   A  champion reproduction (rep_buyer_rate5 + 0.22*rep_best_buyer_rate5)
   B  breadth pillar (rep_hit5_wmean + 0.25*rep_hit5_max + 0.015*rep_known_share)
-  C  B + CA-CFAR cut + competing-risks step-up + miss-recovery + SCRC-I
+  C  B with the CA-CFAR cut replacing the quantile cut + competing-risks overlay
+  D  A + competing-risks step-up + miss-recovery + SCRC-I (no CA-CFAR)
+  E  D + CA-CFAR momentum recall, fired only on zero-take days
+  F  A score with the heuristic step-up replaced by the competing-risks overlay
 
 Every threshold and calibration model is fit on the trailing 30-day window with
 a 2-hour embargo (`mt <= day_start - 7200`). No evaluation-day quantiles.
@@ -81,7 +84,7 @@ def load_frame() -> pl.DataFrame:
 
 
 def score_series(df: pl.DataFrame, candidate: str) -> pl.Series:
-    if candidate == "A":
+    if candidate in ("A", "D", "E", "F"):
         expr = (
             pl.col("rep_buyer_rate5").fill_null(0.0)
             + 0.22 * pl.col("rep_best_buyer_rate5").fill_null(0.0)
@@ -132,6 +135,39 @@ def champion_step_up(
     return tp
 
 
+def ca_cfar_momentum_recall(
+    train_df: pl.DataFrame, ev_df: pl.DataFrame, k: float = 2.1
+) -> np.ndarray:
+    """CA-CFAR sustained-reaction recall, fired only when the base policy is dormant.
+
+    Momentum score follows STRAT-038 / Moura et al. (2026):
+    ``a_late_share * a_late_buy_share * hawkes_obi_60s``. The cut is a CA-CFAR
+    background mean + k*sigma computed on the training window only; guard cells
+    are excluded. Liquidity and anti-dump gates match the kernel's Tier-2 catch.
+    """
+
+    def momentum(frame: pl.DataFrame) -> np.ndarray:
+        return (
+            frame["a_late_share"].cast(pl.Float64).fill_null(0.0)
+            * frame["a_late_buy_share"].cast(pl.Float64).fill_null(0.0)
+            * frame["hawkes_obi_60s"].cast(pl.Float64).fill_null(0.0)
+        ).to_numpy()
+
+    cut = ca_cfar_threshold(momentum(train_df), guard_frac=0.10, k=k)
+    a_sol = ev_df["a_sol"].cast(pl.Float64).fill_null(0.0).to_numpy()
+    exits = ev_df["curve_inventory_exit_share"].cast(pl.Float64).fill_null(0.0).to_numpy()
+    bundles = ev_df["bundled_buys_count"].cast(pl.Float64).fill_null(0.0).to_numpy()
+    late = ev_df["a_late_buy_share"].cast(pl.Float64).fill_null(0.0).to_numpy()
+    selected = (
+        (momentum(ev_df) >= cut)
+        & (a_sol >= 180.0)
+        & (bundles <= 5.0)
+        & (exits <= 0.05)
+        & (late >= 0.35)
+    )
+    return np.where(selected, BASE_TP, 0.0)
+
+
 def _day_start(day: str) -> int:
     ts = int(pl.Series([day]).str.to_datetime("%Y-%m-%d").dt.epoch("s")[0])
     return ts - (ts % DAY)
@@ -180,8 +216,11 @@ def run_fold(
         if candidate in ("A", "B"):
             tp = champion_step_up(ev_df, ev_scores, thr, thr_step)
         else:
+            if candidate in ("C", "F"):
+                base = np.where((ev_scores >= thr) & gate_mask(ev_df), BASE_TP, 0.0)
+            else:
+                base = champion_step_up(ev_df, ev_scores, thr, thr_step)
             feats = [c for c in LEVEL_FEATURES if c in ev_df.columns]
-            base = np.where((ev_scores >= thr) & gate_mask(ev_df), BASE_TP, 0.0)
             models = [
                 fit_level_calibrators(train_df, feats, LEVELS, seed=s) for s in seeds
             ]
@@ -201,6 +240,8 @@ def run_fold(
                 scrci_models=models if use_scrci else None,
                 scrci_min_analogues=15,
             )
+            if candidate == "E" and not np.any(tp > 0):
+                tp = ca_cfar_momentum_recall(train_df, ev_df)
 
     mx_ev = mx[ev]
     fx_ev = fx[ev]
@@ -281,7 +322,7 @@ def evaluate(
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("--candidate", choices=("A", "B", "C"), default="C")
+    ap.add_argument("--candidate", choices=("A", "B", "C", "D", "E", "F"), default="E")
     ap.add_argument(
         "--window", default="all", choices=("current", "prior", "disjoint", "all")
     )

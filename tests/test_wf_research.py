@@ -26,6 +26,9 @@ def test_score_series_candidates_are_causal_sums():
     assert np.allclose(
         b, [0.05 + 0.25 * 0.10 + 0.015 * 0.5, 0.06 + 0.25 * 0.20 + 0.015 * 0.9]
     )
+    assert np.allclose(score_series(df, "D").to_numpy(), a)
+    assert np.allclose(score_series(df, "E").to_numpy(), a)
+    assert np.allclose(score_series(df, "F").to_numpy(), a)
 
 
 def test_gate_mask_requires_core_safety_filters():
