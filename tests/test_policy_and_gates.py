@@ -124,3 +124,32 @@ def test_check_data_freshness_warns_when_csv_older_than_newest_tape(tmp_path: Pa
     os.utime(sample, ns=(base_ns + 20_000_000_000, base_ns + 20_000_000_000))
     os.utime(test, ns=(base_ns + 20_000_000_000, base_ns + 20_000_000_000))
     assert check_data_freshness(comp) == []
+
+
+def test_research_flags_default_off_and_preserve_champion_output():
+    cfg = ReputationPolicyConfig()
+    assert cfg.use_ca_cfar_threshold is False
+    assert cfg.use_competing_risks_step_up is False
+    assert cfg.use_miss_recovery_gate is False
+    assert cfg.use_scrci_gate is False
+
+    rng = np.random.default_rng(3)
+    df = pl.DataFrame({
+        "rep_buyer_rate5": rng.uniform(0, 0.2, 50),
+        "rep_best_buyer_rate5": rng.uniform(0, 0.3, 50),
+        "bundled_buys_count": rng.integers(0, 5, 50).astype(float),
+    })
+    scores = rng.uniform(0, 0.2, 50)
+    tp = apply_reputation_policy(df, scores, thr_base=0.1, cfg=cfg)
+    assert set(np.unique(tp)).issubset({0.0, 5.0})
+
+
+def test_ca_cfar_flag_uses_reference_cells_not_the_quantile():
+    rng = np.random.default_rng(5)
+    scores = np.concatenate([rng.normal(0.1, 0.01, 500), rng.normal(5.0, 0.5, 20)])
+    plain, _ = calibrate_policy_thresholds(scores, cfg=ReputationPolicyConfig())
+    cfar, _ = calibrate_policy_thresholds(
+        scores, cfg=ReputationPolicyConfig(use_ca_cfar_threshold=True)
+    )
+    assert plain > 1.0
+    assert cfar < 1.0

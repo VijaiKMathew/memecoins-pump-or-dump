@@ -77,6 +77,22 @@ class ReputationPolicyConfig:
     goldilocks_tp_high_obi: float | None = None
     hawkes_breakout_tp: float | None = None
 
+    # Research overlay (all default off; champion path unchanged)
+    use_ca_cfar_threshold: bool = False
+    ca_cfar_guard_frac: float = 0.10
+    ca_cfar_k: float = 4.2
+    use_competing_risks_step_up: bool = False
+    competing_risk_levels: tuple[float, ...] = (5.0, 7.0, 10.0, 15.0, 20.0)
+    step_up_miss_payoff: float = -0.80
+    step_up_safety_margin: float = 0.03
+    use_miss_recovery_gate: bool = False
+    min_miss_recovery: float = -0.75
+    use_scrci_gate: bool = False
+    scrci_seeds: int = 2
+    scrci_lam: float = 0.50
+    scrci_tau_star: float = 0.0
+    scrci_min_analogues: int = 15
+
 
 def compute_reputation_score(
     df: pl.DataFrame,
@@ -139,6 +155,12 @@ def calibrate_policy_thresholds(
             mkt_rate_recent=mkt_rec,
             mkt_rate_baseline=mkt_base,
             base_quantile=cfg.score_quantile,
+        )
+    elif cfg.use_ca_cfar_threshold:
+        from qaggle.alpha_research import ca_cfar_threshold
+
+        thr_base = ca_cfar_threshold(
+            valid, guard_frac=cfg.ca_cfar_guard_frac, k=cfg.ca_cfar_k
         )
     else:
         thr_base = float(np.quantile(valid, cfg.score_quantile))
