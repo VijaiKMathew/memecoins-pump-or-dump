@@ -31,14 +31,14 @@ sys.path.insert(0, str(REPO))
 sys.path.insert(0, str(REPO / "tools" / "eval"))
 
 from qaggle.metric import pnl_vectorized
-from qaggle.repo import data_root
+from qaggle.repo import data_root, processed_root
 
 LABEL_COLS = {"max_x", "final_x", "tp", "payoff", "_maxx", "_fx", "is_test", "day", "mint", "mt"}
 LEVELS = (3.0, 5.0, 8.0, 10.0)
 
 
 def processed() -> Path:
-    return REPO / "data" / "processed"
+    return processed_root()
 
 
 def tape_days() -> list[str]:
