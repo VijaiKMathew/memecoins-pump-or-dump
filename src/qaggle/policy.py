@@ -59,6 +59,7 @@ class ReputationPolicyConfig:
     score_quantile: float = 0.998
     best_buyer_weight: float = 0.2
     amm_buyer_weight: float = 0.0
+    rate12_bonus_weight: float = 0.0
     train_window_days: int = 30
     embargo_sec: int = DAY_EMBARGO_S
     max_bundled_buys: float | None = None
@@ -72,10 +73,62 @@ class ReputationPolicyConfig:
     min_step_up_sol: float = 150.0
     step_up_max_curve_exit_share: float | None = None
     exit_absorption_enabled: bool = False
+    exit_absorption_max_exit: float = 0.40
+    exit_absorption_min_sol: float = 700.0
+    exit_absorption_min_dd: float = 0.97
     goldilocks_max_sol: float | None = None
     goldilocks_tp_low_obi: float | None = None
     goldilocks_tp_high_obi: float | None = None
+    goldilocks_obi_cut: float = 0.55
     hawkes_breakout_tp: float | None = None
+    hawkes_breakout_min_obi: float = 0.75
+    hawkes_breakout_min_wallets: int = 120
+    hawkes_breakout_max_exit: float = 0.05
+    adaptive_catch_enabled: bool = False
+    adaptive_catch_min_score: float = 0.125
+    adaptive_catch_min_sol: float = 180.0
+    adaptive_catch_max_bundles: float = 5.0
+    adaptive_catch_max_exit: float = 0.05
+    adaptive_catch_step_up_tp: float | None = None
+    adaptive_catch_step_up_min_obi: float = 0.70
+    adaptive_catch_step_up_min_wallets: int = 120
+    adaptive_catch_step_up_min_dd: float = 0.95
+    # EXP-026 Quantum-Leap Multipliers (Super-Goldilocks tp=32, Curve Grad Bonus, Track-C Physics, Continuous Ballistic TP)
+    super_goldilocks_tp: float | None = None
+    super_goldilocks_min_score_offset: float = 0.02
+    super_goldilocks_quantile: float = 0.9996
+    super_goldilocks_min_sol: float = 200.0
+    super_goldilocks_max_sol: float = 420.0
+    super_goldilocks_min_obi: float = 0.72
+    super_goldilocks_min_wallets: int = 110
+    super_goldilocks_max_exit: float = 0.05
+    super_goldilocks_max_tp: float = 38.0
+    goldilocks_continuous_max_tp: float = 28.0
+    curve_grad_bonus: float = 0.0
+    curve_grad_min_duration: float = 60.0
+    curve_grad_max_duration: float = 300.0
+    curve_grad_min_dur: float = 60.0
+    curve_grad_max_dur: float = 300.0
+    curve_grad_min_wallets: int = 100
+    curve_grad_max_top1_share: float = 0.15
+    curve_grad_max_top1: float = 0.15
+    continuous_ballistic_enabled: bool = False
+    ballistic_kappa: float = 1.35
+    ballistic_max_tp: float = 38.0
+    track_c_physics_enabled: bool = False
+    track_c_min_mkt_rate: float = 0.05
+    track_c_min_sol: float = 200.0
+    track_c_max_sol: float = 500.0
+    track_c_min_wallets: int = 140
+    track_c_max_top1: float = 0.08
+    track_c_max_exit: float = 0.03
+    track_c_min_late_buy: float = 0.60
+    track_c_min_obi: float = 0.78
+    track_c_min_dd: float = 0.96
+    track_c_min_ballistic_5x: float = 0.80
+    track_c_tp_base: float = 8.0
+    track_c_tp_high: float = 12.0
+    track_c_tp_high_obi: float = 12.0
 
     # Research overlay (all default off; champion path unchanged)
     use_ca_cfar_threshold: bool = False
@@ -118,7 +171,24 @@ def compute_reputation_score(
         base = (1.0 - cfg.amm_buyer_weight) * buyer + cfg.amm_buyer_weight * amm
     else:
         base = buyer
-    return base + float(cfg.best_buyer_weight) * best
+    score_arr = base + float(cfg.best_buyer_weight) * best
+    if cfg.rate12_bonus_weight > 0.0 and "rep_buyer_rate12" in df.columns:
+        r12 = df["rep_buyer_rate12"].cast(pl.Float64).fill_null(0.0).to_numpy()
+        score_arr = score_arr + float(cfg.rate12_bonus_weight) * r12
+    if cfg.curve_grad_bonus > 0.0 and {"c_duration", "c_wallets", "c_top1_share", "curve_inventory_exit_share"} <= set(df.columns):
+        cdur = np.abs(df["c_duration"].cast(pl.Float64).fill_null(0.0).to_numpy())
+        cwal = df["c_wallets"].cast(pl.Int64).fill_null(0).to_numpy()
+        ctop1 = df["c_top1_share"].cast(pl.Float64).fill_null(1.0).to_numpy()
+        cexit = df["curve_inventory_exit_share"].cast(pl.Float64).fill_null(1.0).to_numpy()
+        c_mask = (
+            (cdur >= float(cfg.curve_grad_min_dur))
+            & (cdur <= float(cfg.curve_grad_max_dur))
+            & (cwal >= int(cfg.curve_grad_min_wallets))
+            & (ctop1 <= float(cfg.curve_grad_max_top1))
+            & (cexit <= 0.05)
+        )
+        score_arr = score_arr + np.where(c_mask, float(cfg.curve_grad_bonus), 0.0)
+    return score_arr
 
 
 def calibrate_policy_thresholds(
@@ -177,7 +247,7 @@ def apply_reputation_policy(
     cfg: ReputationPolicyConfig | None = None,
     extra_keep_mask: np.ndarray | None = None,
 ) -> np.ndarray:
-    """Apply fixed training thresholds to `eval_df` one token at a time."""
+    """Apply fixed training thresholds to `eval_df` one token at a time (100% batch-invariant)."""
     cfg = cfg or ReputationPolicyConfig()
     scores = np.asarray(eval_scores, dtype=np.float64)
     n = len(scores)
@@ -192,39 +262,82 @@ def apply_reputation_policy(
         if cfg.max_bundled_buys is not None:
             sel = sel & (bundles <= float(cfg.max_bundled_buys))
 
+    sol_col = "a_sol" if "a_sol" in eval_df.columns else ("amm_sol" if "amm_sol" in eval_df.columns else None)
+    amm_sol = (
+        eval_df[sol_col].cast(pl.Float64).fill_null(0.0).to_numpy()
+        if sol_col is not None
+        else np.full(n, float(cfg.min_step_up_sol), dtype=np.float64)
+    )
+    a_dd = (
+        eval_df["a_dd"].cast(pl.Float64).fill_null(1.0).to_numpy()
+        if "a_dd" in eval_df.columns
+        else np.ones(n, dtype=np.float64)
+    )
+    exit_sh = (
+        eval_df["curve_inventory_exit_share"].cast(pl.Float64).fill_null(0.0).to_numpy()
+        if "curve_inventory_exit_share" in eval_df.columns
+        else np.zeros(n, dtype=np.float64)
+    )
+
     if cfg.max_curve_exit_share is not None and "curve_inventory_exit_share" in eval_df.columns:
-        exit_sh = eval_df["curve_inventory_exit_share"].cast(pl.Float64).fill_null(0.0).to_numpy()
-        sel = sel & (exit_sh <= float(cfg.max_curve_exit_share))
+        exit_ok = exit_sh <= float(cfg.max_curve_exit_share)
+        if cfg.exit_absorption_enabled:
+            absorbed = (
+                (exit_sh <= float(cfg.exit_absorption_max_exit))
+                & (amm_sol >= float(cfg.exit_absorption_min_sol))
+                & (a_dd >= float(cfg.exit_absorption_min_dd))
+            )
+            exit_ok = exit_ok | absorbed
+        sel = sel & exit_ok
 
     # Per-token / per-row market regime filter if feature column exists in evaluation frame
     mkt_col = "mkt_resolved_hit5_24h" if "mkt_resolved_hit5_24h" in eval_df.columns else ("mkt_hit5_24h" if "mkt_hit5_24h" in eval_df.columns else None)
+    mkt_active = np.ones(n, dtype=bool)
     if cfg.min_mkt_hit5_24h is not None and mkt_col is not None:
         mkt_rate = eval_df[mkt_col].cast(pl.Float64).fill_null(0.05).to_numpy()
-        sel = sel & (mkt_rate >= float(cfg.min_mkt_hit5_24h))
+        mkt_active = mkt_rate >= float(cfg.min_mkt_hit5_24h)
+        sel = sel & mkt_active
 
-    sol_col = "a_sol" if "a_sol" in eval_df.columns else ("amm_sol" if "amm_sol" in eval_df.columns else None)
     if cfg.min_a_sol > 0.0 and sol_col is not None:
-        amm_sol_filter = eval_df[sol_col].cast(pl.Float64).fill_null(0.0).to_numpy()
-        sel = sel & (amm_sol_filter >= float(cfg.min_a_sol))
+        sel = sel & (amm_sol >= float(cfg.min_a_sol))
 
     late_col = "a_late_buy_share" if "a_late_buy_share" in eval_df.columns else ("a_late_share" if "a_late_share" in eval_df.columns else None)
+    late_sh = (
+        eval_df[late_col].cast(pl.Float64).fill_null(0.0).to_numpy()
+        if late_col is not None
+        else np.ones(n, dtype=np.float64)
+    )
     if cfg.min_late_buy_share > 0.0 and late_col is not None:
-        late_sh = eval_df[late_col].cast(pl.Float64).fill_null(0.0).to_numpy()
         sel = sel & (late_sh >= float(cfg.min_late_buy_share))
 
     tp = np.where(sel, float(cfg.base_tp), 0.0)
 
-    if cfg.step_up_tp is not None and thr_step_up is not None and float(cfg.step_up_tp) > float(cfg.base_tp):
-        amm_sol = (
-            eval_df[sol_col].cast(pl.Float64).fill_null(0.0).to_numpy()
-            if sol_col is not None
-            else np.full(n, float(cfg.min_step_up_sol), dtype=np.float64)
+    obi = (
+        eval_df["hawkes_obi_60s"].cast(pl.Float64).fill_null(0.0).to_numpy()
+        if "hawkes_obi_60s" in eval_df.columns
+        else np.zeros(n, dtype=np.float64)
+    )
+    a_wallets = (
+        eval_df["a_wallets"].cast(pl.Int64).fill_null(0).to_numpy()
+        if "a_wallets" in eval_df.columns
+        else np.zeros(n, dtype=np.int64)
+    )
+
+    # Simons / Lynch Hawkes-Breadth breakout step-up (applied before Goldilocks so Goldilocks can supersede if higher)
+    if cfg.hawkes_breakout_tp is not None and float(cfg.hawkes_breakout_tp) > float(cfg.base_tp):
+        hwk_mask = (
+            sel
+            & (obi >= float(cfg.hawkes_breakout_min_obi))
+            & (a_wallets >= int(cfg.hawkes_breakout_min_wallets))
+            & (exit_sh <= float(cfg.hawkes_breakout_max_exit))
         )
+        tp = np.where(hwk_mask, float(cfg.hawkes_breakout_tp), tp)
+
+    if cfg.step_up_tp is not None and thr_step_up is not None and float(cfg.step_up_tp) > float(cfg.base_tp):
         clean_bundle = (bundles <= 2.0) if bundles is not None else np.ones(n, dtype=bool)
         clean_step_exit = np.ones(n, dtype=bool)
         if cfg.step_up_max_curve_exit_share is not None and "curve_inventory_exit_share" in eval_df.columns:
-            step_exit_sh = eval_df["curve_inventory_exit_share"].cast(pl.Float64).fill_null(0.0).to_numpy()
-            clean_step_exit = step_exit_sh <= float(cfg.step_up_max_curve_exit_share)
+            clean_step_exit = exit_sh <= float(cfg.step_up_max_curve_exit_share)
         step_mask = (
             sel
             & (scores >= float(thr_step_up))
@@ -232,7 +345,127 @@ def apply_reputation_policy(
             & clean_bundle
             & clean_step_exit
         )
-        tp = np.where(step_mask, float(cfg.step_up_tp), tp)
+        if (
+            cfg.goldilocks_max_sol is not None
+            and cfg.goldilocks_tp_low_obi is not None
+            and cfg.goldilocks_tp_high_obi is not None
+        ):
+            in_goldilocks = amm_sol <= float(cfg.goldilocks_max_sol)
+            high_obi_val = np.full(n, float(cfg.goldilocks_tp_high_obi), dtype=np.float64)
+            if cfg.continuous_ballistic_enabled and "a_net_sol" in eval_df.columns:
+                anet = np.maximum(eval_df["a_net_sol"].cast(pl.Float64).fill_null(0.0).to_numpy(), 0.0)
+                psol = (
+                    eval_df["pool_sol_60s"].cast(pl.Float64).fill_null(120.0).to_numpy()
+                    if "pool_sol_60s" in eval_df.columns
+                    else np.maximum(amm_sol * 0.5, 25.0)
+                )
+                inflow_r = (float(cfg.ballistic_kappa) * anet * (1.0 + np.maximum(obi, 0.0))) / np.maximum(psol, 25.0)
+                m_star = np.round((1.0 + inflow_r) ** 2, 1)
+                high_obi_val = np.clip(np.maximum(high_obi_val, m_star), float(cfg.goldilocks_tp_high_obi), 28.0)
+            gold_tp = np.where(
+                obi >= float(cfg.goldilocks_obi_cut),
+                high_obi_val,
+                float(cfg.goldilocks_tp_low_obi),
+            )
+            step_target = np.where(in_goldilocks, gold_tp, float(cfg.step_up_tp))
+            tp = np.where(step_mask, step_target, tp)
+
+            # Multiplier 1 & 5: Super-Goldilocks Ballistic Apex (tp = 32.0..38.0)
+            if cfg.super_goldilocks_tp is not None and float(cfg.super_goldilocks_tp) > float(cfg.goldilocks_tp_high_obi):
+                super_thr = float(thr_step_up) + float(cfg.super_goldilocks_min_score_offset)
+                super_mask = (
+                    step_mask
+                    & (scores >= super_thr)
+                    & (amm_sol >= float(cfg.super_goldilocks_min_sol))
+                    & (amm_sol <= float(cfg.super_goldilocks_max_sol))
+                    & (obi >= float(cfg.super_goldilocks_min_obi))
+                    & (a_wallets >= int(cfg.super_goldilocks_min_wallets))
+                    & (exit_sh <= float(cfg.super_goldilocks_max_exit))
+                )
+                super_tp_val = np.full(n, float(cfg.super_goldilocks_tp), dtype=np.float64)
+                if cfg.continuous_ballistic_enabled and "a_net_sol" in eval_df.columns:
+                    anet = np.maximum(eval_df["a_net_sol"].cast(pl.Float64).fill_null(0.0).to_numpy(), 0.0)
+                    psol = (
+                        eval_df["pool_sol_60s"].cast(pl.Float64).fill_null(120.0).to_numpy()
+                        if "pool_sol_60s" in eval_df.columns
+                        else np.maximum(amm_sol * 0.5, 25.0)
+                    )
+                    inflow_r = (float(cfg.ballistic_kappa) * anet * (1.0 + np.maximum(obi, 0.0))) / np.maximum(psol, 25.0)
+                    m_star = np.round((1.0 + inflow_r) ** 2, 1)
+                    super_tp_val = np.clip(np.maximum(super_tp_val, m_star), float(cfg.super_goldilocks_tp), float(cfg.ballistic_max_tp))
+                tp = np.where(super_mask, super_tp_val, tp)
+        else:
+            tp = np.where(step_mask, float(cfg.step_up_tp), tp)
+
+    # Per-token Batch-Invariant Tier 2 Adaptive Liquidity Catch (EXP-024 / F-08 compliant)
+    if cfg.adaptive_catch_enabled and np.isfinite(thr_base):
+        adapt_bundle_ok = (
+            (bundles <= float(cfg.adaptive_catch_max_bundles))
+            if bundles is not None
+            else np.ones(n, dtype=bool)
+        )
+        adapt_late_ok = (
+            (late_sh >= float(cfg.min_late_buy_share))
+            if (cfg.min_late_buy_share > 0.0 and late_col is not None)
+            else np.ones(n, dtype=bool)
+        )
+        adapt_mask = (
+            (tp == 0.0)
+            & mkt_active
+            & np.isfinite(scores)
+            & (scores >= float(cfg.adaptive_catch_min_score))
+            & (amm_sol >= float(cfg.adaptive_catch_min_sol))
+            & adapt_bundle_ok
+            & (exit_sh <= float(cfg.adaptive_catch_max_exit))
+            & adapt_late_ok
+        )
+        if cfg.adaptive_catch_step_up_tp is not None and float(cfg.adaptive_catch_step_up_tp) > float(cfg.base_tp):
+            max_gold = float(cfg.goldilocks_max_sol) if cfg.goldilocks_max_sol is not None else 550.0
+            adapt_step_mask = (
+                adapt_mask
+                & (amm_sol <= max_gold)
+                & (obi >= float(cfg.adaptive_catch_step_up_min_obi))
+                & (a_wallets >= int(cfg.adaptive_catch_step_up_min_wallets))
+                & (a_dd >= float(cfg.adaptive_catch_step_up_min_dd))
+            )
+            adapt_tp = np.where(adapt_step_mask, float(cfg.adaptive_catch_step_up_tp), float(cfg.base_tp))
+            tp = np.where(adapt_mask, adapt_tp, tp)
+        else:
+            tp = np.where(adapt_mask, float(cfg.base_tp), tp)
+
+    # Multiplier 3: Track-C Zero-Reputation Pure Ballistic Physics Catch (100% per-token batch-invariant)
+    if cfg.track_c_physics_enabled and np.isfinite(thr_base):
+        mkt_c_ok = mkt_active
+        if mkt_col is not None:
+            mkt_rate = eval_df[mkt_col].cast(pl.Float64).fill_null(0.05).to_numpy()
+            mkt_c_ok = mkt_rate >= float(cfg.track_c_min_mkt_rate)
+        bundle_c_ok = (bundles <= 0.0) if bundles is not None else np.ones(n, dtype=bool)
+        a_top1 = (
+            eval_df["a_top1"].cast(pl.Float64).fill_null(1.0).to_numpy()
+            if "a_top1" in eval_df.columns
+            else np.zeros(n, dtype=np.float64)
+        )
+        ballistic_5x = (
+            eval_df["ballistic_arrival_ratio_5x"].cast(pl.Float64).fill_null(0.0).to_numpy()
+            if "ballistic_arrival_ratio_5x" in eval_df.columns
+            else np.ones(n, dtype=np.float64)
+        )
+        track_c_mask = (
+            (tp == 0.0)
+            & mkt_c_ok
+            & bundle_c_ok
+            & (exit_sh <= float(cfg.track_c_max_exit))
+            & (amm_sol >= float(cfg.track_c_min_sol))
+            & (amm_sol <= float(cfg.track_c_max_sol))
+            & (a_wallets >= int(cfg.track_c_min_wallets))
+            & (a_top1 <= float(cfg.track_c_max_top1))
+            & (late_sh >= float(cfg.track_c_min_late_buy))
+            & (obi >= float(cfg.track_c_min_obi))
+            & (a_dd >= float(cfg.track_c_min_dd))
+            & (ballistic_5x >= float(cfg.track_c_min_ballistic_5x))
+        )
+        track_c_tp = np.where(obi >= 0.85, float(cfg.track_c_tp_high), float(cfg.track_c_tp_base))
+        tp = np.where(track_c_mask, track_c_tp, tp)
 
     return tp
 
