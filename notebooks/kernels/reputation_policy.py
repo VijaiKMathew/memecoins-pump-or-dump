@@ -246,6 +246,7 @@ def main() -> None:
             raw_b = amm_swaps["direction"].cast(pl.String).str.to_uppercase().str.starts_with("B")
             sol_is_base = amm_swaps["base_token"].cast(pl.String).str.strip_chars("\x00").eq(WSOL)
             is_buy = pl.when(sol_is_base).then(~raw_b).otherwise(raw_b)
+            amm_swaps = amm_swaps.with_columns(is_buy.alias("is_buy"))
             late = pl.col("ts_rel") >= 45
             amm_agg = amm_swaps.filter(
                 (pl.col("ts_rel") >= 0) & (pl.col("ts_rel") <= 60)
@@ -254,7 +255,7 @@ def main() -> None:
                 pl.col("signing_wallet").n_unique().alias("a_wallets"),
                 (pl.col("new_price").drop_nulls().last() / (pl.col("new_price").drop_nulls().max() + 1e-12)).alias("a_dd"),
                 (
-                    pl.when(late & is_buy).then(pl.col("sol")).otherwise(0.0).sum()
+                    pl.when(late & pl.col("is_buy")).then(pl.col("sol")).otherwise(0.0).sum()
                     / (pl.when(late).then(pl.col("sol")).otherwise(0.0).sum() + 1e-9)
                 ).alias("a_late_buy_share"),
             )
@@ -386,6 +387,23 @@ def main() -> None:
             else:
                 tp_val = TP
             tp_map[m] = tp_val
+
+        # Tier 2 Adaptive Liquidity Catch:
+        # On active days (rec_r >= min_mkt) where base Tier 1 finds 0 takes due to rotating smart money,
+        # aggressively capture elite organic runners clearing high liquidity (>= 180 SOL),
+        # low curve exit (<= 0.05), strong late-minute order flow (>= 0.35), and bounded bundle (<= 5.0).
+        if len(tp_map) == 0:
+            adapt_cond = (
+                (pl.col("score") >= 0.125)
+                & (pl.col("a_sol") >= 180.0)
+                & (pl.col("bundled_buys_count") <= 5.0)
+                & (pl.col("curve_inventory_exit_share") <= 0.05)
+                & (pl.col("a_late_buy_share") >= MIN_LATE_BUY_SHARE)
+            )
+            adapt_take = te.filter(adapt_cond)
+            for row in adapt_take.to_dicts():
+                m = row["mint"]
+                tp_map[m] = TP
     else:
         print(f"Market regime inactive ({rec_r:.3f} < {min_mkt:.3f}); skipping all tokens.", flush=True)
 

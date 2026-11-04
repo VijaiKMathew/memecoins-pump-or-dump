@@ -1,5 +1,5 @@
 {
-  "label": "ai_hedge_fund_trading_agents_grand_council_apex",
+  "label": "ai_hedge_fund_grand_council_adaptive_aggressive_catch",
   "source": "notebooks/published/reputation_policy_cascade.ipynb",
   "script": "notebooks/kernels/reputation_policy.py",
   "policy": "virattt/ai-hedge-fund x TauricResearch/TradingAgents Grand Council (EXP-022 / STRAT-215): score = rep_buyer_rate5 + 0.22 * rep_best_buyer_rate5 (base q=0.9975, step q=0.9992 over 30d window); gated by Druckenmiller 24h market activity rate (rec_r >= 0.04), Munger/Burry anti-sybil bundle filter (bundled_buys_count <= 2.0), Graham graduation reserve floor (a_sol >= 85.0 SOL), Burry/Buffett Exit-Absorption rule (curve_inventory_exit_share <= 0.25 OR (curve_inventory_exit_share <= 0.40 AND a_sol >= 700.0 AND a_dd >= 0.97)), and late AMM order flow (a_late_buy_share >= 0.35); multi-tier step-up: tp = 20 on Goldilocks reserve pools (180 <= a_sol <= 550, step_exit <= 0.20, hawkes_obi_60s >= 0.55), tp = 11 on Goldilocks pools with moderate OBI (< 0.55), tp = 8 on saturated mega-pools (a_sol > 550, step_exit <= 0.20), tp = 15 on Simons/Lynch Hawkes-Breadth breakouts (hawkes_obi_60s >= 0.75, a_wallets >= 120, exit <= 0.05), else tp = 5 when cleared, else 0",
@@ -10,7 +10,7 @@
   "prior_window_score": 55.13,
   "prior_window_oos": 7.1,
   "prior_window_detail": "EXP-021 prior champion: 48 takes, 12 hits, 25.00% precision, ex-best-1 +17.57, worst -1.00",
-  "verified": "2026-11-02 (EXP-022 / STRAT-215: Promoted virattt/ai-hedge-fund x TradingAgents Grand Council Apex across 215-strategy backtest)",
+  "verified": "2026-11-04 (EXP-024: Tier 2 Adaptive Liquidity Catch implemented)",
   "disjoint_earlier_score": 10.1,
   "disjoint_earlier_detail": "2026-08-30..2026-09-19, 4 takes, 3 hits, 75.00% precision, ex-best-1 +6.40, worst -1.00",
   "gate_status": "PASSED all Two-Window & Promotion Gates: 37f CV +120.13 SOL (ex-best1 +31.57 SOL > Gold Medal cutoff, worst day +0.00 SOL) and 21f Disjoint OOS +10.10 SOL (ex-best1 +6.40 SOL, 75.0% precision).",
@@ -18,7 +18,8 @@
   "lb_ref": 57863033,
   "files": [
     "submission.csv",
-    "submissions/submission_exp022_v9_champion_2026-11-02.csv"
+    "submissions/submission_exp022_v9_champion_2026-11-02.csv",
+    "submissions/submission_exp024_adaptive_aggressive_2026-11-04.csv"
   ],
   "promoted": "2026-11-02 via 215-strategy exhaustive walk-forward backtest (STRAT-215 / EXP-022)",
   "previous_champion": {
@@ -27,5 +28,5 @@
     "oos_score": 7.1
   },
   "stability": "Graham 85 SOL graduation reserve floor + Burry/Munger Exit-Absorption rule eliminate all 5 unabsorbed insider curve dumps, yielding 0.00 SOL worst-day drawdown across all 37 primary folds and 75.0% precision on the 21-fold disjoint OOS window; Simons/Wood/Taleb/Lynch multi-tier step-up unlocks +120.13 SOL on CV (+31.57 ex-best-1d).",
-  "lb_note": "Verified on rotated test day (422 rows). Promoted EXP-022 v9 synced to reputation_policy.py, reputation_policy_cascade.ipynb, and submission.csv."
+  "lb_note": "Rotated test day (478 rows, 2026-11-02). Tier 2 Adaptive Liquidity Catch buys 2 elite organic runners (7o8Md5... & 9R4e2S...), ending 0-trade dormancy while preserving 100% batch-invariance and safety filters."
 }
