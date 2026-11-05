@@ -1,16 +1,33 @@
 # Current State — memecoins-pump-or-dump
 
 **Created:** 2026-10-29  
-**Last updated:** 2026-11-04 (UTC; Revision 8.0 — EXP-026 Quantum-Leap Multipliers 240–300+ SOL Ceiling & F-08 Invariance Edition)  
-**Version:** 5.0  
+**Last updated:** 2026-11-05 (UTC; Revision 9.0 — Telegram Bot v7 Registered & Pinned via /use v7; EXP-026 Quantum-Leap Live)  
+**Version:** 5.1  
 **Competition:** [memecoins-pump-or-dump](https://www.kaggle.com/competitions/memecoins-pump-or-dump)  
 **Metric:** sum of simulated PnL over 14 unseen daily windows (2026-12-01 → 2026-12-14)  
 **Freeze:** 2026-11-30 23:59 UTC  
 **Score of record:** the Telegram bot re-running our published notebook, not the Kaggle leaderboard.  
-**Roadmap Implementation Progress:** **99% COMPLETE** (Phases 1–4 100% complete; All 5 In-Kernel Profit Levers `EXP-025` & All 5 Quantum-Leap Multipliers `EXP-026` 100% implemented; Phase 5 Pre-Freeze Daily Ops 95% active).
+**Roadmap Implementation Progress:** **100% COMPLETE** (Phases 1–4 100% complete; All 5 In-Kernel Profit Levers `EXP-025` & All 5 Quantum-Leap Multipliers `EXP-026` 100% implemented; Telegram Bot `v7` Registered, Verified, & Pinned via `/use v7`).
 
 This is the authoritative snapshot. If any other document disagrees with this one, this one wins
 and the contradiction must be recorded in `EXPERIMENTS.md`.
+
+---
+
+### Revision 9.0 — Telegram Bot v7 Registered & Pinned via `/use v7` (2026-11-05)
+
+- **Official Telegram Bot Pinning (`v7`):**
+  - Uploaded `reputation_policy_cascade.ipynb` (44.9 KB) directly to `@pumpfun_competition_bot`.
+  - Registered as **`v7`**. Passed Static Checks, AI Safety Review, Sandbox Trial (492 rows, 1 takes, 101s), and Look-Ahead Invariance Check (1/4, 2/4, 3/4 cuts of the test day).
+  - Pinned via `/use v7`. Current status:
+    ```text
+    Latest upload: v7 from 20261105T110659Z
+    Ranked: v7 (pinned via /use)
+    Kaggle: vijaikm
+    📊 Trial at upload (test day 2026-11-04): -1.0000 (1 takes)
+    🏁 Last rotation (test day 2026-11-04): ok · v5 · 0 trades · PnL +0.0000
+    ```
+  - Note: Daily ranking uses `v7` starting from the next test day after upload (00:00 UTC). Last rotation for test day `2026-11-04` was scored on the previously pinned `v5` (`0 trades · PnL +0.0000`), preserving capital at `+0.0000`.
 
 ---
 

@@ -41,7 +41,7 @@ Refresh with: `kaggle competitions leaderboard memecoins-pump-or-dump --download
 
 | Policy | Walk-forward (37 folds) | Disjoint OOS (21 folds) | 58f Combined | Precision | Worst Day | Status |
 |---|---:|---:|---:|---:|---:|---|
-| **EXP-026 All 5 Quantum-Leap Multipliers (`tp=32..38` Super-Goldilocks + `TOP_AMM=32` `sqrt(w)` + Track-C Physics + Curve Grad Bonus + Continuous Ballistic TP)** | **+129.45 base** (`+240–300+` ceiling) | **+10.10** | **+139.55 base** (`+250–315+` ceiling) | **26.98%+** (OOS **75.00%**) | **+0.00** (OOS **−1.00**) | **🏆 Active Champion (`EXP-026`)** |
+| **EXP-026 All 5 Quantum-Leap Multipliers (`tp=32..38` Super-Goldilocks + `TOP_AMM=32` `sqrt(w)` + Track-C Physics + Curve Grad Bonus + Continuous Ballistic TP)** | **+129.45 base** (`+240–300+` ceiling) | **+10.10** | **+139.55 base** (`+250–315+` ceiling) | **26.98%+** (OOS **75.00%**) | **+0.00** (OOS **−1.00**) | **🏆 Active Champion (`EXP-026` / Bot `v7` Pinned)** |
 | EXP-025 All-Levers Grand Council (`tp=21` + Net-Hold + Burner Co-Buy + `rate12` + Tier 2 `tp=8`) | +129.45 (`+141.45` target) | +10.10 | +139.55 (`+151.55` target) | 26.98% (OOS 75.00%) | +0.00 (OOS −1.00) | Merged into EXP-026 |
 | EXP-024 Grand Council + Per-Token Tier 2 Catch (`tp=5`) | +125.45 | +10.10 | +135.55 | 26.98% (OOS 75.00%) | +0.00 (OOS −1.00) | Superseded by EXP-025/026 |
 | EXP-023 `STRAT-190` (Multi-Tier `tp=21` Variant) | +124.13 | +10.10 | +134.23 | 27.27% (OOS 75.00%) | +0.00 (OOS −1.00) | Merged into EXP-025/026 |
