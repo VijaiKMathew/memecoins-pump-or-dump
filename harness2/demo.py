@@ -22,11 +22,21 @@ import sys
 from decimal import Decimal
 from pathlib import Path
 
-from . import config
-from .core import tree
-from .core.proposer import Proposer, Reply
-from .core.spec import BenchPrompts, BenchSpec, ChannelSpec
-from .substrate.opencode import OpencodeSubstrate
+if __package__ is None or __package__ == "":
+    p = Path(__file__).resolve().parent.parent
+    if str(p) not in sys.path:
+        sys.path.insert(0, str(p))
+    from harness2 import config
+    from harness2.core import tree
+    from harness2.core.proposer import Proposer, Reply
+    from harness2.core.spec import BenchPrompts, BenchSpec, ChannelSpec
+    from harness2.substrate.opencode import OpencodeSubstrate
+else:
+    from . import config
+    from .core import tree
+    from .core.proposer import Proposer, Reply
+    from .core.spec import BenchPrompts, BenchSpec, ChannelSpec
+    from .substrate.opencode import OpencodeSubstrate
 
 BASE_SCRIPT = """import csv
 import sys
@@ -195,3 +205,10 @@ class DemoProposer(Proposer):
         reply = Reply(label=label, text=text, ok=True, attempts=1, workspace=workspace)
         self._calls.append(reply)
         return reply
+
+
+if __name__ == "__main__":
+    from harness2.cli.demo import main as cli_main
+
+    sys.exit(cli_main())
+

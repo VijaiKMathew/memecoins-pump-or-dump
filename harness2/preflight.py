@@ -81,7 +81,13 @@ def _check_bridge(adapter: BenchmarkAdapter, errors: list[str]) -> None:
     """Preflight checks for a profile-driven kaggle repo bridge bench."""
     profile_path = adapter.repo_root / "harness2" / "profiles" / f"{adapter.slug}.json"
     if not profile_path.is_file():
-        errors.append(f"{adapter.slug}: missing profile {profile_path}")
+        from .benchmarks.kaggle_bridge import PROFILES_DIR
+
+        pkg_profile = PROFILES_DIR / f"{adapter.slug}.json"
+        if pkg_profile.is_file():
+            profile_path = pkg_profile
+        else:
+            errors.append(f"{adapter.slug}: missing profile {profile_path}")
     champion_path = adapter.repo_root / "CHAMPION.json"
     if not champion_path.is_file():
         errors.append(f"{adapter.slug}: missing CHAMPION.json at {champion_path}")

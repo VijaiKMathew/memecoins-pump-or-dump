@@ -78,7 +78,7 @@ def make_adapter(
     if bench in bridge_benches():
         from ..benchmarks.kaggle_bridge import KaggleBridgeAdapter
 
-        adapter = KaggleBridgeAdapter(sub, subset=subset)
+        adapter = KaggleBridgeAdapter(sub, subset=subset, slug=bench)
         if isinstance(sub, AntigravitySubstrate) and sub._launcher is None:
             sub._launcher = adapter._local_launcher
         return adapter
