@@ -78,6 +78,116 @@ def test_reputation_policy_bundle_gate_and_step_up_are_batch_invariant():
     assert tp_gated[2] == 0.0   # curve dump (>0.25) -> skip
 
 
+def test_grand_council_and_tier2_adaptive_catch_quarter_cut_batch_invariance():
+    """Verify Grand Council multi-tier step-ups (tp in {5, 8, 11, 15, 20}) and F-08 quarter-cut invariance."""
+    cfg_council = ReputationPolicyConfig(
+        base_tp=5.0,
+        score_quantile=0.9975,
+        best_buyer_weight=0.22,
+        max_bundled_buys=2.0,
+        min_mkt_hit5_24h=0.04,
+        max_curve_exit_share=0.25,
+        exit_absorption_enabled=True,
+        min_a_sol=85.0,
+        min_late_buy_share=0.35,
+        step_up_tp=8.0,
+        step_up_quantile=0.9992,
+        min_step_up_sol=180.0,
+        step_up_max_curve_exit_share=0.20,
+        goldilocks_max_sol=550.0,
+        goldilocks_tp_low_obi=11.0,
+        goldilocks_tp_high_obi=20.0,
+        hawkes_breakout_tp=15.0,
+        adaptive_catch_enabled=True,
+    )
+    thr_base = 0.1844
+    thr_step = 0.2200
+
+    # Construct 4 tokens representing 1/4, 2/4, 3/4, and 4/4 cuts of a test day:
+    # Row 0: Tier 2 adaptive runner (score=0.1312 < thr_base, a_sol=216.4, bundle=5, exit=0.0, late=0.36)
+    # Row 1: Tier 1 Goldilocks + High Hawkes OBI runner (score=0.25 >= thr_step, a_sol=320, obi=0.62) -> tp=20.0
+    # Row 2: Tier 1 Simons Hawkes-Breadth breakout (score=0.19 >= thr_base, a_sol=140, obi=0.80, a_wallets=150, exit=0.02) -> tp=15.0
+    # Row 3: Tier 1 Exit-Absorbed whale runner (score=0.19 >= thr_base, a_sol=750, a_dd=0.98, exit=0.35) -> tp=5.0
+    df_full = pl.DataFrame({
+        "mint": ["m_tier2_q1", "m_goldilocks_q2", "m_hawkes_q3", "m_absorbed_q4"],
+        "rep_buyer_rate5": [0.10, 0.20, 0.15, 0.15],
+        "rep_best_buyer_rate5": [0.142, 0.25, 0.20, 0.20],
+        "bundled_buys_count": [5.0, 1.0, 1.0, 1.0],
+        "a_sol": [216.4, 320.0, 140.0, 750.0],
+        "a_dd": [0.95, 0.96, 0.95, 0.98],
+        "a_wallets": [60, 90, 150, 110],
+        "curve_inventory_exit_share": [0.0, 0.10, 0.02, 0.35],
+        "a_late_buy_share": [0.36, 0.48, 0.50, 0.42],
+        "hawkes_obi_60s": [0.30, 0.62, 0.80, 0.40],
+        "mkt_resolved_hit5_24h": [0.055, 0.055, 0.055, 0.055],
+    })
+    scores_full = compute_reputation_score(df_full, cfg=cfg_council)
+    tp_full = apply_reputation_policy(df_full, scores_full, thr_base, thr_step, cfg=cfg_council)
+    assert list(tp_full) == [5.0, 20.0, 15.0, 5.0]
+
+    # Verify Telegram bot 1/4, 2/4, 3/4, 4/4 partial-day cuts produce 100% identical tp for every prefix token
+    for k in (1, 2, 3, 4):
+        sub_df = df_full.head(k)
+        sub_scores = compute_reputation_score(sub_df, cfg=cfg_council)
+        tp_sub = apply_reputation_policy(sub_df, sub_scores, thr_base, thr_step, cfg=cfg_council)
+        assert np.array_equal(tp_full[:k], tp_sub), f"Batch invariance failed at cut {k}/4"
+
+
+def test_exp025_all_levers_goldilocks_tp21_rate12_and_tier2_step_up_invariance():
+    """Verify EXP-025 Levers 1, 4, and 5 (Goldilocks tp=21, rate12 bonus, Tier 2 tp=8 step-up) and quarter-cut invariance."""
+    cfg_exp025 = ReputationPolicyConfig(
+        base_tp=5.0,
+        score_quantile=0.9975,
+        best_buyer_weight=0.22,
+        rate12_bonus_weight=0.05,
+        max_bundled_buys=2.0,
+        min_mkt_hit5_24h=0.04,
+        max_curve_exit_share=0.25,
+        exit_absorption_enabled=True,
+        min_a_sol=85.0,
+        min_late_buy_share=0.35,
+        step_up_tp=8.0,
+        step_up_quantile=0.9992,
+        min_step_up_sol=180.0,
+        step_up_max_curve_exit_share=0.20,
+        goldilocks_max_sol=550.0,
+        goldilocks_tp_low_obi=11.0,
+        goldilocks_tp_high_obi=21.0,
+        hawkes_breakout_tp=15.0,
+        adaptive_catch_enabled=True,
+        adaptive_catch_step_up_tp=8.0,
+        adaptive_catch_step_up_min_obi=0.70,
+        adaptive_catch_step_up_min_wallets=120,
+        adaptive_catch_step_up_min_dd=0.95,
+    )
+    thr_base = 0.1900
+    thr_step = 0.2300
+
+    df_eval = pl.DataFrame({
+        "mint": ["m_tier2_base_tp5", "m_tier2_step_tp8", "m_goldilocks_tp21", "m_hawkes_tp15"],
+        "rep_buyer_rate5": [0.10, 0.10, 0.20, 0.15],
+        "rep_best_buyer_rate5": [0.142, 0.142, 0.25, 0.20],
+        "rep_buyer_rate12": [0.02, 0.04, 0.10, 0.05],
+        "bundled_buys_count": [5.0, 4.0, 1.0, 1.0],
+        "a_sol": [216.4, 310.0, 320.0, 140.0],
+        "a_dd": [0.94, 0.97, 0.96, 0.95],
+        "a_wallets": [60, 135, 90, 150],
+        "curve_inventory_exit_share": [0.0, 0.02, 0.10, 0.02],
+        "a_late_buy_share": [0.36, 0.45, 0.48, 0.50],
+        "hawkes_obi_60s": [0.30, 0.74, 0.62, 0.80],
+        "mkt_resolved_hit5_24h": [0.055, 0.055, 0.055, 0.055],
+    })
+    scores_eval = compute_reputation_score(df_eval, cfg=cfg_exp025)
+    tp_eval = apply_reputation_policy(df_eval, scores_eval, thr_base, thr_step, cfg=cfg_exp025)
+    assert list(tp_eval) == [5.0, 8.0, 21.0, 15.0]
+
+    for k in (1, 2, 3, 4):
+        sub_df = df_eval.head(k)
+        sub_scores = compute_reputation_score(sub_df, cfg=cfg_exp025)
+        tp_sub = apply_reputation_policy(sub_df, sub_scores, thr_base, thr_step, cfg=cfg_exp025)
+        assert np.array_equal(tp_eval[:k], tp_sub), f"EXP-025 batch invariance failed at cut {k}/4"
+
+
 def test_two_window_gate_rejects_sign_flip_and_accepts_dual_positive():
     rec_good = {
         "total": 26.56, "ex_best1": 9.60, "tp": 5.0, "prec": 23.6,
@@ -153,3 +263,86 @@ def test_ca_cfar_flag_uses_reference_cells_not_the_quantile():
     )
     assert plain > 1.0
     assert cfar < 1.0
+
+
+def test_exp026_quantum_leap_multipliers_and_quarter_cut_invariance():
+    """Verify EXP-026 All 5 Quantum-Leap Multipliers (Super-Goldilocks tp=32, Curve Grad Bonus, Continuous Ballistic TP, Track-C Physics) and F-08 quarter-cut invariance."""
+    cfg_exp026 = ReputationPolicyConfig(
+        base_tp=5.0,
+        score_quantile=0.9975,
+        best_buyer_weight=0.22,
+        rate12_bonus_weight=0.05,
+        curve_grad_bonus=0.015,
+        curve_grad_min_duration=60.0,
+        curve_grad_max_duration=300.0,
+        curve_grad_min_wallets=100,
+        curve_grad_max_top1_share=0.15,
+        max_bundled_buys=2.0,
+        min_mkt_hit5_24h=0.04,
+        max_curve_exit_share=0.25,
+        exit_absorption_enabled=True,
+        min_a_sol=85.0,
+        min_late_buy_share=0.35,
+        step_up_tp=8.0,
+        step_up_quantile=0.9992,
+        min_step_up_sol=180.0,
+        step_up_max_curve_exit_share=0.20,
+        goldilocks_max_sol=550.0,
+        goldilocks_tp_low_obi=11.0,
+        goldilocks_tp_high_obi=21.0,
+        goldilocks_continuous_max_tp=28.0,
+        super_goldilocks_quantile=0.9996,
+        super_goldilocks_min_sol=200.0,
+        super_goldilocks_max_sol=420.0,
+        super_goldilocks_min_obi=0.72,
+        super_goldilocks_min_wallets=110,
+        super_goldilocks_max_exit=0.05,
+        super_goldilocks_tp=32.0,
+        super_goldilocks_max_tp=38.0,
+        continuous_ballistic_enabled=True,
+        ballistic_kappa=1.35,
+        hawkes_breakout_tp=15.0,
+        adaptive_catch_enabled=True,
+        adaptive_catch_step_up_tp=8.0,
+        track_c_physics_enabled=True,
+        track_c_tp_base=8.0,
+        track_c_tp_high_obi=12.0,
+    )
+    thr_base = 0.1900
+    thr_step = 0.2300
+
+    df_eval = pl.DataFrame({
+        "mint": ["m_super_goldilocks_q1", "m_curve_grad_bonus_q2", "m_track_c_physics_q3", "m_cont_ballistic_q4"],
+        "rep_buyer_rate5": [0.22, 0.145, 0.00, 0.175],
+        "rep_best_buyer_rate5": [0.30, 0.15, 0.00, 0.25],
+        "rep_buyer_rate12": [0.15, 0.04, 0.00, 0.10],
+        "c_duration": [120.0, 150.0, 400.0, 500.0],
+        "c_wallets": [140, 125, 80, 90],
+        "c_top1_share": [0.08, 0.10, 0.20, 0.18],
+        "bundled_buys_count": [1.0, 1.0, 0.0, 1.0],
+        "a_sol": [290.0, 120.0, 280.0, 260.0],
+        "a_net_sol": [260.0, 60.0, 230.0, 240.0],
+        "pool_sol_60s": [90.0, 85.0, 95.0, 95.0],
+        "a_dd": [0.98, 0.94, 0.98, 0.96],
+        "a_wallets": [135, 75, 160, 100],
+        "a_top1": [0.07, 0.12, 0.05, 0.09],
+        "curve_inventory_exit_share": [0.02, 0.03, 0.01, 0.08],
+        "a_late_buy_share": [0.55, 0.42, 0.68, 0.50],
+        "hawkes_obi_60s": [0.80, 0.45, 0.88, 0.65],
+        "ballistic_arrival_ratio_5x": [1.80, 0.50, 0.95, 1.50],
+        "mkt_resolved_hit5_24h": [0.055, 0.055, 0.055, 0.055],
+    })
+    scores_eval = compute_reputation_score(df_eval, cfg=cfg_exp026)
+    assert scores_eval[1] >= thr_base
+
+    tp_eval = apply_reputation_policy(df_eval, scores_eval, thr_base, thr_step, cfg=cfg_exp026)
+    assert 32.0 <= tp_eval[0] <= 38.0
+    assert tp_eval[1] == 5.0
+    assert tp_eval[2] == 12.0
+    assert 21.0 <= tp_eval[3] <= 28.0
+
+    for k in (1, 2, 3, 4):
+        sub_df = df_eval.head(k)
+        sub_scores = compute_reputation_score(sub_df, cfg=cfg_exp026)
+        tp_sub = apply_reputation_policy(sub_df, sub_scores, thr_base, thr_step, cfg=cfg_exp026)
+        assert np.array_equal(tp_eval[:k], tp_sub), f"EXP-026 batch invariance failed at cut {k}/4"

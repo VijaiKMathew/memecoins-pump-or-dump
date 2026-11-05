@@ -164,6 +164,10 @@ Authoritative snapshot, ranked roadblocks and next steps: `docs/status/CURRENT_S
 - Never symlink the real `data/` directory into a git worktree (or any temp dir) and then run `git worktree remove --force`: the cleanup can destroy the shared data tree; use `QAGGLE_DATA_ROOT` instead.
 - A reputation feature whose `rep_known_share` is identically zero is a roster wiring bug (passing only a single day's roster instead of a cumulative trailing window), not a weak signal; always verify `rep_known_share > 0` before tuning shrinkage (`F-20`).
 - Never use `.shift(1)` over tie-heavy event streams (e.g., `ts_rel == 0.0` in `hawkes_whale_to_retail_excite`): tie order depends on frame layout and breaks future-deletion invariance (`F-21`). Use closed-form self-exclusion (`cum_sum() - own_term`) instead.
+- Rebuild `full_dataset_*.parquet` only after `build_rosters` completes for every day, and run the rebuild from a file (`uv run python tools/datasets/rebuild_research_frame.py -w 4`), never `python - <<'PY'`: `ProcessPoolExecutor` uses spawn on macOS and fails with `<stdin>`.
+- A CA-CFAR background-mean cut is a recall/trigger signal, not a base take threshold: replacing the 99.75th-percentile cut with it took 382 tokens at 18.1% precision and failed both the cold bar and the worst-day check.
+- Before merging a worktree branch into `main`, back up and stash any uncommitted `main` work (`git diff > patch && git stash push -- <files>`) because the merge can touch the same `policy.py`/test files; pop and re-run the full suite after merging.
+- The research competing-risks step-up is more conservative than the champion's goldilocks/mega-pool step-up: replacing the heuristic tiers cut 37f PnL from +120.13 to +35.13 at identical precision, so keep the heuristic tiers unless a calibrated rule clears the same convexity.
 
 ## What Worked
 
