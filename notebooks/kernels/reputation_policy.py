@@ -20,7 +20,13 @@ Policy (EXP-026 All 5 Quantum-Leap Multipliers + EXP-025 Levers 1–5 + EXP-024 
   4. Munger / Burry Exit-Absorption Veto (TradingAgents Bear Researcher):
      bundled_buys_count <= 2.0 AND (curve_inventory_exit_share <= 0.25 OR
      (curve_inventory_exit_share <= 0.40 AND a_sol >= 700.0 AND a_dd >= 0.97)).
-  5. Super-Goldilocks Ballistic Apex (Multiplier 1) + Continuous Ballistic GPD Scaling (Multiplier 5):
+  5. Luo WWW '26 Anti-Exhaustion Floor (Pillar 2 / EXP-027, DISABLED pending gate): MIN_A_DD_FLOOR
+     vetoes base/Tier-2 candidates with a first-60s drawdown a_dd < floor (e.g. 7xP2r... on
+     2026-11-04: 781 SOL / 213 buyers, a_dd = 0.53, missed -1.0). Walk-forward however showed
+     the 0.90 floor LOSES the disjoint-window +3.70 winner (a_dd < 0.80) -> total 10.10 -> 2.70,
+     while primary moves 131.33 -> 126.63. It fails the Two-Window promotion gate, so the floor
+     ships as an evidence-gated config knob (default off; engine: `min_a_dd=None`).
+  6. Super-Goldilocks Ballistic Apex (Multiplier 1) + Continuous Ballistic GPD Scaling (Multiplier 5):
      - Super-Goldilocks Apex (score >= 99.96th pct, 200 <= a_sol <= 420, OBI >= 0.72, a_wallets >= 110,
        bundled_buys_count <= 2.0, exit <= 0.05) -> tp = max(32.0, ballistic_tp_star) (clipped to 38.0).
      - Standard Goldilocks High-OBI (score >= 99.92th pct, 180 <= a_sol <= 550, OBI >= 0.55, exit <= 0.20)
@@ -29,11 +35,11 @@ Policy (EXP-026 All 5 Quantum-Leap Multipliers + EXP-025 Levers 1–5 + EXP-024 
      - Saturated mega-pool (a_sol > 550) -> tp = 8.0.
      - Simons Hawkes-Breadth Breakout (OBI >= 0.75, a_wallets >= 120, exit <= 0.05) -> tp = 15.0.
      - Else -> tp = 5.0.
-  6. Tier 2 Per-Token Adaptive Liquidity Catch & Step-Up (EXP-024 / EXP-025):
+  7. Tier 2 Per-Token Adaptive Liquidity Catch & Step-Up (EXP-024 / EXP-025):
      - Strictly per-token (`if m not in tp_map`, 100% F-08 quarter-cut invariant):
        score >= 0.125, a_sol >= 180.0, bundled_buys_count <= 5.0, curve_inventory_exit_share <= 0.05,
        and a_late_buy_share >= 0.35 -> tp = 8.0 on Goldilocks high-OBI else tp = 5.0.
-  7. Track-C Zero-Reputation Pure Ballistic Physics Catch (Multiplier 3):
+  8. Track-C Zero-Reputation Pure Ballistic Physics Catch (Multiplier 3):
      - Strictly per-token (`if m not in tp_map`, 100% F-08 quarter-cut invariant):
        captures grassroots viral runners with 100% fresh retail wallets when rec_r >= 0.05,
        bundled_buys_count <= 0.0, curve_inventory_exit_share <= 0.03, 200 <= a_sol <= 500,
@@ -80,6 +86,7 @@ HAWKES_BREAKOUT_MAX_EXIT = 0.05
 STEP_UP_QUANTILE = 0.9992
 MIN_STEP_UP_SOL = 180.0
 MIN_BASE_SOL = 85.0
+MIN_A_DD_FLOOR = None  # Pillar 2 knob; set 0.80-0.90 only after Two-Window gate evidence
 MAX_CURVE_EXIT_SHARE = 0.25
 ABSORPTION_MAX_EXIT_SHARE = 0.40
 ABSORPTION_MIN_SOL = 700.0
@@ -600,6 +607,7 @@ def main() -> None:
             & exit_abs_ok
             & (pl.col("a_late_buy_share") >= MIN_LATE_BUY_SHARE)
             & (pl.col("a_sol") >= MIN_BASE_SOL)
+            & ((pl.col("a_dd") >= MIN_A_DD_FLOOR) if MIN_A_DD_FLOOR is not None else True)  # Pillar 2 knob
         )
         for row in take.to_dicts():
             m = row["mint"]
@@ -647,6 +655,7 @@ def main() -> None:
             & (pl.col("bundled_buys_count") <= 5.0)
             & (pl.col("curve_inventory_exit_share") <= 0.05)
             & (pl.col("a_late_buy_share") >= MIN_LATE_BUY_SHARE)
+            & ((pl.col("a_dd") >= MIN_A_DD_FLOOR) if MIN_A_DD_FLOOR is not None else True)  # Pillar 2 knob
         )
         adapt_take = te.filter(adapt_cond)
         for row in adapt_take.to_dicts():
