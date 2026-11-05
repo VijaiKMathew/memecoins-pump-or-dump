@@ -473,3 +473,18 @@ the config is **not promotable**. Harness validation on 28d/3 seeds: bootstrap L
   - Batch Invariance (`F-08`): `test_exp026_quantum_leap_multipliers_and_quarter_cut_invariance` verifies 100% identical per-token `tp` decisions across 1/4, 2/4, 3/4, and 4/4 partial-day cuts.
 - verdict: **promoted to active champion (`EXP-026`)** in `CHAMPION.json`.
 - mechanism: Combines right-tail barrier expansion (`tp = 32..38` on sweet-spot Goldilocks pools), `sqrt(sol)` full-breadth participant scoring, fast-graduation curve bonuses, and constant-product ballistic arrival physics (`ballistic_arrival_ratio_5x >= 0.80`) to capture both smart-money and grassroots viral runners.
+
+## EXP-027 · 2026-11-05 · Top-10 Pillars Audit + Pillar 2 Luo WWW '26 Anti-Exhaustion Floor (`min_a_dd` knob — NOT promoted)
+- hypothesis: Committing the top-10 roadmap pillars — (P1) multi-tier convexity `tp = 15..38` score-threshold tiers, (P2) a global first-60s anti-exhaustion drawdown floor `a_dd >= 0.90` on base candidates (the 7xP2r... failure: 781 SOL / 213 buyers, `a_dd = 0.53`, miss -1.0), (P3) Track-C grassroots ballistic physics, (P4) Bot League pinning — will cut the worst-day bleed without losing winners.
+- change:
+  - Audit: P1 (Super-Goldilocks `tp = 32..38` + Goldilocks 21/11 + Hawkes `tp = 15`) and P3 (Track-C: 0 bundles, curve exit <= 0.03, wallets >= 140, late-buy >= 0.60, `tp = 8/12`) were ALREADY implemented and promoted in the EXP-026 champion kernel + `src/qaggle/policy.py`; the plan's "top-1 conviction token per day" wording was rejected as illegal per Rules section 4 (per-day rank caps) — score-threshold tiers are the legal equivalent.
+  - P2 implementation: added `min_a_dd: float | None = None` to `ReputationPolicyConfig` and applied it to base `sel` and the Tier-2 adaptive-catch track in `apply_reputation_policy` (`src/qaggle/policy.py`); kernel constants `MIN_A_DD_FLOOR = None` (disabled by default) with the floor wired to Tier 1 and Tier 2 filters (`notebooks/kernels/reputation_policy.py`, published `.ipynb` byte-parity verified).
+  - Tests: `tests/test_min_a_dd_floor.py` (6 tests: block-exhausted, floor in step-up tier, None-default parity, missing-column pass-through, batch invariance, adaptive-catch inheritance).
+- verification (walk-forward, deduped cached frame, primary 37f 2026-09-20..10-26 + truly disjoint 21f 2026-08-30..09-19):
+  - floor None: primary +131.33 (worst -7.00, 112 takes, 25.0% prec), disjoint +10.10 (4 takes, 3 hits, 75.0%).
+  - floor 0.80: primary **+133.53** (worst -6.00, 91 takes, 26.4% prec), disjoint +6.40 (**-3.70**: the 2026-09-02 +3.70 winner had `a_dd < 0.80`).
+  - floor 0.85: primary +131.43, disjoint +6.40.
+  - floor 0.90: primary +126.63 (-4.70), disjoint **+2.70 (-7.40)**.
+  - Verdict: the "preserves 100% of true runners" claim is FALSE on the disjoint window at every floor level; `dd = 0.80` improves primary worst day (-7 -> -6) but loses a disjoint winner, so NO floor value passes the Two-Window promotion gate today.
+- verdict: **not promoted**; `min_a_dd` ships as an evidence-gated config knob (default `None` = champion path byte-identical). Kernel runs `COMP_DATA=data/competition` smoke in 13s on the 2026-11-04 rotated day (492 rows, 0 takes, cold regime), `check_submission --data-dir` OK, `check_batch_invariance` PASS, 132 tests green.
+- mechanism: The anti-exhaustion floor is one more conjunctive veto option for the global-leap arms to explore jointly with regime and reputation breadth; promoting it standalone is currently negative-EV because winning deep-pool breakouts also crash mid-minute more often than assumed.
