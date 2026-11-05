@@ -168,6 +168,7 @@ Authoritative snapshot, ranked roadblocks and next steps: `docs/status/CURRENT_S
 - A CA-CFAR background-mean cut is a recall/trigger signal, not a base take threshold: replacing the 99.75th-percentile cut with it took 382 tokens at 18.1% precision and failed both the cold bar and the worst-day check.
 - Before merging a worktree branch into `main`, back up and stash any uncommitted `main` work (`git diff > patch && git stash push -- <files>`) because the merge can touch the same `policy.py`/test files; pop and re-run the full suite after merging.
 - The research competing-risks step-up is more conservative than the champion's goldilocks/mega-pool step-up: replacing the heuristic tiers cut 37f PnL from +120.13 to +35.13 at identical precision, so keep the heuristic tiers unless a calibrated rule clears the same convexity.
+- Any new conjunctive veto knob (e.g. Pillar 2's `min_a_dd` anti-exhaustion floor) must be swept on BOTH the 37f primary and the truly disjoint 21f window before shipping enabled in the kernel: floors of 0.80–0.90 all lost the disjoint 2026-09-02 +3.70 winner (`a_dd < 0.80`, total 10.10 -> 2.70–6.40), so the knob ships disabled (`None`) pending two-window-positive evidence (EXP-027 in `docs/status/EXPERIMENTS.md`).
 
 ## What Worked
 
@@ -196,3 +197,28 @@ To escape this local optimum and achieve **architectural leaps (>= +2.0 SOL CV d
    - Expands wallet scoring from top-8 buyers to all first-minute participants (`breadth_reputation_features`), applies 1-hop co-buy spectral reputation transfer (`propagate_burner_reputation` + PPMI `TruncatedSVD`), and adds confidence weighting (`rep_buyer_rate5 + 0.25 * rep_best_buyer_rate5 + 0.015 * rep_known_share`) to unmask rotating burner cabals.
 5. **Basin 5 — `ORTHOGONAL_CONSENSUS` (`playground-series-s6e10` Multi-Pillar Consensus + Miss-Recovery Critic + `SCRC-I`):**
    - Synthesizes distinct Pareto-optimal score pillars (`ParetoArchive.synthesize_consensus_expression`) with conditional miss-recovery regression ($\mathbb{E}[\max(\text{final}_x - 1.3, -1) \mid \text{miss}] > -0.75$) and 5-seed Selective Conformal Risk Control (`scrc_i_seed_gate`), ensuring no single pillar or single window carries the portfolio.
+
+## graphify
+
+This project has a knowledge graph at graphify-out/ with god nodes, community structure, and cross-file relationships.
+
+When the user types `/graphify`, use the installed graphify skill or instructions before doing anything else.
+
+Rules:
+- When graphify-out/graph.json exists, run `graphify query "<question>"` before your first grep, search or source-file read for a codebase question, and put this rule in every subagent prompt that explores code. Read raw files only for lines the graph or an earlier read already located. Use `graphify path "<A>" "<B>"` for relationships and `graphify explain "<concept>"` for focused concepts. These return a scoped subgraph, usually much smaller than GRAPH_REPORT.md or raw grep output.
+- Dirty graphify-out/ files are expected after hooks or incremental updates; dirty graph files are not a reason to skip graphify. Only skip graphify if the task is about stale or incorrect graph output, or the user explicitly says not to use it.
+- If graphify-out/wiki/index.md exists, use it for broad navigation instead of raw source browsing.
+- Read graphify-out/GRAPH_REPORT.md only for broad architecture review or when query/path/explain do not surface enough context.
+- After modifying code, run `graphify update .` to keep the graph current (AST-only, no API cost).
+- A committed graphify-out/graph.json is rewritten whole on every build, so a large diff to it in a pull request is expected. Do not flag it as churn or suggest skipping the graph rebuild or its hooks.
+
+## Harness²
+
+Recursive agent harnessing is vendored at `harness2/` (profile-driven bridge
+adapter from google-research/harness2). Use before relying on grep-heavy
+conversation-driven harness editing:
+
+- Preflight: `uv run python -m harness2.cli.check --bench memecoins-pump-or-dump --substrate ag`
+- Deterministic gate probe (writes result.json, score 0..1): `python3 scratch/harness2/memecoins-pump-or-dump/base/scripts/score.py <out>`
+- Profiles/tasks: `harness2/profiles/memecoins-pump-or-dump.json` (score_cmd, task briefs, leak_globs).
+- Framework/global updates: \~/.agents/bin/harness2-sync.sh runs daily (LaunchAgent); edits go through the golden branch in `../harness2-upstream` (branch `kaggle-release`), never in vendored copies. Skill: global `harness2` skill (~/.agents/skills/harness2).

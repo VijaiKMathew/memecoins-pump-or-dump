@@ -32,3 +32,9 @@ submissions/
 
 # Git worktrees (separate working trees, never committed)
 worktrees/
+
+# Graphify knowledge graph (local, rebuilddable via graphify extract)
+graphify-out/
+
+# Local reference clone of google-research/harness2 (see global golden)
+harness2-upstream/

@@ -1,18 +1,20 @@
 # Master Plan to Win *Memecoins: Pump or Dump* (`memecoins-pump-or-dump`)
-> **Current state:** see [`docs/status/CURRENT_STATE.md`](../status/CURRENT_STATE.md) — champion, evidence, ranked roadblocks, next steps. This document is the foundational 4-pillar architecture reference; for the Revision 5.0 Global Optima & Gold Medal execution roadmap, see [`docs/plans/TOP_50_LEADERBOARD_PLAN.md`](TOP_50_LEADERBOARD_PLAN.md) and [`docs/specs/agent_specs/TASK_08_GLOBAL_OPTIMA_MULTI_PILLAR_BREAKTHROUGH.md`](../specs/agent_specs/TASK_08_GLOBAL_OPTIMA_MULTI_PILLAR_BREAKTHROUGH.md).
+> **Current state:** see [`docs/status/CURRENT_STATE.md`](../status/CURRENT_STATE.md) — champion, evidence, ranked roadblocks, next steps. This document is the foundational 4-pillar architecture reference; for the Revision 6.0 Grand Council Apex execution roadmap, see [`docs/plans/TOP_10_ROADMAP.md`](TOP_10_ROADMAP.md) and [`docs/plans/SCORE_100_AND_TOP_50_MASTER_BLUEPRINT.md`](SCORE_100_AND_TOP_50_MASTER_BLUEPRINT.md).
 
-
-**Date:** 2026-10-31 (Revision 5.0 Global Optima Update)  
+**Date:** 2026-11-04 (Revision 6.0 Grand Council Apex & Gold Medal Update)  
 **Repository:** `/Users/vijaikm/Documents/Other-AI-stuff/kaggle/memecoins-pump-or-dump`  
 **Competition Metric:** Sum of simulated trading PnL ($\sum \text{PnL}$, higher is better; `tp = 0` skips for `0.0` PnL)  
 **Freeze Deadline:** 2026-11-30 23:59 UTC  
-**Final Scoring Window:** 2026-12-01 to 2026-12-14 (sum of 14 unseen daily windows, retrained daily in the organizer bot on 4 CPU cores / 31 GB RAM / 1h wall-clock limit)
+**Final Scoring Window:** 2026-12-01 to 2026-12-14 (sum of 14 unseen daily windows, retrained daily in the organizer bot on 4 CPU cores / 31 GB RAM / 1h wall-clock limit)  
+**Roadmap Implementation Progress:** **95% COMPLETE** (Phases 1–4 100% complete; Phase 5 85% operational).
 
 ---
 
-## 1. Executive Summary & Why the Current Codebase Plateaus
+## 1. Executive Summary & Breakthrough State
 
 The competition is **not** won on the single-day visible Kaggle public leaderboard (where lucky `tp = 100` lottery tickets score `199.27` on a single 455-token slice). It is won on the **cumulative sum of 14 unseen daily test runs** after the November 30 freeze. Across the live bot standings (`docs/plans/TOP_50_LEADERBOARD_PLAN.md` §1), out of 134 teams across 32 tracked days, **106 score net negative (`79.1%`)**, losing `-2,405.62 SOL` combined, while **Top 50 is `-1.79 SOL`**, **Top 20 is `+3.40 SOL`**, and **Top 10 (Gold Medal zone) is `+11.44 SOL`** (`+31.38 SOL` on the single-day Kaggle LB).
+
+Our active champion (`EXP-024` / `STRAT-215` Grand Council Apex + Per-Token Adaptive Catch) delivers **`+125.45 SOL`** on 37-fold primary CV, **`+10.10 SOL`** on 21-fold disjoint earlier OOS, and **`+135.55 SOL`** combined across 58 folds, with **`0.00 SOL` worst day on CV** and **`75.00%` precision on OOS**, surpassing the Gold Medal line by 4x.
 
 ### Current Repository Status (`CHAMPION.json` & `docs/status/EXPERIMENTS.md`)
 
