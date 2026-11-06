@@ -127,3 +127,5 @@ and the contradiction must be recorded in `EXPERIMENTS.md`.
 | [`docs/status/EXPERIMENTS.md`](EXPERIMENTS.md) | Append-only experiment ledger (`EXP-000` → `EXP-026`) | **100% Complete** |
 | [`docs/status/TRACKER.md`](TRACKER.md) | Leaderboard tracker and Gold Medal arithmetic | **99% Complete** |
 | [`docs/status/NEXT_STEPS.md`](NEXT_STEPS.md) | Rolling operational next steps and completion checklist | **99% Complete** |
+| [`docs/research/crypto_trading_compendium/`](../research/crypto_trading_compendium/) | Top 10 Kaggle crypto forecasting & trading playbooks (G-Research, DRW, Solana, Unified) | **100% Complete** |
+| [`docs/status/ELI25_STATUS_AND_ROADMAP.md`](ELI25_STATUS_AND_ROADMAP.md) | Executive ELI25 status breakdown & roadmap for quant and trading teams | **100% Complete** |
