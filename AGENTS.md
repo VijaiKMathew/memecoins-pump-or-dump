@@ -178,6 +178,8 @@ Authoritative snapshot, ranked roadblocks and next steps: `docs/status/CURRENT_S
 - The 87-feature GBDT is *worse* than that single feature in the tail (13.8% vs 16.0% at 5x): logloss blends do not optimise the extreme tail a selection policy lives in.
 - Read `ranking_history.csv` weekly: takes vs PnL is monotonically negative beyond ~10/day (1-2 takes -0.38, 21-40 takes -6.43, 40+ -20.7), and >79% of bot-league participants are net negative. Selectivity + zero-cost skipping on cold days is the structural foundation.
 - For a sandbox submit, download the just-finished kernel's own output with `kaggle kernels output <id> -p /tmp/kernel_out_vXX` and validate it with `check_submission.py` + `check_pitfalls.py` instead of submitting a stale local `submission.csv`; verify the log line `submission.csv: N rows, M bought` matches the rotated test day.
+- Never quote a multi-day walk-forward CV sum as the expected single-day leaderboard score: report per-day median, active-day fraction, and best-day share via `tools/eval/leaderboard_gap_audit.py`, because 72% of the `+129.45` CV came from one day and the live bot took 0 trades across 5 scored days (`docs/research/LEADERBOARD_GAP_ADVERSARIAL_AUDIT.md`).
+- A `0.00 SOL worst day` is not risk control until the active-day fraction is shown: zero-take days produce a flat day for free, so gate promotion evidence on `active_day_fraction >= 0.20` and `takes_per_active_day >= 1.0` (the champion's 21f disjoint OOS had only 4 takes across 21 days).
 
 ## Roadmap from Local Optima (`EXP-018`, +26.06) to Global Optima (Gold Medal Top 10: > +31.38 Kaggle / > +11.44 14d Bot League)
 
