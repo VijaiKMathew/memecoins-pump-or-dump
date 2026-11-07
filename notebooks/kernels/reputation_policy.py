@@ -648,11 +648,14 @@ def main() -> None:
                 tp_val = TP
             tp_map[m] = tp_val
 
-        # Tier 2 Per-Token Batch-Invariant Adaptive Liquidity Catch & Momentum Step-Up (EXP-024 / EXP-025):
+        # Tier 2 Per-Token Batch-Invariant Adaptive Liquidity Catch & Momentum Step-Up (EXP-024 / EXP-025 / Lever 2):
         adapt_cond = (
-            (pl.col("score") >= 0.125)
+            (
+                (pl.col("score") >= 0.125)
+                | ((pl.col("score") >= 0.100) & (pl.col("a_sol") >= 250.0) & (pl.col("a_late_buy_share") >= 0.60))
+            )
             & (pl.col("a_sol") >= 180.0)
-            & (pl.col("bundled_buys_count") <= 5.0)
+            & (pl.col("bundled_buys_count") <= 2.0)  # tightened from 5.0 to protect against Sybils
             & (pl.col("curve_inventory_exit_share") <= 0.05)
             & (pl.col("a_late_buy_share") >= MIN_LATE_BUY_SHARE)
             & ((pl.col("a_dd") >= MIN_A_DD_FLOOR) if MIN_A_DD_FLOOR is not None else True)  # Pillar 2 knob
@@ -676,17 +679,31 @@ def main() -> None:
                     tp_map[m] = TP
 
         # Multiplier 3: Track-C Zero-Reputation Pure Ballistic Physics Catch (100% per-token batch-invariant)
+        # Lever 3: Relaxed requirements for fast-graduating tokens with low curve insider concentration
         if rec_r >= TRACK_C_MIN_MKT_RATE:
+            clean_fast_grad = (
+                (pl.col("c_duration") >= 60.0)
+                & (pl.col("c_duration") <= 180.0)
+                & (pl.col("c_top1_share") <= 0.10)
+            )
+            track_c_wallets_ok = (
+                (clean_fast_grad & (pl.col("a_wallets") >= 110))
+                | (~clean_fast_grad & (pl.col("a_wallets") >= TRACK_C_MIN_WALLETS))
+            )
+            track_c_dd_ok = (
+                (clean_fast_grad & (pl.col("a_dd") >= 0.90))
+                | (~clean_fast_grad & (pl.col("a_dd") >= TRACK_C_MIN_DD))
+            )
             track_c_cond = (
                 (pl.col("bundled_buys_count") <= 0.0)
                 & (pl.col("curve_inventory_exit_share") <= TRACK_C_MAX_EXIT)
                 & (pl.col("a_sol") >= TRACK_C_MIN_SOL)
                 & (pl.col("a_sol") <= TRACK_C_MAX_SOL)
-                & (pl.col("a_wallets") >= TRACK_C_MIN_WALLETS)
+                & track_c_wallets_ok
                 & (pl.col("a_top1") <= TRACK_C_MAX_TOP1)
                 & (pl.col("a_late_buy_share") >= TRACK_C_MIN_LATE_BUY)
                 & (pl.col("hawkes_obi_60s") >= TRACK_C_MIN_OBI)
-                & (pl.col("a_dd") >= TRACK_C_MIN_DD)
+                & track_c_dd_ok
                 & (pl.col("ballistic_arrival_ratio_5x") >= TRACK_C_MIN_BALLISTIC_5X)
             )
             track_c_take = te.filter(track_c_cond)
@@ -695,8 +712,23 @@ def main() -> None:
                 if m not in tp_map:
                     obi = float(row["hawkes_obi_60s"] or 0.0)
                     tp_map[m] = TRACK_C_TP_HIGH if obi >= 0.85 else TRACK_C_TP_BASE
+    elif rec_r >= 0.03:
+        # Lever 1: High-conviction Super-Goldilocks bypass on borderline regimes (0.03 <= rec_r < 0.04)
+        borderline_cond = (
+            (pl.col("score") >= thr_super)
+            & (pl.col("bundled_buys_count") <= 0.0)
+            & (pl.col("curve_inventory_exit_share") <= 0.03)
+            & (pl.col("a_sol") >= 220.0)
+        )
+        borderline_take = te.filter(borderline_cond)
+        for row in borderline_take.to_dicts():
+            tp_map[row["mint"]] = TP  # defensive payoff tp=5.0
+        if len(tp_map) > 0:
+            print(f"Borderline regime ({rec_r:.3f} in [0.03, {min_mkt:.3f})): taken {len(tp_map)} Super-Goldilocks tokens at tp=5.0", flush=True)
+        else:
+            print(f"Borderline regime ({rec_r:.3f} in [0.03, {min_mkt:.3f})): no tokens qualified for Super-Goldilocks bypass.", flush=True)
     else:
-        print(f"Market regime inactive ({rec_r:.3f} < {min_mkt:.3f}); skipping all tokens.", flush=True)
+        print(f"Market regime inactive ({rec_r:.3f} < 0.030); skipping all tokens.", flush=True)
 
     step_cnt = sum(1 for v in tp_map.values() if v > TP)
     print(f"taking {len(tp_map)} of {te.height} test tokens (step_up > {TP:g}: {step_cnt})", flush=True)

@@ -89,6 +89,9 @@ class ReputationPolicyConfig:
     adaptive_catch_min_sol: float = 180.0
     adaptive_catch_max_bundles: float = 5.0
     adaptive_catch_max_exit: float = 0.05
+    adaptive_catch_deep_score: float = 0.100
+    adaptive_catch_deep_sol: float = 250.0
+    adaptive_catch_deep_late_buy: float = 0.60
     adaptive_catch_step_up_tp: float | None = None
     adaptive_catch_step_up_min_obi: float = 0.70
     adaptive_catch_step_up_min_wallets: int = 120
@@ -126,9 +129,18 @@ class ReputationPolicyConfig:
     track_c_min_obi: float = 0.78
     track_c_min_dd: float = 0.96
     track_c_min_ballistic_5x: float = 0.80
+    track_c_fast_grad_min_wallets: int = 110
+    track_c_fast_grad_min_dd: float = 0.90
+    track_c_fast_grad_min_dur: float = 60.0
+    track_c_fast_grad_max_dur: float = 180.0
+    track_c_fast_grad_max_top1: float = 0.10
     track_c_tp_base: float = 8.0
     track_c_tp_high: float = 12.0
     track_c_tp_high_obi: float = 12.0
+    # Lever 1: Borderline regime high-conviction Super-Goldilocks bypass (0.03 <= rec_r < min_mkt_hit5_24h)
+    borderline_regime_bypass_enabled: bool = False
+    borderline_min_mkt_rate: float = 0.03
+    borderline_bypass_tp: float = 5.0
     # Pillar 2 (Luo WWW '26 anti-exhaustion): global first-60s drawdown floor applied to
     # base candidates and the Tier-2 adaptive catch (0.90 vetoes false breakouts like the
     # 2026-11-04 7xP2r... failure at a_dd=0.53 while preserving all true deep runners).
@@ -405,7 +417,7 @@ def apply_reputation_policy(
         else:
             tp = np.where(step_mask, float(cfg.step_up_tp), tp)
 
-    # Per-token Batch-Invariant Tier 2 Adaptive Liquidity Catch (EXP-024 / F-08 compliant)
+    # Per-token Batch-Invariant Tier 2 Adaptive Liquidity Catch (EXP-024 / EXP-025 / Lever 2 / F-08 compliant)
     if cfg.adaptive_catch_enabled and np.isfinite(thr_base):
         adapt_bundle_ok = (
             (bundles <= float(cfg.adaptive_catch_max_bundles))
@@ -417,11 +429,18 @@ def apply_reputation_policy(
             if (cfg.min_late_buy_share > 0.0 and late_col is not None)
             else np.ones(n, dtype=bool)
         )
+        base_adapt_score_ok = scores >= float(cfg.adaptive_catch_min_score)
+        deep_adapt_score_ok = (
+            (scores >= float(cfg.adaptive_catch_deep_score))
+            & (amm_sol >= float(cfg.adaptive_catch_deep_sol))
+            & (late_sh >= float(cfg.adaptive_catch_deep_late_buy))
+        )
+        adapt_score_ok = base_adapt_score_ok | deep_adapt_score_ok
         adapt_mask = (
             (tp == 0.0)
             & mkt_active
             & np.isfinite(scores)
-            & (scores >= float(cfg.adaptive_catch_min_score))
+            & adapt_score_ok
             & (amm_sol >= float(cfg.adaptive_catch_min_sol))
             & adapt_bundle_ok
             & (exit_sh <= float(cfg.adaptive_catch_max_exit))
@@ -444,6 +463,7 @@ def apply_reputation_policy(
             tp = np.where(adapt_mask, float(cfg.base_tp), tp)
 
     # Multiplier 3: Track-C Zero-Reputation Pure Ballistic Physics Catch (100% per-token batch-invariant)
+    # Lever 3: Relaxed requirements for fast-graduating tokens with low curve insider concentration
     if cfg.track_c_physics_enabled and np.isfinite(thr_base):
         mkt_c_ok = mkt_active
         if mkt_col is not None:
@@ -460,6 +480,24 @@ def apply_reputation_policy(
             if "ballistic_arrival_ratio_5x" in eval_df.columns
             else np.ones(n, dtype=np.float64)
         )
+        c_dur = (
+            eval_df["c_duration"].cast(pl.Float64).fill_null(0.0).to_numpy()
+            if "c_duration" in eval_df.columns
+            else np.zeros(n, dtype=np.float64)
+        )
+        c_top1 = (
+            eval_df["c_top1_share"].cast(pl.Float64).fill_null(1.0).to_numpy()
+            if "c_top1_share" in eval_df.columns
+            else np.ones(n, dtype=np.float64)
+        )
+        clean_fast_grad = (
+            (c_dur >= float(cfg.track_c_fast_grad_min_dur))
+            & (c_dur <= float(cfg.track_c_fast_grad_max_dur))
+            & (c_top1 <= float(cfg.track_c_fast_grad_max_top1))
+        )
+        track_c_wallets_req = np.where(clean_fast_grad, int(cfg.track_c_fast_grad_min_wallets), int(cfg.track_c_min_wallets))
+        track_c_dd_req = np.where(clean_fast_grad, float(cfg.track_c_fast_grad_min_dd), float(cfg.track_c_min_dd))
+
         track_c_mask = (
             (tp == 0.0)
             & mkt_c_ok
@@ -467,15 +505,32 @@ def apply_reputation_policy(
             & (exit_sh <= float(cfg.track_c_max_exit))
             & (amm_sol >= float(cfg.track_c_min_sol))
             & (amm_sol <= float(cfg.track_c_max_sol))
-            & (a_wallets >= int(cfg.track_c_min_wallets))
+            & (a_wallets >= track_c_wallets_req)
             & (a_top1 <= float(cfg.track_c_max_top1))
             & (late_sh >= float(cfg.track_c_min_late_buy))
             & (obi >= float(cfg.track_c_min_obi))
-            & (a_dd >= float(cfg.track_c_min_dd))
+            & (a_dd >= track_c_dd_req)
             & (ballistic_5x >= float(cfg.track_c_min_ballistic_5x))
         )
         track_c_tp = np.where(obi >= 0.85, float(cfg.track_c_tp_high), float(cfg.track_c_tp_base))
         tp = np.where(track_c_mask, track_c_tp, tp)
+
+    # Lever 1: High-conviction Super-Goldilocks bypass on borderline regimes (0.03 <= rec_r < min_mkt_hit5_24h)
+    if cfg.borderline_regime_bypass_enabled and mkt_col is not None and thr_step_up is not None:
+        mkt_rate = eval_df[mkt_col].cast(pl.Float64).fill_null(0.05).to_numpy()
+        borderline_regime = (mkt_rate >= float(cfg.borderline_min_mkt_rate)) & (mkt_rate < float(cfg.min_mkt_hit5_24h or 0.04))
+        super_thr = float(thr_step_up) + float(cfg.super_goldilocks_min_score_offset)
+        clean_zero_bundle = (bundles <= 0.0) if bundles is not None else np.ones(n, dtype=bool)
+        borderline_mask = (
+            (tp == 0.0)
+            & borderline_regime
+            & np.isfinite(scores)
+            & (scores >= super_thr)
+            & clean_zero_bundle
+            & (exit_sh <= 0.03)
+            & (amm_sol >= 220.0)
+        )
+        tp = np.where(borderline_mask, float(cfg.borderline_bypass_tp), tp)
 
     return tp
 

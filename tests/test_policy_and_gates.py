@@ -346,3 +346,91 @@ def test_exp026_quantum_leap_multipliers_and_quarter_cut_invariance():
         sub_scores = compute_reputation_score(sub_df, cfg=cfg_exp026)
         tp_sub = apply_reputation_policy(sub_df, sub_scores, thr_base, thr_step, cfg=cfg_exp026)
         assert np.array_equal(tp_eval[:k], tp_sub), f"EXP-026 batch invariance failed at cut {k}/4"
+
+
+def test_next_submission_levers_1_2_3_quarter_cut_invariance():
+    """Verify Next Submission improvements (Lever 1 borderline bypass, Lever 2 deep-pool Tier 2 catch, Lever 3 clean pool Track-C relaxation)."""
+    cfg_next = ReputationPolicyConfig(
+        base_tp=5.0,
+        score_quantile=0.9975,
+        best_buyer_weight=0.22,
+        rate12_bonus_weight=0.05,
+        max_bundled_buys=2.0,
+        min_mkt_hit5_24h=0.04,
+        max_curve_exit_share=0.25,
+        exit_absorption_enabled=True,
+        min_a_sol=85.0,
+        min_late_buy_share=0.35,
+        step_up_tp=8.0,
+        step_up_quantile=0.9992,
+        min_step_up_sol=180.0,
+        super_goldilocks_tp=32.0,
+        super_goldilocks_quantile=0.9996,
+        super_goldilocks_min_score_offset=0.02,
+        super_goldilocks_min_sol=200.0,
+        super_goldilocks_max_sol=420.0,
+        super_goldilocks_min_obi=0.72,
+        super_goldilocks_min_wallets=110,
+        super_goldilocks_max_exit=0.05,
+        adaptive_catch_enabled=True,
+        adaptive_catch_min_score=0.125,
+        adaptive_catch_max_bundles=2.0,
+        adaptive_catch_deep_score=0.100,
+        adaptive_catch_deep_sol=250.0,
+        adaptive_catch_deep_late_buy=0.60,
+        track_c_physics_enabled=True,
+        track_c_min_mkt_rate=0.05,
+        track_c_min_wallets=140,
+        track_c_min_dd=0.96,
+        track_c_fast_grad_min_wallets=110,
+        track_c_fast_grad_min_dd=0.90,
+        track_c_fast_grad_min_dur=60.0,
+        track_c_fast_grad_max_dur=180.0,
+        track_c_fast_grad_max_top1=0.10,
+        borderline_regime_bypass_enabled=True,
+        borderline_min_mkt_rate=0.03,
+        borderline_bypass_tp=5.0,
+    )
+    thr_base = 0.1900
+    thr_step = 0.2300
+
+    df_eval = pl.DataFrame({
+        "mint": ["m_lever1_borderline", "m_lever2_deep_pool", "m_lever3_clean_track_c", "m_normal_skip"],
+        "rep_buyer_rate5": [0.22, 0.08, 0.00, 0.02],
+        "rep_best_buyer_rate5": [0.30, 0.10, 0.00, 0.02],
+        "rep_buyer_rate12": [0.10, 0.02, 0.00, 0.00],
+        "c_duration": [120.0, 300.0, 120.0, 500.0],
+        "c_wallets": [140, 80, 110, 60],
+        "c_top1_share": [0.05, 0.20, 0.08, 0.30],
+        "bundled_buys_count": [0.0, 1.0, 0.0, 4.0],
+        "a_sol": [260.0, 280.0, 240.0, 100.0],
+        "a_net_sol": [230.0, 220.0, 210.0, 50.0],
+        "pool_sol_60s": [90.0, 95.0, 95.0, 95.0],
+        "a_dd": [0.98, 0.96, 0.92, 0.85],
+        "a_wallets": [135, 90, 115, 40],
+        "a_top1": [0.06, 0.09, 0.06, 0.25],
+        "curve_inventory_exit_share": [0.02, 0.03, 0.02, 0.15],
+        "a_late_buy_share": [0.55, 0.65, 0.65, 0.20],
+        "hawkes_obi_60s": [0.80, 0.50, 0.88, 0.10],
+        "ballistic_arrival_ratio_5x": [1.50, 1.20, 1.10, 0.30],
+        "mkt_resolved_hit5_24h": [0.035, 0.055, 0.055, 0.055],
+    })
+    scores_eval = compute_reputation_score(df_eval, cfg=cfg_next)
+    tp_eval = apply_reputation_policy(df_eval, scores_eval, thr_base, thr_step, cfg=cfg_next)
+
+    # Row 0: Borderline regime 0.035 in [0.03, 0.04), Super-Goldilocks setup -> Lever 1 bypass tp=5.0
+    assert tp_eval[0] == 5.0
+    # Row 1: score ~0.103 (< 0.125), a_sol=280 >= 250, late=0.65 >= 0.60, bundle=1 <= 2 -> Lever 2 adaptive catch tp=5.0
+    assert tp_eval[1] == 5.0
+    # Row 2: zero reputation, clean fast-grad (dur=120, top1=0.08), wallets=115 >= 110, dd=0.92 >= 0.90 -> Lever 3 Track-C tp=12.0
+    assert tp_eval[2] == 12.0
+    # Row 3: normal skip -> tp=0.0
+    assert tp_eval[3] == 0.0
+
+    # Test F-08 Quarter-cut batch invariance
+    for k in (1, 2, 3, 4):
+        sub_df = df_eval.head(k)
+        sub_scores = compute_reputation_score(sub_df, cfg=cfg_next)
+        tp_sub = apply_reputation_policy(sub_df, sub_scores, thr_base, thr_step, cfg=cfg_next)
+        assert np.array_equal(tp_eval[:k], tp_sub), f"Next submission batch invariance failed at cut {k}/4"
+
