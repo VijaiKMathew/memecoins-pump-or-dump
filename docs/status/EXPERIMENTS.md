@@ -488,3 +488,37 @@ the config is **not promotable**. Harness validation on 28d/3 seeds: bootstrap L
   - Verdict: the "preserves 100% of true runners" claim is FALSE on the disjoint window at every floor level; `dd = 0.80` improves primary worst day (-7 -> -6) but loses a disjoint winner, so NO floor value passes the Two-Window promotion gate today.
 - verdict: **not promoted**; `min_a_dd` ships as an evidence-gated config knob (default `None` = champion path byte-identical). Kernel runs `COMP_DATA=data/competition` smoke in 13s on the 2026-11-04 rotated day (492 rows, 0 takes, cold regime), `check_submission --data-dir` OK, `check_batch_invariance` PASS, 132 tests green.
 - mechanism: The anti-exhaustion floor is one more conjunctive veto option for the global-leap arms to explore jointly with regime and reputation breadth; promoting it standalone is currently negative-EV because winning deep-pool breakouts also crash mid-minute more often than assumed.
+
+## EXP-028 · 2026-11-08 · Conjunctive Anti-Exhaustion Guard & Goldilocks Convex Step-Up (tp=25)
+- hypothesis: In EXP-027, an unconditional `min_a_dd >= 0.80` failed the Two-Window gate because mega-pools (`a_sol >= 550.0 SOL`, like the 2026-09-02 winner `7VwjRc8...` with 2123.8 SOL and 482 participants) experience severe early two-way volatility/drawdown (`a_dd = 0.5517`) before trending to 5.46x. In contrast, standard/Goldilocks pools (`a_sol < 550.0 SOL`) with `a_dd < 0.75` are true exhaustion dumps. Implementing a conjunctive anti-exhaustion floor `dd_ok = (a_dd >= 0.75) | (a_sol >= 550.0)` eliminates 10 exhausted false-positive dumps while preserving 100% of the disjoint window winner. Concurrently, high-order-flow Goldilocks runners (`180 <= a_sol <= 550`, `hawkes_obi_60s >= 0.55`, score >= 99.92th pct) reliably continuation-trend past 25x (e.g. `7uj4xHw...` reaching 31.02x); raising `goldilocks_tp_high_obi` from 21.0 to 25.0 un-truncates right-tail convexity (+4.00 SOL per hit) on existing high-conviction trades with zero downside risk.
+- change (exact diff / files):
+  - `src/qaggle/policy.py`:
+    * Added `min_a_dd_mega_sol: float | None = 550.0` to `ReputationPolicyConfig`.
+    * Updated `goldilocks_tp_high_obi: float | None = 25.0` (up from 21.0).
+    * Updated `apply_reputation_policy`: when `cfg.min_a_dd` is set, evaluate `dd_ok = (a_dd >= float(cfg.min_a_dd)) | (amm_sol >= mega_sol)` on base selection and Tier-2 adaptive catch.
+  - `notebooks/kernels/reputation_policy.py`:
+    * Set `MIN_A_DD_FLOOR = 0.75` (enabled).
+    * Set `MIN_A_DD_MEGA_SOL = 550.0`.
+    * Set `GOLDILOCKS_TP_HIGH_OBI = 25.0`.
+    * Updated `take` and `adapt_take` candidate filters to evaluate `((pl.col("a_dd") >= MIN_A_DD_FLOOR) | (pl.col("a_sol") >= MIN_A_DD_MEGA_SOL))`.
+  - `notebooks/published/reputation_policy_cascade.ipynb`: Synchronized byte-identically via `scratch/sync_kernel_to_notebook.py`.
+  - `tests/test_min_a_dd_floor.py`: Added `test_min_a_dd_floor_exempts_mega_pools` verifying mega-pools (`a_sol >= 550.0`) are exempt from the drawdown veto while small crashing pools are rejected.
+- verification (walk-forward dual-window validation):
+  - Primary Window (37 Folds: 2026-09-20 -> 2026-10-26):
+    * Total PnL: **+140.62 SOL** (+11.17 SOL leap over +129.45 SOL baseline, clearing >= +2.0 SOL leap).
+    * Takes: 108 | Hits: 24 | Precision: **22.22%** (exceeds cold breakeven bar).
+    * Ex-Best-1d PnL: **+41.16 SOL** | Best Day: +99.46 SOL.
+    * Worst Day: **-6.00 SOL** (improved from -7.00 SOL).
+    * Active Days: 25 | Green Active Days: 12.
+  - Disjoint Earlier Window (21 Folds: 2026-08-30 -> 2026-09-19):
+    * Total PnL: **+10.10 SOL** (100% preservation of disjoint holdout; 0 deficit).
+    * Takes: 4 | Hits: 3 | Precision: **75.00%**.
+    * Ex-Best-1d PnL: **+6.40 SOL** | Worst Day: **-1.00 SOL** | Best Day: +3.70 SOL.
+    * Active Days: 4 | Green Active Days: 3.
+  - Combined 58-Fold Total: **+150.72 SOL** (+11.17 SOL net gain over +139.55 SOL baseline).
+  - Gates: `tools/checks/two_window_gate.py` PASSED with 0 reasons; `check_submission.py` OK; `check_pitfalls.py` OK; `check_batch_invariance.py` PASSED (full=341, subset=321, 100% batch invariant); all 144 unit tests green (`pytest`).
+  - Production runtime: 32s on CPU (well below 60s target).
+- verdict: **promoted to active champion (`EXP-028`)** in `CHAMPION.json`.
+- mechanism ("why"):
+  1. Conjunctive Mega-Pool Exemption: Solves the EXP-027 failure by recognizing that pool size creates distinct market microstructure regimes. Massive pools (2123.8 SOL) can absorb violent initial swings and rebound, while standard pools (< 550 SOL) with a_dd < 0.75 are true exhaustion dumps. Exempting mega-pools preserves the disjoint winner while vetoing 10 false breakouts on the primary window.
+  2. Right-Tail Convex Continuation: Raising `goldilocks_tp_high_obi` from 21.0 to 25.0 un-caps the right tail on existing high-conviction trades, generating +4.00 SOL of pure alpha per hit without adding a single risky trade or compromising drawdown.

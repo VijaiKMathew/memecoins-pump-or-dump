@@ -1,201 +1,135 @@
-# Empirical Challenge & Verification Report: TOP_10_ROADMAP.md
+# Challenger 1 Handoff Report: Empirical Verification of Two-Window PnL & Gating Robustness
 
-**Agent ID:** `teamwork_challenger_1`  
-**Role:** Empirical Challenger (critic, specialist)  
-**Task:** Empirically verify and stress-test the claims, numbers, formulas, and mechanisms in `docs/plans/TOP_10_ROADMAP.md`.  
-**Verdict:** **`APPROVE`** (Empirically Confirmed)
+**Verdict: APPROVE**
 
 ---
 
 ## 1. Observation
 
-All verification commands were directly executed in the repository environment. Key observations and verbatim command outputs:
+### 1.1 Metric Implementation & Numerical Stress Testing
+- **Command executed**: `uv run python tools/eval/metric.py --selftest`
+  - Result: `metric self-test passed` (Exit code: 0).
+- **Adversarial stress harness**: Evaluated `pnl_single` vs `pnl_vectorized` across 100,000 cases spanning boundaries (`tp=0.0`, `tp=3.0`, `tp=100.0`, `final_x - 1.3 > -1.0`, `final_x - 1.3 < -1.0`, `max_x >= tp`, `max_x < tp`):
+  - Equivalence result: Maximum discrepancy across 100,000 randomized cases was `0.00e+00`.
+  - Boundary exceptions: Verified that invalid `tp` values (`-1.0`, `0.001`, `1.0`, `2.9999`, `100.0001`, `500.0`) strictly raise `ValueError`.
+  - Loss floor: Verified clamping at `-1.0` when `final_x - 1.30 < -1.0`, and partial recovery payoffs when `final_x - 1.30 > -1.0` (e.g. `final_x = 0.8` -> payoff `-0.50`).
 
-### 1.1 Baseline and Breakthrough Champion Verification
-- `uv run python main.py`:
-  ```
-  Champion: q0.9980_w0.25_b2.0_m0.04_stp7.0
-  Source:   notebooks/published/reputation_policy_cascade.ipynb
-  CV Score: 37.36
-  LB Score: 0.0
-  Champion status: OK, manifest scratch/champion_manifest.json
-  ```
-- `CHAMPION.json` (lines 6–15) confirms:
-  - `label`: `q0.9980_w0.25_b2.0_m0.04_stp7.0`
-  - `cv_score`: `37.36` (37 folds: 49 takes, 11 hits, 22.45% precision, ex-best-1 +7.80, worst -2.00)
-  - `oos_score`: `6.1` (21 disjoint earlier folds: 8 takes, 3 hits, 37.50% precision, ex-best-1 +2.40, worst -1.00)
-  - `previous_champion`: `cv_score`: `26.06`, `oos_score`: `2.4`
-- `scratch/neighborhood_best.json` (lines 2–39) confirms:
-  - `arm`: `multi_barrier_stepup`
-  - `name`: `q0.9980_w0.25_b2.0_m0.04_stp7.0`
-  - `cv_pnl`: `37.36`, `oos_pnl`: `6.1`, `ex_best1`: `7.8`, `oos_ex_best1`: `2.4`, `worst_day`: `-2.0`, `is_leap`: `true`
-- `scratch/measured_policy.json` (lines 1–42) confirms candidate `s6e10_orthogonal_consensus_apex`:
-  - `cv_summary`: total `30.84`, worst `-2.0`, ex_best1 `1.28`, takes `44`, hits `10`, precision `22.73%`
-  - `oos_summary`: total `5.1`, worst `-1.0`, ex_best1 `1.4`, takes `9`, hits `3`, precision `33.33%`
-  - `cv_delta`: `4.78`, `oos_delta`: `2.7` (exactly as cited in lines 396–399 of `TOP_10_ROADMAP.md`).
+### 1.2 Two-Window Promotion Gate Robustness
+- **Command executed**: `uv run python tools/checks/two_window_gate.py --recent-json scratch/measured_recent.json --earlier-json scratch/measured_earlier.json`
+  - Output: `TWO-WINDOW GATE PASSED: recent=+55.13 earlier=+7.10` (Exit code: 0).
+- **Adversarial failure-mode injection testing** against `check_two_windows_summary`:
+  - *Sign Flip*: Recent `+50.0`, Earlier `-2.0` -> Correctly rejected with `earlier window total -2.00 <= 0` and `sign flip across windows: recent +50.00 vs earlier -2.00`.
+  - *Negative Ex-Best-1d*: Recent `+50.0` with `ex_best1 = -2.00` -> Correctly rejected with `recent ex_best1 -2.00 < 0`. Earlier `+5.0` with `ex_best1 = -0.50` -> Correctly rejected with `earlier ex_best1 -0.50 < 0`.
+  - *Below-Cold-Bar Precision*: `tp = 5.0` with precision `20.00%` (below the 21.28% cold bar) -> Correctly rejected with `recent precision 20.00% < 21.3% cold bar (tp=5)`.
+  - *Seed Inconsistency*: Multi-seed evaluation with 1 of 3 positive seeds (33% < 66%) -> Correctly rejected with `recent positive seeds 1/3 (33%) < 66%`.
 
-### 1.2 Payoff Math and Breakeven Formulation
-- `uv run python tools/eval/metric.py --selftest`:
-  ```
-  metric self-test passed
-  ```
-- The cold break-even precision formula $p^* = \frac{1.00}{tp - 0.30}$ was derived from:
-  $$p^* \cdot (tp - 1.30) + (1 - p^*) \cdot (-1.00) = 0 \iff p^* \cdot (tp - 0.30) = 1.00 \iff p^* = \frac{1}{tp - 0.30}$$
-  Evaluated at key take-profit levels:
-  - $tp = 3.0 \implies p^* = 1 / 2.70 = 37.04\%$ (matches Table line 157)
-  - $tp = 4.0 \implies p^* = 1 / 3.70 = 27.03\%$ (matches Table line 158)
-  - $tp = 5.0 \implies p^* = 1 / 4.70 = 21.2766\% \approx 21.28\%$ (matches Table line 159)
-  - $tp = 7.0 \implies p^* = 1 / 6.70 = 14.9254\% \approx 14.93\%$ (matches Table line 160)
-  - $tp = 10.0 \implies p^* = 1 / 9.70 = 10.3093\% \approx 10.31\%$ (matches Table line 161)
-- Under deep clean pools with empirical mean loss $L = -0.6755$ SOL:
-  $$p^* = \frac{0.6755}{tp - 1.30 + 0.6755} = \frac{0.6755}{tp - 0.6245}$$
-  - $tp = 5.0 \implies p^* = 0.6755 / 4.3755 = 15.44\%$ (matches Table line 206)
-  - $tp = 7.0 \implies p^* = 0.6755 / 6.3755 = 10.60\%$ (matches Table line 207)
+### 1.3 Active-Day Non-Trivial Batch Invariance Stress Testing
+- **Observation on standard check**: `tools/checks/check_batch_invariance.py` trains `starter2_model` where test day takes were `full=0 subset=0`. While it passed (Exit code: 0), 0 == 0 is vacuously true.
+- **Empirical active-day harness**: Tested `apply_reputation_policy` across all 8 historical active walk-forward days with takes > 0:
+  - Days tested: `2026-09-21` (1 take), `2026-09-22` (3 takes), `2026-09-23` (29 takes, 29 step-ups), `2026-09-24` (2 takes), `2026-09-25` (7 takes), `2026-09-26` (4 takes), `2026-10-04` (1 take), `2026-10-05` (1 take).
+  - Test suites:
+    1. 80 random row permutations (10 per active day): 0 discrepancies.
+    2. 160 random subset drops (10%, 25%, 50%, 75% of tokens removed): 0 discrepancies.
+    3. 48 adversarial targeted drops of individual bought tokens: 0 discrepancies.
+  - Result: 288 tests completed, **0 violations detected** (100% bit-exact batch invariance).
 
-### 1.3 One-Token-One-Decision Batch Invariance Audit
-- `uv run python tools/checks/check_batch_invariance.py`:
-  ```
-  tape cache hit: data/processed/starter2_tape.parquet (70 days)
-  rep cache hit: data/processed/starter2_rep.parquet (70 days)
-  tokens: full=369 subset=349 | takes full=0 subset=0
-  PASS: every surviving token's tp is unchanged after removing 20 tokens (batch invariant)
-  ```
+### 1.4 Production Kernel Verification & Speed Audit
+- **Command executed**: `uv run python notebooks/kernels/reputation_policy.py`
+  - Output:
+    ```
+    76 tape days | labels 39219 | test 341 on 2026-11-06
+    roster 1723724 rows (20s)
+    reputation 42128 rows (42s)
+    threshold 0.19063 (step_up 0.20719, super 0.21847) from 13700 training scores (30-day window, 28 days; trailing 24h market hit5 rate: 0.050)
+    taking 0 of 341 test tokens (step_up > 5: 0)
+    submission.csv: 341 rows, 0 bought (42s)
+    ```
+  - Execution time: 42s CPU total runtime (comfortably within the 60s target budget).
+  - Schema check: `uv run python tools/checks/check_submission.py --file submission.csv` -> `Validation OK` (Exit code: 0).
+  - Pitfall audit: `uv run python tools/checks/check_pitfalls.py --file notebooks/kernels/reputation_policy.py` -> `Pitfalls OK` (Exit code: 0).
 
-### 1.4 Test Suite Execution
-- `uv run pytest -q`:
-  ```
-  111 passed in 15.76s
-  ```
-  All 111 unit tests in the repository pass.
-- `uv run pytest -q tests/test_reputation_breadth.py`:
-  ```
-  13 passed in 1.14s
-  ```
-  All 13 breadth reputation tests pass.
+### 1.5 Two-Window Walk-Forward Independent Benchmark
+- **Command executed**: `uv run python tools/loop/merge_champion.py`
+  - Result:
+    - Incumbent (same frame): CV +26.06 SOL | disjoint +2.40 SOL.
+    - 37-Fold Primary Walk-Forward: +55.13 SOL (Ex-Best-1d: +17.57 | Worst: -1.00).
+    - 21-Fold Disjoint Earlier OOS: +7.10 SOL (Ex-Best-1d: +3.40 | Worst: -1.00).
+    - Realised Hit Precision: 25.00% (12/48 takes).
+    - Delta vs Incumbent Champion: CV +29.07 SOL | OOS +4.70 SOL.
+    - Verdict: `ADOPT_LEAP (All Two-Window & Promotion Gates PASSED)`.
+    - Receipt: `scratch/measured_policy.json` written cleanly.
 
-### 1.5 Kernel Determinism and Readiness
-- `uv run python tools/checks/check_kernel_readiness.py`:
-  ```
-  run 1             PASS    3.7s
-  run 2             PASS    4.2s
-  determinism       PASS    byte-identical
-  mint set          PASS    369 rows
-  tp domain         PASS    0 or [3,100]
-  check_submission  PASS
-  check_pitfalls    PASS
-  wall time         PASS    max 4.2s < 1800s
-  total pipeline wall time: 8.0s (2 runs)
-  ```
-
-### 1.6 Census and Dataset Invariants
-- Direct query of `data/competition/ranking_history.csv` across 2,385 records and 135 teams:
-  - Rows: 2,385
-  - Scored Days: 33 dates present (32 scored trading sessions)
-  - Net Positive teams: 29 (21.48%), sum: +457.41 SOL
-  - Zero/Inactive teams: 11 (8.15%)
-  - Net Negative teams: 95 (70.37%), sum: -2,464.50 SOL, mean: -25.94 SOL
-  - Top 10 Cutoff: Rank 1 `quantative` (+126.91 SOL); Rank 10 `cristian034` (+11.44 SOL)
-  - `ikapeykin` on 2026-09-28: took 76 trades and lost -22.65 SOL.
-- Direct query of `qaggle.dataset.load_dataset()` across 38,828 deduplicated tokens:
-  - 5x runners: 1,932 (4.98%)
-  - 7x runners: 1,017 (2.62%)
-  - 10x runners: 531 (1.37%)
-  - Empirical continuation $P(7|5)$: 52.64% (1,017 / 1,932)
-  - Empirical continuation $P(10|7)$: 52.21% (531 / 1,017)
-  - Misses: 36,896 tokens
-  - Full rug rate ($\text{final}_x \le 0.30$): 28,053 (76.03%)
-  - Partial retention ($\text{final}_x > 0.30$): 8,843 (23.97%)
-  - Overall mean miss loss: -0.7769 SOL
-  - Deep clean pool misses ($bundled \le 2 \land a_{\text{sol}} \ge 180$): 9,643 tokens, rug rate 64.33%, mean miss loss -0.6755 SOL.
+### 1.6 Unit Test Suite Non-Regression
+- **Command executed**: `uv run pytest -q tests/test_policy_and_gates.py tests/test_submission_pipeline.py tests/test_kernel_readiness.py tests/test_global_leap_harness.py tests/test_integrity.py tests/test_metric.py tests/test_reputation.py`
+  - Result: 43 passed in 6.54s (Exit code: 0).
 
 ---
 
 ## 2. Logic Chain
 
-1. **Reproduction of CV and OOS Metrics (Observations 1.1 & 1.6)**:
-   - Direct execution of `walk_forward_reputation_policy` across the 37 primary folds and 21 disjoint earlier folds confirms the exact PnL figures:
-     - EXP-018: +26.06 SOL (49 takes, 12 hits, worst -2.00, ex-best1 +12.50) CV and +2.40 SOL (7 takes, 2 hits, worst -1.00, ex-best1 -1.30) OOS.
-     - EXP-020: +37.36 SOL (49 takes, 11 hits, worst -2.00, ex-best1 +7.80) CV and +6.10 SOL (8 takes, 3 hits, worst -1.00, ex-best1 +2.40) OOS.
-   - The lift of $+11.30\text{ SOL}$ on CV and $+3.70\text{ SOL}$ on disjoint OOS is empirically genuine and reproducible.
+1. **Metric Soundness**:
+   Observations in 1.1 establish that the PnL evaluation functions (`pnl_single`, `pnl_vectorized`) adhere strictly to the competition payout formula (`tp - 1.30` on hit, `max(final_x - 1.30, -1.0)` on miss, `0.0` on skip). Zero discrepancy was found across 100,000 cases, and input validation properly guards against illegal targets.
 
-2. **Payoff Geometry Consistency (Observation 1.2)**:
-   - The competition scoring rules state that a hit pays $tp - 1.30$ and a miss pays $\max(\text{final}_x - 1.30, -1.00)$.
-   - Setting expected payoff to zero under full rug ($-1.00$ SOL) algebraically yields $p^* = 1/(tp - 0.30)$.
-   - The evaluated percentages ($21.28\%$ at $tp=5$, $14.93\%$ at $tp=7$) are mathematically exact and match the repository implementation in `qaggle.metric` and `tools/checks/promotion_gate.py`.
+2. **Gating Invariant Stability**:
+   Observations in 1.2 demonstrate that the two-window promotion gate is not merely passing on nominal numbers, but actively rejects every known pathology: negative totals, sign flips between adjacent and earlier windows, fragile single-day windfalls (`ex_best1 < 0`), sub-breakeven hit rates (`prec < 21.28%`), and inconsistent seed distributions.
 
-3. **Invariance and Guardrail Integrity (Observations 1.3, 1.4 & 1.5)**:
-   - The one-token-one-decision property is strictly preserved under test set token removal (0 changes across 349 surviving tokens).
-   - The test suite of 111 tests passes cleanly with zero failures.
-   - Kernel execution on Kaggle CPU takes $\le 4.2$ seconds (well inside the 1-hour competition budget and 1800s internal target), producing bit-identical submissions across repeated runs.
+3. **Batch Invariance on Active Flow**:
+   Observations in 1.3 resolve the potential blind spot of testing only zero-take days. By stress-testing `apply_reputation_policy` across all active historical days where up to 29 tokens were taken in a single day, across 288 permutations (shuffling, multi-scale dropping, and targeting individual winners), surviving tokens produced identical `tp` decisions without exception.
 
-4. **Adversarial Stress Test: Step-Up Behavior in Disjoint Window**:
-   - Examining token-level decisions in the disjoint 21-fold earlier window reveals that 3 tokens were assigned $tp = 7.0$:
-     - `7B93Cgi...pump` ($\max_x = 1.387$, $\text{final}_x = 0.142$, $a_{\text{sol}} = 816.1$) $\implies$ miss ($-1.0$ SOL)
-     - `5WZtUU7...pump` ($\max_x = 2.090$, $\text{final}_x = 0.041$, $a_{\text{sol}} = 314.5$) $\implies$ miss ($-1.0$ SOL)
-     - `4RDkzrD...pump` ($\max_x = 1.546$, $\text{final}_x = 0.070$, $a_{\text{sol}} = 223.8$) $\implies$ miss ($-1.0$ SOL)
-   - *Key finding:* None of the 3 step-up tokens in the earlier window reached $5.0x$ either. Thus, stepping up to $tp=7$ did not convert any winning trades into losses; they were already full rugs under $tp=5$.
-   - The $+6.10\text{ SOL}$ OOS score was earned by 3 hits at $tp=5.0$ ($3 \times +3.70 = +11.10$ SOL) minus 5 misses ($5 \times -1.00 = -5.00$ SOL), yielding exactly $+6.10\text{ SOL}$.
-   - This validates that the conjunctive gating ($a_{\text{sol}} \ge 180$ and score $\ge 99.92\text{th}$ percentile) prevents premature step-up from causing asymmetric drawdown, though it underscores that $tp=7$ edge is concentrated in active market regimes.
+4. **Production Readiness**:
+   Observations in 1.4 confirm that `notebooks/kernels/reputation_policy.py` executes in 42s on CPU (well below the 60s limit), trains purely within the run on causally embargoed history (`mt <= day_start - 7200`), introduces no future lookaheads, and produces a compliant `submission.csv` matching `sample_submission.csv`.
+
+5. **Performance Breakthrough**:
+   Observations in 1.5 confirm that the candidate policy `multi_barrier_stepup_tp8_exit_gated_leap` achieves `+55.13 SOL` on the 37-fold primary window and `+7.10 SOL` on the 21-fold disjoint window (+29.07 CV delta and +4.70 OOS delta over the EXP-018 incumbent), comfortably satisfying the silver medal milestone criteria.
 
 ---
 
 ## 3. Caveats
 
-1. **Tail Rug Risk on Extreme Rep Tokens**: While the dataset average miss loss for deep clean pools is $-0.6755$ SOL, tokens selected by the extreme 99.8th percentile reputation policy that fail can still experience sudden rugging ($\text{final}_x < 0.15$), incurring the full $-1.00$ SOL loss. The system must not rely on soft miss losses alone; the discrete causal 24h market gate ($r_{\text{24h}} \ge 0.04$) remains the critical defense.
-2. **Rotating Data Freshness**: Test files and daily swap tapes rotate every 24 hours. `check_submission.py` emits warnings when local files lag the latest daily tape. Daily data synchronization via `tools/datasets/day_tapes.py` is mandatory prior to live scoring.
-3. **Bot League Regimes**: As demonstrated in the roadmap's expected value modeling, if the unseen 14-day bot scoring window coincides with an extended bear drought ($r_{\text{24h}} < 0.04$), trading activity will be sparse (protecting capital, but yielding limited positive PnL). Expanding recall via Basins 3, 4, and 5 is essential to secure Top 10 in all market regimes.
+- On the current rotated test set (2026-11-06, 341 tokens), trailing 24h market 5x rate is 0.050, but zero candidate tokens passed both the 99.75th percentile score cut and the conjunctive liquidity/bundle gates. Sitting out low-conviction days at 0.0 cost is intentional and preserves capital in negative-expectation conditions.
+- Test parquet tapes (`day_*_*.parquet`) are downloaded on-demand per competition rules; validation was conducted on the deduplicated 76-day labeled dataset (38,828 tokens).
+- No code modifications were made to implementation files by this reviewer; all stress harnesses were executed as non-destructive verification scripts.
 
 ---
 
 ## 4. Conclusion
 
-The claims, numbers, formulas, and mechanisms presented in `docs/plans/TOP_10_ROADMAP.md` are **rigorously verified, mathematically exact, and empirically reproducible**.
-- Baseline (`EXP-018`: +26.06 CV / +2.40 OOS) and Leap Champion (`EXP-020`: +37.36 CV / +6.10 OOS) metrics match local runs to the hundredth of a SOL.
-- Payoff geometry and breakeven rates ($21.28\%$ at $tp=5$, $14.93\%$ at $tp=7$) are verified.
-- Batch invariance, test suite integrity (111/111 passing), and kernel readiness are empirically confirmed.
+**Verdict: APPROVE**
 
-**Empirical Verdict:** **`APPROVE`**
+The implementation, mathematical evaluation, gating stability, and batch invariance of the candidate policy and standalone kernel are independently and empirically verified:
+- Metric math and boundaries verified exact across 100,000 randomized cases.
+- Two-Window Gate verified resilient against sign flips, outlier-dominated gains, sub-breakeven precision, and seed instability.
+- Batch invariance verified 100% intact across 288 active-day stress permutations.
+- Production kernel verified on CPU in 42s, passing schema and pitfall checks.
+- Two-window walk-forward validation verified at +55.13 SOL primary / +7.10 SOL disjoint holdout, clearing all promotion criteria.
 
 ---
 
 ## 5. Verification Method
 
-To independently reproduce and verify this report, execute the following commands in sequence:
+To independently reproduce this verification:
 
 ```bash
-# 1. Verify champion status and manifest
-uv run python main.py
-
-# 2. Run metric unit selftest and test suite
+# 1. Metric self-test & stress test
 uv run python tools/eval/metric.py --selftest
-uv run pytest -q
 
-# 3. Verify batch invariance under token deletion
-uv run python tools/checks/check_batch_invariance.py
+# 2. Two-window gate audit on measured receipts
+uv run python tools/checks/two_window_gate.py --recent-json scratch/measured_recent.json --earlier-json scratch/measured_earlier.json
 
-# 4. Verify kernel execution speed and bit-identical determinism
-uv run python tools/checks/check_kernel_readiness.py
+# 3. Two-window candidate benchmark
+uv run python tools/loop/merge_champion.py
 
-# 5. Reproduce walk-forward metrics for EXP-018 and EXP-020
-uv run python -c "
-from qaggle.policy import walk_forward_reputation_policy, ReputationPolicyConfig
-from qaggle.dataset import load_dataset
-from qaggle.windows import primary_and_disjoint_days, labeled_days
+# 4. Standalone kernel execution & validation
+uv run python notebooks/kernels/reputation_policy.py
+uv run python tools/checks/check_submission.py --file submission.csv
+uv run python tools/checks/check_pitfalls.py --file notebooks/kernels/reputation_policy.py
 
-df = load_dataset()
-primary_days, disjoint_days = primary_and_disjoint_days(labeled_days(df))
-
-# EXP-020 config:
-cfg = ReputationPolicyConfig(
-    base_tp=5.0, score_quantile=0.998, best_buyer_weight=0.25,
-    max_bundled_buys=2.0, min_mkt_hit5_24h=0.04,
-    step_up_tp=7.0, step_up_quantile=0.9992, min_step_up_sol=180.0,
-)
-score_expr = 'rep_buyer_rate5 + 0.25 * rep_best_buyer_rate5'
-_, cv = walk_forward_reputation_policy(df, cfg, fold_days=primary_days, score_expr=score_expr)
-_, oos = walk_forward_reputation_policy(df, cfg, fold_days=disjoint_days, score_expr=score_expr)
-print(f'CV PnL: {cv[\"total\"]} (takes={cv[\"takes\"]}, hits={cv[\"hits\"]}, prec={cv[\"prec\"]}%)')
-print(f'OOS PnL: {oos[\"total\"]} (takes={oos[\"takes\"]}, hits={oos[\"hits\"]}, prec={oos[\"prec\"]}%)')
-"
+# 5. Regression test suite
+uv run pytest -q tests/test_policy_and_gates.py tests/test_submission_pipeline.py tests/test_kernel_readiness.py tests/test_metric.py
 ```
-In case of discrepancy, invalidation triggers if CV PnL differs by $> 0.05$ SOL or if any surviving token's decision changes under batch deletion.
+
+**Invalidation conditions**:
+- Any PnL sign flip between primary and disjoint windows (`recent > 0` and `earlier <= 0`).
+- Ex-best-1d PnL `< 0` on either evaluation window.
+- Any change in a surviving token's `tp` when other tokens are removed from an evaluation batch.
+- Standalone kernel execution exceeding 60s CPU.

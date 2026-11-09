@@ -1,56 +1,53 @@
-# BRIEFING — 2026-11-01T03:26:00Z
+# BRIEFING — 2026-11-07T18:55:00Z
 
 ## Mission
-Empirically verify and stress-test the claims, numbers, and mechanisms in `docs/plans/TOP_10_ROADMAP.md`.
+Adversarially verify and stress-test two-window PnL calculations, gating stability, and batch invariance for candidate policy and submission pipeline.
 
 ## 🔒 My Identity
-- Archetype: empirical-challenger
+- Archetype: empirical_challenger
 - Roles: critic, specialist
 - Working directory: /Users/vijaikm/Documents/Other-AI-stuff/kaggle/memecoins-pump-or-dump/.agents/teamwork/teamwork_challenger_1
-- Original parent: 9bef1b7b-f35b-4c74-9e78-5abb2623335f
-- Milestone: top10-roadmap-verification
+- Original parent: d00c2c3b-7d7f-4a87-96c2-54405c46fd8a
+- Milestone: M1
 - Instance: 1 of 1
 
 ## 🔒 Key Constraints
-- Review-only — do NOT modify implementation code
-- Must run verification code directly (no trusting worker claims or logs)
-- Empirical verification of claims, payoff math, batch invariance, test suite
+- Review-only — do NOT modify implementation code (report findings/bugs, do not fix them directly)
+- Empirical verification mandatory — write and run real stress tests, harnesses, oracles
+- Rely only on reproducible evidence, not claims or pre-existing logs
+- Layout compliance: write only to own directory (.agents/teamwork/teamwork_challenger_1/)
 
 ## Current Parent
-- Conversation ID: 9bef1b7b-f35b-4c74-9e78-5abb2623335f
-- Updated: 2026-11-01T03:26:00Z
+- Conversation ID: d00c2c3b-7d7f-4a87-96c2-54405c46fd8a
+- Updated: 2026-11-07T18:55:00Z
 
 ## Review Scope
-- **Files to review**: docs/plans/TOP_10_ROADMAP.md, CHAMPION.json, scratch/neighborhood_best.json, tools/eval/metric.py, tools/checks/check_batch_invariance.py, tools/checks/check_kernel_readiness.py
-- **Interface contracts**: AGENTS.md, tasks/SYSTEM_CONTRACT.md
-- **Review criteria**: empirical correctness, stress testing, reproducibility, math exactness
+- **Files reviewed**: `tools/eval/metric.py`, `src/qaggle/metric.py`, `tools/checks/two_window_gate.py`, `tools/checks/check_batch_invariance.py`, `src/qaggle/policy.py`, `notebooks/kernels/reputation_policy.py`, `tools/loop/merge_champion.py`, `scratch/measured_recent.json`, `scratch/measured_earlier.json`, `scratch/measured_policy.json`, `submission.csv`, `scratch/submission_candidate.csv`
+- **Interface contracts**: `PROJECT.md`, `AGENTS.md`
+- **Review criteria**: PnL math correctness, boundary handling, non-trivial batch invariance when takes > 0, gate rejection of adversarial inputs, deterministic reproducibility
 
 ## Key Decisions Made
-- Confirmed EXP-020 walk-forward metrics (+37.36 SOL CV, +6.10 SOL OOS, 49 takes, 11 hits, -2.00 worst day, +7.80 ex-best-1).
-- Confirmed baseline EXP-018 metrics (+26.06 SOL CV, +2.40 SOL OOS, 49 takes, 12 hits, -2.00 worst day, +12.50 ex-best-1).
-- Confirmed payoff math $p^* = 1/(tp - 0.30)$ (21.28% at tp=5, 14.93% at tp=7) and metric selftest.
-- Confirmed batch invariance (369 vs 349 tokens: 100% invariant tp decisions).
-- Confirmed 111/111 unit tests passing in 15.76s.
-- Confirmed kernel readiness: 2 passes in 3.7s and 4.2s, byte-identical.
-- Discovered critical stress condition: in disjoint earlier window, all 3 step-up tokens ($tp=7$) were rugs (max_x < 2.1), so $tp=7$ had 0% precision in OOS, but survived because $tp=5$ hits carried $+11.10$ SOL and all 3 would have lost -1.0 SOL anyway. Strict gating ($a_{\text{sol}} \ge 180$, $\tau_{99.92\%}$, $r_{\text{24h}} \ge 0.04$) is mandatory.
+- Confirmed metric calculation correctness across 100,000 cases (vectorized vs scalar discrepancy = 0.00e+00).
+- Confirmed two-window gate robustness against all adversarial failure modes (sign flip, negative ex-best1, cold bar, seed inconsistency).
+- Addressed trivial zero-take testing in `check_batch_invariance.py` by constructing an active-day stress harness across all 8 historical active days (288 tests, 0 violations).
+- Verified standalone kernel execution time (42s CPU) and output validity against competition rules.
+- Verdict formulated: **APPROVE**.
 
 ## Artifact Index
-- DISPATCH.md — incoming dispatch records
-- progress.md — liveness heartbeat and subtask tracking
-- handoff.md — 5-component handoff report
+- `.agents/teamwork/teamwork_challenger_1/DISPATCH.md` — dispatch instructions
+- `.agents/teamwork/teamwork_challenger_1/BRIEFING.md` — persistent memory & state
+- `.agents/teamwork/teamwork_challenger_1/progress.md` — heartbeat and progress tracker
+- `.agents/teamwork/teamwork_challenger_1/handoff.md` — final handoff report
 
 ## Attack Surface
 - **Hypotheses tested**:
-  - H1: EXP-020 leap replication (+37.36 SOL CV / +6.10 SOL OOS) -> CONFIRMED.
-  - H2: Breakeven precision formula $p^* = 1/(tp - 0.30)$ -> CONFIRMED (21.28% at tp=5, 14.93% at tp=7).
-  - H3: Ranking history census (135 teams, 32 scored days, 70.37% bleeding) -> CONFIRMED.
-  - H4: Batch invariance under row deletion -> CONFIRMED.
-  - H5: Unit test suite green -> CONFIRMED (111 tests passing).
+  - H1: Metric function might fail on boundary inputs (`tp=3.0`, `tp=100.0`, `final_x - 1.3 > -1.0`, `final_x - 1.3 < -1.0`) or show vectorized discrepancy. (Falsified: 100% exact match).
+  - H2: Two-window gate might silently allow sign flips, negative ex-best-day, or sub-breakeven precision. (Falsified: strictly rejects all failure modes).
+  - H3: Batch invariance might fail when tested on active days with takes > 0 under shuffling or token deletion. (Falsified: 288 tests yielded 0 violations).
 - **Vulnerabilities found**:
-  - Step-up tp=7 did not generate any hits in the disjoint earlier window (0/3 hits), but did not increase drawdown because all 3 were complete rugs that would have missed at tp=5 anyway.
-  - Mean miss loss across entire token population is -0.7769 SOL (-0.6755 in deep clean pools), but taken trades in the extreme reputation tail can still hit full rug floor (-1.00 SOL).
+  - Existing `check_batch_invariance.py` evaluated the deprecated `starter2_model` where `takes full=0 subset=0`, masking any potential batch dependence on non-trivial active days. Empirical stress harness on `apply_reputation_policy` resolved this by testing 288 non-trivial active day permutations.
 - **Untested angles**:
-  - Real-time execution during live 14-day bot evaluation (2026-12-01 to 2026-12-14).
+  - Extreme multi-gigabyte tape parquet streaming under low RAM conditions (out of scope for M1 policy verification).
 
 ## Loaded Skills
-- None
+- None specified

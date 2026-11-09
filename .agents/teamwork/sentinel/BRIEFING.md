@@ -1,25 +1,26 @@
-# BRIEFING — 2026-11-01T03:33:00Z
+# BRIEFING — 2026-11-08T13:00:00Z
 
 ## Mission
-Analyze competitive landscape and current gaps for Memecoins Pump or Dump, coordinate execution to produce authoritative roadmap saved to `docs/plans/TOP_10_ROADMAP.md` to achieve a Top 10 finish (> +31.38 SOL Kaggle / > +11.44 SOL on the 14-day bot league), and conduct independent post-victory audit.
+Orchestrating iterative candidate implementation and evaluation to improve walk-forward validation PnL.
 
 ## 🔒 My Identity
 - Archetype: sentinel
-- Working directory: /Users/vijaikm/Documents/Other-AI-stuff/kaggle/memecoins-pump-or-dump/.agents/teamwork/sentinel/
-- Orchestrator: 9bef1b7b-f35b-4c74-9e78-5abb2623335f (completed & cleaned up)
-- Victory Auditor: 2dbcec5e-70c4-480d-baf7-466e5128413d (completed & cleaned up)
+- Working directory: /Users/vijaikm/Documents/Other-AI-stuff/kaggle/memecoins-pump-or-dump/.agents/teamwork/sentinel
+- Orchestrator: 141f62f1-9fa7-4c18-bb4f-71b688401c58
+- Victory Auditor: fd58be67-b402-497e-a8c1-40c6bc5c0301
 
 ## 🔒 Key Constraints
 - No technical decisions — relay only
 - Victory Audit is MANDATORY before reporting completion
-- R1: Competitive Benchmark and Gap Analysis against Top 10 thresholds (> +31.38 SOL Kaggle / > +11.44 SOL on the 14-day bot league)
-- R2: Comprehensive 5-Basin Breakthrough Roadmap saved to docs/plans/TOP_10_ROADMAP.md
-- R3: Quantitative Promotion Gates and Competition Guardrails (pure CPU execution, no internet, zero leakage, one-token-one-decision)
+- Route: General (teamwork_orchestrator)
+- Must maintain experiment log with hypotheses, configs, and metrics
+- Any promoted champion must achieve verified positive walk-forward score improvement over baseline
+- Verification and promotion gates mandatory: check_submission.py, check_pitfalls.py, check_batch_invariance.py, two_window_gate.py
 
 ## User Context
-- **Last user request**: Approved task prompt for TOP_10_ROADMAP.md across 5 orthogonal basins.
+- **Last user request**: Approved task prompt received and routed to teamwork_orchestrator
 - **Pending clarifications**: none
-- **Delivered results**: Top 10 Roadmap delivered and independently confirmed.
+- **Delivered results**: Iteration complete. Independent victory audit passed with VICTORY CONFIRMED. Full goal execution report saved.
 
 ## Project Status
 - **Phase**: complete
@@ -30,7 +31,6 @@ Analyze competitive landscape and current gaps for Memecoins Pump or Dump, coord
 - **Retry count**: 0
 
 ## Artifact Index
-- `.agents/teamwork/ORIGINAL_REQUEST.md` — Authoritative record of approved request
-- `docs/plans/TOP_10_ROADMAP.md` — Production Top 10 Execution Roadmap
-- `.agents/teamwork/sentinel/handoff.md` — Sentinel completion handoff
-- `reports/goals/2026-11-01_top-10-leaderboard-roadmap.md` — Final goal execution report
+- /Users/vijaikm/Documents/Other-AI-stuff/kaggle/memecoins-pump-or-dump/.agents/teamwork/ORIGINAL_REQUEST.md — Authoritative record of user request
+- /Users/vijaikm/Documents/Other-AI-stuff/kaggle/memecoins-pump-or-dump/reports/goals/2026-11-08_walk-forward-pnl-improvement-exp028.md — Full final goal execution report
+- /Users/vijaikm/Documents/Other-AI-stuff/kaggle/memecoins-pump-or-dump/.agents/teamwork/sentinel/handoff.md — Sentinel handoff report

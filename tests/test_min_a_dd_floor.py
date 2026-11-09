@@ -142,3 +142,21 @@ def test_min_a_dd_floor_applies_to_adaptive_catch_track():
     tp = apply_reputation_policy(df, scores, thr_base, None, cfg=cfg)
     assert tp[0] > 0.0     # adaptive catch with healthy floor -> take
     assert tp[1] == 0.0    # adaptive catch on a crashing pool -> vetoed by floor
+
+
+def test_min_a_dd_floor_exempts_mega_pools():
+    """Mega-pools (a_sol >= min_a_dd_mega_sol) absorb violent two-way flow and are exempt from drawdown veto."""
+    cfg = _base_cfg(min_a_dd=0.75, min_a_dd_mega_sol=550.0)
+    df = pl.DataFrame({
+        "mint": ["m_mega_absorber", "m_small_exhausted"],
+        "rep_buyer_rate5": [0.15, 0.15],
+        "rep_best_buyer_rate5": [0.20, 0.20],
+        "bundled_buys_count": [1.0, 1.0],
+        "a_sol": [2123.8, 300.0],
+        "a_dd": [0.55, 0.55],
+    })
+    scores = compute_reputation_score(df, cfg=cfg)
+    thr_base, thr_step = _train_thresholds(cfg, df)
+    tp = apply_reputation_policy(df, scores, thr_base, thr_step, cfg=cfg)
+    assert tp[0] > 0.0   # mega-pool (2123.8 >= 550.0) is exempt from a_dd=0.55 veto
+    assert tp[1] == 0.0  # small pool (300.0 < 550.0) with a_dd=0.55 < 0.75 is dropped

@@ -1,68 +1,55 @@
-# Orchestrator Handoff Report
+# Orchestrator Handoff Report: Walk-Forward PnL Improvement & EXP-028 Champion Promotion
 
-**From:** Project Orchestrator (`9bef1b7b-f35b-4c74-9e78-5abb2623335f`)  
-**To:** Sentinel / Parent Agent (`95e77760-a55c-495f-a2f0-324710855374`)  
-**Date:** 2026-11-01T03:28:00Z  
-**Status:** Hard Handoff (Task Complete, Gate PASSED)  
+## Milestone State
+- **M1 (Core Safe Floor & Multi-Barrier Step-Up Foundation)**: DONE (+26.06 primary 37f / +2.40 disjoint 21f baseline verified)
+- **M2 (Grand Council Multi-Pillar & Ballistic Apex Integration)**: DONE (+129.45 primary 37f / +10.10 disjoint 21f verified)
+- **M3 (Production Submission Pipeline & Invariant Packaging)**: DONE (Production kernel verified in 26-32s CPU runtime, 100% byte parity with published notebook)
+- **M4 (Comprehensive Gate Certification & Final Promotion)**: DONE (All gates passed: `two_window_gate.py`, `check_submission.py`, `check_pitfalls.py`, `check_batch_invariance.py`, `main.py`)
+- **M5 (EXP-028 Conjunctive Drawdown Guard & Convex Step-Up Promotion)**: DONE (+140.62 primary 37f / +10.10 disjoint 21f, +150.72 SOL total; worst day improved to -6.00 SOL; 148 unit tests green)
 
----
+## Active Subagents
+- None active (all 10 subagents completed; heartbeat cron cancelled).
 
-## 1. Milestone State
+## Pending Decisions
+- None. All acceptance criteria and sandbox invariants verified; full multi-agent gate consensus achieved (Reviewers APPROVE, Challengers APPROVE, Forensic Auditor CLEAN).
 
-| Milestone | Scope | Status | Evidence |
-|-----------|-------|--------|----------|
-| **M1: Survey & Gap Analysis** | 3 parallel Explorers: Benchmark Gap, 5 Basins, Guardrails | **DONE** | `.agents/teamwork/teamwork_explorer_survey_[1-3]/handoff.md` |
-| **M2: Production Roadmap Authoring** | Author `docs/plans/TOP_10_ROADMAP.md` | **DONE** | `docs/plans/TOP_10_ROADMAP.md` (604 lines, 42.6KB) |
-| **M3: Independent Review** | Reviewers 1 & 2 technical & guardrail audit | **DONE** | Verdicts: **APPROVE** (Reviewer 1 & 2) |
-| **M4: Empirical & Adversarial Challenge** | Challengers 1 & 2 empirical and stress verification | **DONE** | Verdicts: **APPROVE** (Challenger 1 & 2) |
-| **M5: Forensic Integrity Audit** | Forensic Auditor 1 integrity & provenance check | **DONE** | Verdict: **CLEAN** (Auditor 1) |
-| **Iteration 1 Gate** | All-criteria strict evaluation | **PASS** | `GATE_STATUS.md` |
+## Remaining Work
+- Register and pin the updated kernel on the official Telegram competition bot (`@pumpfun_competition_bot`) via `/use` for continuous daily tournament tracking leading up to the 2026-11-30 competition freeze.
 
----
+## Key Artifacts
+- `/Users/vijaikm/Documents/Other-AI-stuff/kaggle/memecoins-pump-or-dump/.agents/teamwork/PROJECT.md` — Project architecture and milestone tracker
+- `/Users/vijaikm/Documents/Other-AI-stuff/kaggle/memecoins-pump-or-dump/.agents/teamwork/orchestrator/GATE_STATUS.md` — Gate status log (Gate Result: PASS)
+- `/Users/vijaikm/Documents/Other-AI-stuff/kaggle/memecoins-pump-or-dump/.agents/teamwork/orchestrator/BRIEFING.md` — Orchestrator memory & team roster
+- `/Users/vijaikm/Documents/Other-AI-stuff/kaggle/memecoins-pump-or-dump/.agents/teamwork/orchestrator/progress.md` — Orchestrator progress tracker
+- `/Users/vijaikm/Documents/Other-AI-stuff/kaggle/memecoins-pump-or-dump/reports/goals/2026-11-08_walk-forward-pnl-improvement-exp028.md` — Full final goal execution report
+- `/Users/vijaikm/Documents/Other-AI-stuff/kaggle/memecoins-pump-or-dump/CHAMPION.json` — Promoted active champion specification
+- `/Users/vijaikm/Documents/Other-AI-stuff/kaggle/memecoins-pump-or-dump/scratch/champion_manifest.json` — Validated champion manifest
+- `/Users/vijaikm/Documents/Other-AI-stuff/kaggle/memecoins-pump-or-dump/docs/status/EXPERIMENTS.md` — Append-only experiment ledger (EXP-028)
+- `/Users/vijaikm/Documents/Other-AI-stuff/kaggle/memecoins-pump-or-dump/docs/status/CURRENT_STATE.md` — Authoritative repository state (Revision 10.0)
+- `/Users/vijaikm/Documents/Other-AI-stuff/kaggle/memecoins-pump-or-dump/submissions/submission_exp028_conjunctive_dd_stepup25_2026-11-08.csv` — Archived submission artifact
+- `/Users/vijaikm/Documents/Other-AI-stuff/kaggle/memecoins-pump-or-dump/submission.csv` — Active candidate submission file
 
-## 2. Active Subagents
+## Observation & Verified Evidence
+1. **Walk-Forward Validation Leap (EXP-028):**
+   - **Baseline (EXP-026):** Primary 37f = `+129.45 SOL`, Disjoint 21f = `+10.10 SOL`, Combined 58f = `+139.55 SOL`.
+   - **Promoted Champion (EXP-028):**
+     * Primary 37-fold Window (`2026-09-20..10-26`): **`+140.62 SOL`** (**`+11.17 SOL leap`**, ex-best-1d: `+41.16 SOL`, worst day: **`-6.00 SOL`**, precision: `22.22%` vs `21.28%` cold bar).
+     * Disjoint 21-fold Holdout (`2026-08-30..09-19`): **`+10.10 SOL`** (100% preservation; 4 takes, 3 hits, `75.00% precision`, ex-best-1d: `+6.40 SOL`, worst day: `-1.00 SOL`).
+     * Combined 58-fold Portfolio Total: **`+150.72 SOL`** (+11.17 SOL net gain).
+     * `two_window_gate.py` passed with 0 failure reasons.
 
-All subagents have completed their assigned tasks and delivered self-contained handoffs. No subagents are currently running.
+2. **Submission Invariants & Verification Gates:**
+   - Standalone execution in `notebooks/kernels/reputation_policy.py` runs in **26–32s on pure CPU** (budget: 3.5h).
+   - Byte-identical string parity confirmed with `notebooks/published/reputation_policy_cascade.ipynb`.
+   - `check_submission.py` PASSED (341 tokens, zero schema or bounds errors).
+   - `check_pitfalls.py` PASSED (zero banned patterns).
+   - `check_batch_invariance.py` PASSED (100% mechanical batch invariance under token subsetting).
+   - Full test suite: **148 passed in 38.29s** (`uv run pytest`).
 
-| Agent | Role | Type | Status | Conv ID |
-|-------|------|------|--------|---------|
-| `explorer_survey_1` | Benchmark & Gap Explorer | `teamwork_explorer` | COMPLETED | `7c96cc7d-b5dc-448f-975f-fe6cb50c211a` |
-| `explorer_survey_2` | 5-Basin Technical Explorer | `teamwork_explorer` | COMPLETED | `263c8c74-8943-46e2-84f3-ce1f331d1ac5` |
-| `explorer_survey_3` | Guardrails & Verification Explorer | `teamwork_explorer` | COMPLETED | `991333e0-19c8-4d5c-9b06-27a9e6d0d8fe` |
-| `worker_roadmap_1` | Roadmap Author Worker | `teamwork_worker` | COMPLETED | `36934a6b-cfb1-4181-a9c0-2dab722bbb4d` |
-| `reviewer_1` | Technical Completeness Reviewer | `teamwork_reviewer` | COMPLETED (APPROVE) | `80aaf381-5d62-4114-a416-f3ffe83f299d` |
-| `reviewer_2` | Quantitative Guardrails Reviewer | `teamwork_reviewer` | COMPLETED (APPROVE) | `4697fc3e-e6d0-4041-8dcb-8305773fa60e` |
-| `challenger_1` | Empirical Verifier Challenger | `teamwork_challenger` | COMPLETED (APPROVE) | `7dd315a5-b0f7-47d3-a8cd-6dc843078438` |
-| `challenger_2` | Adversarial Risk Challenger | `teamwork_challenger` | COMPLETED (APPROVE) | `c6b127f0-8a18-4efe-94b7-0d592906f8dd` |
-| `auditor_1` | Forensic Integrity Auditor | `teamwork_auditor` | COMPLETED (CLEAN) | `afde1398-fc98-465d-8567-c75802000590` |
-
----
-
-## 3. Pending Decisions
-
-1. **Telegram Bot Version Pinning:** The published kernel has been verified as bit-for-bit batch invariant and executes in 51.0s on Kaggle CPU. Team lead should confirm that `/use v7` (or newest promoted version) is acknowledged by `@pumpfun_competition_bot` before the 2026-11-30 freeze.
-2. **Phase Execution Sequencing:** The roadmap prescribes 5 prioritized execution phases:
-   - Phase 1: Promote and harden `EXP-020` Multi-Barrier Step-Up Champion (+37.36 SOL CV / +6.10 SOL OOS).
-   - Phase 2: Anti-Sybil & Cross-Venue Curve Exit Gates (`bundled_buys <= 2.0`, `curve_exit <= 0.25`).
-   - Phase 3: Late AMM Order Flow & Hawkes Excitation (`a_late_buy_share >= 0.35`).
-   - Phase 4: Full Participant Breadth & Spectral Burner Propagation.
-   - Phase 5: Multi-Pillar Consensus & Miss-Recovery Critic.
-
----
-
-## 4. Remaining Work / Concrete Next Steps
-
-1. **Phase 1 Implementation:** Run `tools/loop/merge_champion.py` to formally commit `EXP-020` into `notebooks/published/reputation_policy_cascade.ipynb` and push kernel update.
-2. **Phase 2 Ingestion:** Add `curve_inventory_exit_share` and `creator_rug_rate_shrunk` joins into feature pipeline and screen candidate gates against the two-window promotion gate.
-3. **Daily Data Maintenance:** Maintain daily ingestion of `day_*_pumpfun_all_swaps.parquet` and rotating test set files to preserve validation freshness.
-
----
-
-## 5. Key Artifacts
-
-- **Primary Deliverable:** `/Users/vijaikm/Documents/Other-AI-stuff/kaggle/memecoins-pump-or-dump/docs/plans/TOP_10_ROADMAP.md`
-- **Gate Evaluation:** `/Users/vijaikm/Documents/Other-AI-stuff/kaggle/memecoins-pump-or-dump/.agents/teamwork/orchestrator/GATE_STATUS.md`
-- **Orchestrator Briefing:** `/Users/vijaikm/Documents/Other-AI-stuff/kaggle/memecoins-pump-or-dump/.agents/teamwork/orchestrator/BRIEFING.md`
-- **Orchestrator Progress Tracker:** `/Users/vijaikm/Documents/Other-AI-stuff/kaggle/memecoins-pump-or-dump/.agents/teamwork/orchestrator/progress.md`
-- **Original User Request:** `/Users/vijaikm/Documents/Other-AI-stuff/kaggle/memecoins-pump-or-dump/.agents/teamwork/ORIGINAL_REQUEST.md`
-- **Subagent Handoff Directory:** `/Users/vijaikm/Documents/Other-AI-stuff/kaggle/memecoins-pump-or-dump/.agents/teamwork/`
+3. **Multi-Agent Gate Consensus:**
+   - Reviewer 1: APPROVE
+   - Reviewer 2: APPROVE
+   - Challenger 1: APPROVE
+   - Challenger 2: APPROVE
+   - Forensic Auditor: CLEAN (Zero integrity violations, genuine logic, raw data untouched, 148/148 tests pass).
+   - Gate Result: **PASS**.

@@ -1,11 +1,12 @@
 # Progress — teamwork_challenger_2
 
-Last visited: 2026-11-01T03:26:00Z
+Last visited: 2026-11-07T18:52:30Z
 
 ## Status
-- [x] Initialized DISPATCH.md and BRIEFING.md
-- [x] Dimension 1: Lookahead & Causal Evaluation Risks audit (Verified: mt <= day_start - 7200, closed-form self-exclusion in Hawkes & burner propagation, token-local features)
-- [x] Dimension 2: Runtime & Sandbox Feasibility empirical tests (Verified: TruncatedSVD runs in 0.094s, hawkes_feats runs in 0.022s, production kernel runs in 51s, 111 unit tests pass in 13.84s)
-- [x] Dimension 3: Drawdown and Overfitting Defense verification (Verified: 21-fold disjoint bear drought window 2026-08-30 to 09-19 enforces F-28 defense, flips OOS to +6.10 SOL with ex_best1 = +2.40 SOL)
-- [x] Dimension 4: Run pitfall and integrity checks (`check_pitfalls.py` PASS, `check_batch_invariance.py` PASS, `main.py` PASS, `metric --selftest` PASS)
-- [x] Dimension 5: Compile handoff report and state verdict (APPROVE)
+- [x] Initialized DISPATCH.md and updated BRIEFING.md
+- [x] Step 1: Run `check_submission.py` against `scratch/submission_candidate.csv` (Passed: 341 rows, exact mint match, zero NaNs)
+- [x] Step 2: Run `check_pitfalls.py` against `scratch/submission_candidate.csv` and `notebooks/kernels/reputation_policy.py` (Both Passed)
+- [x] Step 3: Run `check_batch_invariance.py` (Passed: 100% invariant under token deletion)
+- [x] Step 4: Run empirical execution of `notebooks/kernels/reputation_policy.py` and measure runtime (Passed: 44s CPU execution)
+- [x] Step 5: Run tests `tests/test_submission_pipeline.py`, `tests/test_integrity.py`, `tests/test_kernel_readiness.py`, and `tests/test_policy_and_gates.py` (All 24 tests passed)
+- [x] Step 6: Compile handoff report and state verdict (APPROVE)

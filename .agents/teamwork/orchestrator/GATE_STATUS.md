@@ -1,18 +1,16 @@
-# Gate Status — Iteration 1
+# Gate Status Log
 
-## Gate — Iteration 1
+## Gate — Iteration 2
 | Agent | Role | Verdict | Source |
-|-------|------|---------|--------|
-| worker_roadmap_1 | teamwork_worker | DONE (authored docs/plans/TOP_10_ROADMAP.md, 111 tests pass) | handoff.md |
-| reviewer_1 | teamwork_reviewer | APPROVE | handoff.md |
-| reviewer_2 | teamwork_reviewer | APPROVE | handoff.md |
-| challenger_1 | teamwork_challenger | APPROVE | handoff.md |
-| challenger_2 | teamwork_challenger | APPROVE | handoff.md |
-| auditor_1 | teamwork_auditor | CLEAN | handoff.md |
+|---|---|---|---|
+| explorer_iter2_1 | teamwork_explorer | DONE (Baseline & evaluation framework mapped) | handoff.md |
+| explorer_iter2_2 | teamwork_explorer | DONE (Diagnosed EXP-027, formulated 3 candidate hypotheses) | handoff.md |
+| explorer_iter2_3 | teamwork_explorer | DONE (All gates & 7-phase promotion checklist mapped) | handoff.md |
+| worker_iter2_1 | teamwork_worker | DONE (Implemented EXP-028, +140.62 CV / +10.10 OOS, 144 tests green) | handoff.md |
+| reviewer_iter2_1 | teamwork_reviewer | APPROVE | handoff.md |
+| reviewer_iter2_2 | teamwork_reviewer | APPROVE | handoff.md |
+| challenger_iter2_1 | teamwork_challenger | APPROVE | handoff.md |
+| challenger_iter2_2 | teamwork_challenger | APPROVE | handoff.md |
+| auditor_iter2_1 | teamwork_auditor | CLEAN | handoff.md |
 
-Gate Result: **PASS**
-All criteria satisfied:
-1. Build and all 111 tests pass in 15.76s.
-2. Reviewer 1 and Reviewer 2 both issued unconditional APPROVE verdicts.
-3. Challenger 1 and Challenger 2 empirically verified numerical accuracy, continuation rates, breakeven formulas, and stress-tested adversarial dimensions (APPROVE).
-4. Forensic Auditor 1 verified genuine implementation, data provenance, clean write boundaries, and zero rule breaches (CLEAN).
+Gate Result: **PASS** (All Reviewers and Challengers APPROVE, Forensic Auditor verified CLEAN, two-window gate verified with 0 failure reasons, 148 unit tests passing).

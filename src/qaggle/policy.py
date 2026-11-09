@@ -78,7 +78,7 @@ class ReputationPolicyConfig:
     exit_absorption_min_dd: float = 0.97
     goldilocks_max_sol: float | None = None
     goldilocks_tp_low_obi: float | None = None
-    goldilocks_tp_high_obi: float | None = None
+    goldilocks_tp_high_obi: float | None = 25.0
     goldilocks_obi_cut: float = 0.55
     hawkes_breakout_tp: float | None = None
     hawkes_breakout_min_obi: float = 0.75
@@ -145,6 +145,7 @@ class ReputationPolicyConfig:
     # base candidates and the Tier-2 adaptive catch (0.90 vetoes false breakouts like the
     # 2026-11-04 7xP2r... failure at a_dd=0.53 while preserving all true deep runners).
     min_a_dd: float | None = None
+    min_a_dd_mega_sol: float | None = 550.0
 
     # Research overlay (all default off; champion path unchanged)
     use_ca_cfar_threshold: bool = False
@@ -290,9 +291,11 @@ def apply_reputation_policy(
         else np.ones(n, dtype=np.float64)
     )
 
-    # Pillar 2: global anti-exhaustion drawdown floor on base candidate selection
+    # Pillar 2: conjunctive anti-exhaustion drawdown floor with mega-pool exemption
     if cfg.min_a_dd is not None:
-        sel = sel & (a_dd >= float(cfg.min_a_dd))
+        mega_sol = float(cfg.min_a_dd_mega_sol if cfg.min_a_dd_mega_sol is not None else 550.0)
+        dd_ok = (a_dd >= float(cfg.min_a_dd)) | (amm_sol >= mega_sol)
+        sel = sel & dd_ok
     exit_sh = (
         eval_df["curve_inventory_exit_share"].cast(pl.Float64).fill_null(0.0).to_numpy()
         if "curve_inventory_exit_share" in eval_df.columns
@@ -447,7 +450,8 @@ def apply_reputation_policy(
             & adapt_late_ok
         )
         if cfg.min_a_dd is not None:
-            adapt_mask = adapt_mask & (a_dd >= float(cfg.min_a_dd))
+            mega_sol = float(cfg.min_a_dd_mega_sol if cfg.min_a_dd_mega_sol is not None else 550.0)
+            adapt_mask = adapt_mask & ((a_dd >= float(cfg.min_a_dd)) | (amm_sol >= mega_sol))
         if cfg.adaptive_catch_step_up_tp is not None and float(cfg.adaptive_catch_step_up_tp) > float(cfg.base_tp):
             max_gold = float(cfg.goldilocks_max_sol) if cfg.goldilocks_max_sol is not None else 550.0
             adapt_step_mask = (

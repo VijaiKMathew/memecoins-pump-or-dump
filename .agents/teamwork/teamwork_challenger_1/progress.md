@@ -1,13 +1,20 @@
 # Progress — teamwork_challenger_1
 
-Last visited: 2026-11-01T03:27:00Z
+Last visited: 2026-11-07T18:55:00Z
 
 ## Status
-- [x] Read ORIGINAL_REQUEST.md
-- [x] Read docs/plans/TOP_10_ROADMAP.md
-- [x] Step 1: Validate baseline vs breakthrough metrics (CHAMPION.json, main.py, scratch/neighborhood_best.json, scratch/measured_policy.json) -> CONFIRMED
-- [x] Step 2: Validate payoff math and break-even formulas (metric.py --selftest, p* = 1/(tp - 0.30) formula check) -> CONFIRMED
-- [x] Step 3: Validate batch invariance (check_batch_invariance.py) -> CONFIRMED
-- [x] Step 4: Run test suite (pytest -q, 111 passed) -> CONFIRMED
-- [x] Step 5: Adversarial verification of ranking history, token counts, continuation stats, code pointers -> CONFIRMED
-- [x] Compile handoff.md and send final report to orchestrator -> COMPLETE (Verdict: APPROVE)
+- [x] Initialized DISPATCH.md, BRIEFING.md, and progress.md
+- [x] Inspected metric.py, two_window_gate.py, check_batch_invariance.py, policy.py, and kernel
+- [x] Ran baseline verification commands:
+  - `metric.py --selftest` (exit 0)
+  - `two_window_gate.py` on `scratch/measured_recent.json` & `scratch/measured_earlier.json` (exit 0)
+  - `check_batch_invariance.py` (exit 0)
+  - `reputation_policy.py` standalone kernel (42s CPU, exit 0)
+  - `check_submission.py` & `check_pitfalls.py` (exit 0)
+  - `merge_champion.py` (exit 0, ADOPT_LEAP)
+- [x] Designed and executed adversarial stress tests:
+  - Metric edge cases & vectorized equivalence across 100,000 cases (0.00 max error)
+  - Two-window gate rejection on sign flips, negative ex-best-day, sub-breakeven precision, seed inconsistency (100% caught)
+  - Batch invariance under NON-TRIVIAL active days (288 permutation, subset, and targeted token drop tests: 0 violations)
+- [x] Tested unit suites (43 tests passed)
+- [x] Authored handoff.md with verdict APPROVE

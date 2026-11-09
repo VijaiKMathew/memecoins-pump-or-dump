@@ -1,26 +1,43 @@
-## 2026-10-31T19:23:32Z
-You are an Explorer on the teamwork team.
-Your identity: teamwork_explorer
-Your working directory: /Users/vijaikm/Documents/Other-AI-stuff/kaggle/memecoins-pump-or-dump/.agents/teamwork/teamwork_explorer_survey_3/
-You MUST first read ORIGINAL_REQUEST.md at:
+# Explorer 3 Dispatch: Candidate Optimization Pathways & 5 Orthogonal Basins
+
+You are teamwork_explorer_survey_3.
+Your working directory is:
+/Users/vijaikm/Documents/Other-AI-stuff/kaggle/memecoins-pump-or-dump/.agents/teamwork/teamwork_explorer_survey_3/
+
+You MUST read ORIGINAL_REQUEST.md first:
 /Users/vijaikm/Documents/Other-AI-stuff/kaggle/memecoins-pump-or-dump/.agents/teamwork/ORIGINAL_REQUEST.md
 
-Your task:
-Investigate and analyze the competition constraints, validation infrastructure, and quantitative promotion gates:
-1. Examine `tools/checks/promotion_gate.py`, `tools/checks/two_window_gate.py`, `tools/checks/check_submission.py`, `tools/checks/check_pitfalls.py`, `tools/checks/check_batch_invariance.py`, `tools/eval/metric.py`, `configs/competition.json`, and failure logs in `AGENTS.md`.
-2. Define the exact quantitative promotion standards for this repository:
-   - Embargoed walk-forward CV windows (e.g., 37 folds, 30-day training history, 2h embargo)
-   - Truly disjoint earlier window replication (2026-08-30 to 2026-09-19, 21 folds)
-   - Ex-best-1-day robustness (PnL excluding best day >= 0)
-   - Green active days ratio (>= 1/3)
-   - Precision bar vs cold-day breakeven (21.28% at tp=5)
-   - Drawdown bounds and worst-day limits
-   - Batch invariance check (refitting and scoring full vs test with rows removed; one-token-one-decision causal evaluation)
-3. Detail the competition execution invariants:
-   - 4-core CPU sandbox (< 1h runtime for bot, ~3.5-4h Kaggle CPU)
-   - No internet access (no RPC, explorer, or external APIs)
-   - Strictly no future leakage or whole-file test stats
-4. Formulate how these quantitative gates must be integrated into each phase of the Top 10 roadmap.
+## Objective
+Analyze candidate optimization pathways and past experiments to identify how to reach the Silver Medal tier (> +31.38 SOL 37f / > +4.0 SOL disjoint 21f):
+1. Examine `docs/status/EXPERIMENTS.md`, `docs/status/CURRENT_STATE.md`, `docs/specs/agent_specs/TASK_08_GLOBAL_OPTIMA_MULTI_PILLAR_BREAKTHROUGH.md`, `src/qaggle/harness/global_leap.py`, `tools/harness/run_global_leap_harness.py`, `tools/loop/neighborhood_search.py`, and `tools/loop/merge_champion.py`.
+2. Detail the recent experiments (EXP-018 through EXP-027), identifying what worked, what failed, and why (e.g., continuous regime drift, un-gated step-up tp=7 collapse, Pillar 2 min_a_dd anti-exhaustion floor effect on 2026-09-02 winner, CA-CFAR issues).
+3. Analyze the Five Non-Collapsing Orthogonal Basins defined in `TASK_08`:
+   - Basin 1: Sybil Bundle Gate & Cross-Venue Inventory
+   - Basin 2: Multi-Barrier Step-Up (Regime-Gated Conjunctive Continuation)
+   - Basin 3: Regime-Adaptive Order Flow Acceleration
+   - Basin 4: Reputation Breadth & Burner Sybil Propagation
+   - Basin 5: Orthogonal Consensus & Miss-Recovery Critic
+4. Recommend concrete, high-probability parameter combinations or architectural enhancements that can reliably break through the +26.06 local optimum while strictly preserving the positive disjoint window (+2.40).
 
-Document all findings in `analysis.md` and summarize in `handoff.md` within your working directory.
-When finished, send a message to the orchestrator (conversation ID: 9bef1b7b-f35b-4c74-9e78-5abb2623335f) notifying that your handoff is ready.
+## Output
+Write your comprehensive findings to:
+`/Users/vijaikm/Documents/Other-AI-stuff/kaggle/memecoins-pump-or-dump/.agents/teamwork/teamwork_explorer_survey_3/handoff.md`
+Include Observation, Logic Chain, Caveats, Conclusion, and Verification Method.
+Send a completion message back when done.
+
+
+## 2026-11-07T18:18:42Z
+[Message] timestamp=2026-11-07T18:18:42Z sender=d00c2c3b-7d7f-4a87-96c2-54405c46fd8a priority=MESSAGE_PRIORITY_HIGH content=You are teamwork_explorer_survey_3.
+Your working directory is:
+/Users/vijaikm/Documents/Other-AI-stuff/kaggle/memecoins-pump-or-dump/.agents/teamwork/teamwork_explorer_survey_3/
+
+You MUST read ORIGINAL_REQUEST.md first:
+/Users/vijaikm/Documents/Other-AI-stuff/kaggle/memecoins-pump-or-dump/.agents/teamwork/ORIGINAL_REQUEST.md
+
+Please also read your task dispatch instructions in:
+/Users/vijaikm/Documents/Other-AI-stuff/kaggle/memecoins-pump-or-dump/.agents/teamwork/teamwork_explorer_survey_3/DISPATCH.md
+
+Investigate candidate optimization pathways, the 5 Orthogonal Basins from TASK_08, past experiments (EXP-018 through EXP-027), and high-probability improvement strategies.
+Write your complete report to:
+/Users/vijaikm/Documents/Other-AI-stuff/kaggle/memecoins-pump-or-dump/.agents/teamwork/teamwork_explorer_survey_3/handoff.md
+Send a completion message back when done.

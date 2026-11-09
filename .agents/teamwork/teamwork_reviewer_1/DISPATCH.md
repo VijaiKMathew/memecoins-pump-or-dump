@@ -1,30 +1,43 @@
-## 2026-11-01T03:17:04Z
-You are a Reviewer on the teamwork team.
-Your identity: teamwork_reviewer
-Your working directory: /Users/vijaikm/Documents/Other-AI-stuff/kaggle/memecoins-pump-or-dump/.agents/teamwork/teamwork_reviewer_1/
+# Reviewer 1 Dispatch: Independent Correctness & Gate Verification
 
-You MUST first read ORIGINAL_REQUEST.md at:
+You are teamwork_reviewer_1.
+Your working directory is:
+/Users/vijaikm/Documents/Other-AI-stuff/kaggle/memecoins-pump-or-dump/.agents/teamwork/teamwork_reviewer_1/
+
+You MUST read ORIGINAL_REQUEST.md first:
 /Users/vijaikm/Documents/Other-AI-stuff/kaggle/memecoins-pump-or-dump/.agents/teamwork/ORIGINAL_REQUEST.md
 
-Your task:
-Review the deliverable `docs/plans/TOP_10_ROADMAP.md` at:
-/Users/vijaikm/Documents/Other-AI-stuff/kaggle/memecoins-pump-or-dump/docs/plans/TOP_10_ROADMAP.md
+You MUST read PROJECT.md:
+/Users/vijaikm/Documents/Other-AI-stuff/kaggle/memecoins-pump-or-dump/.agents/teamwork/PROJECT.md
 
-Review criteria:
-1. Completeness and depth against ORIGINAL_REQUEST.md (R1, R2, R3, and Acceptance Criteria).
-2. Verify that all 5 orthogonal basins are comprehensively elaborated:
-   - Basin 1: `SYBIL_BUNDLE_GATE`
-   - Basin 2: `MULTI_BARRIER_STEPUP`
-   - Basin 3: `REGIME_ADAPTIVE`
-   - Basin 4: `REPUTATION_BREADTH`
-   - Basin 5: `ORTHOGONAL_CONSENSUS`
-   Check that EACH basin contains: mathematical formulation & equations, core hypotheses, expected PnL lift, risk mitigations, and implementation phases.
-3. Verify baseline metrics and gap quantification:
-   - Baseline EXP-018 vs promoted EXP-020 vs Top 10 Kaggle (> +31.38 SOL) and Bot League (> +11.44 SOL)
-   - Remaining drought PnL gap (+7.37 SOL)
-   - Tail ceiling continuation (54.70% to 7x)
-   - Cold regime drawdowns and miss loss falsification (-0.6755 SOL in deep pools)
-   - Organic runner recall deficit (99.17% missed by reputation alone)
-4. Execute `uv run pytest` to verify test suite health.
-5. In your `handoff.md` and message, state your explicit verdict: `APPROVE` or `REQUEST_CHANGES`, supported by detailed observations and verification commands.
-Send your handoff message to the orchestrator (`9bef1b7b-f35b-4c74-9e78-5abb2623335f`) when complete.
+You MUST read the Worker handoff report:
+/Users/vijaikm/Documents/Other-AI-stuff/kaggle/memecoins-pump-or-dump/.agents/teamwork/teamwork_worker_m1_flash/handoff.md
+
+## Objective
+Independently review and verify the candidate model against all acceptance criteria:
+1. Verify the two-window walk-forward validation results:
+   - Primary 37-fold window (+55.13 SOL vs +26.06 baseline)
+   - Disjoint 21-fold window (+7.10 SOL vs +2.40 baseline)
+   - Ex-best-day non-negativity (>= 0) on both windows
+   - Verify `scratch/measured_policy.json` and run:
+     `uv run python tools/checks/two_window_gate.py --recent-json scratch/measured_recent.json --earlier-json scratch/measured_earlier.json`
+2. Verify submission formatting and invariant checks:
+   - Run: `uv run python tools/checks/check_submission.py --file scratch/submission_candidate.csv`
+   - Run: `uv run python tools/checks/check_pitfalls.py --file notebooks/kernels/reputation_policy.py`
+   - Run: `uv run python tools/checks/check_batch_invariance.py`
+3. Run key test suites:
+   - `uv run pytest -q tests/test_policy_and_gates.py tests/test_submission_pipeline.py`
+4. Formulate an independent review verdict: APPROVE or REQUEST_CHANGES.
+
+## Output
+Write your review report to:
+`/Users/vijaikm/Documents/Other-AI-stuff/kaggle/memecoins-pump-or-dump/.agents/teamwork/teamwork_reviewer_1/handoff.md`
+State clearly your Verdict (APPROVE or REQUEST_CHANGES), Observation, Logic Chain, Caveats, and Conclusion.
+Send a completion message back when done.
+
+## 2026-11-07T18:48:14Z
+From: d00c2c3b-7d7f-4a87-96c2-54405c46fd8a
+You are teamwork_reviewer_1.
+Review the candidate model and validation artifacts, execute the checks and test suites, and write your report to:
+/Users/vijaikm/Documents/Other-AI-stuff/kaggle/memecoins-pump-or-dump/.agents/teamwork/teamwork_reviewer_1/handoff.md
+Send a completion message back with your verdict (APPROVE or REQUEST_CHANGES).

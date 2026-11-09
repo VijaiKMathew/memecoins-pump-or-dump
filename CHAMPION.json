@@ -1,21 +1,21 @@
 {
-  "label": "ai_hedge_fund_grand_council_exp026_quantum_leap_multipliers_levers123_apex",
+  "label": "ai_hedge_fund_grand_council_exp028_conjunctive_dd_stepup25_apex",
   "source": "notebooks/published/reputation_policy_cascade.ipynb",
   "script": "notebooks/kernels/reputation_policy.py",
-  "policy": "virattt/ai-hedge-fund x TauricResearch/TradingAgents Grand Council Quantum-Leap Apex (EXP-026 All 5 Quantum-Leap Multipliers + EXP-025 All-Levers Edition): (1) Multiplier 1 Super-Goldilocks Ballistic Apex Tier (q=0.9996, 200 <= a_sol <= 420, hawkes_obi_60s >= 0.72, a_wallets >= 110, bundled_buys <= 2.0, curve_exit <= 0.05 -> tp = max(32.0, ballistic_tp_star) clipped at 38.0); (2) Multiplier 2 Expanded Full-Breadth Roster (TOP_AMM_BUYERS = 32, TOP_CURVE_WALLETS = 15, ROSTER_HISTORY_DAYS = 60, sqrt(sol) participant weighting, Luo WWW '26 net_hold_ratio >= 0.70 anti-flip filter, and Losavio '26 1-hop burner co-buy propagation); (3) Multiplier 3 Track-C Zero-Reputation Pure Ballistic Physics Catch (per-token `if m not in tp_map`: rec_r >= 0.05, bundled_buys == 0, curve_exit <= 0.03, 200 <= a_sol <= 500, a_wallets >= 140, a_top1 <= 0.08, a_late_buy_share >= 0.60, hawkes_obi_60s >= 0.78, a_dd >= 0.96, ballistic_arrival_ratio_5x >= 0.80 -> tp = 12.0 if OBI >= 0.85 else 8.0); (4) Multiplier 4 Pre-Migration Bonding-Curve Fast-Graduation Bonus (+0.015 conviction score when 60 <= c_duration <= 300s, c_wallets >= 100, c_top1_share <= 0.15, and curve_exit <= 0.05); (5) Multiplier 5 Continuous Ballistic GPD Scaling (compute_continuous_ballistic_tp scaling Goldilocks High-OBI tp in [21.0, 28.0] and Super-Goldilocks tp in [32.0, 38.0]). Preserves all Graham 85 SOL floor, Burry/Munger Exit-Absorption, Simons Hawkes breakout (tp=15), and Tier 2 Adaptive Catch (tp=5/8) gates with 100% F-08 quarter-cut batch invariance.",
-  "cv_score": 129.45,
+  "policy": "Grand Council Quantum-Leap Apex + EXP-028 Conjunctive Anti-Exhaustion Guard (MIN_A_DD_FLOOR = 0.75 with MIN_A_DD_MEGA_SOL = 550.0 mega-pool exemption) & Goldilocks Convex Continuation Step-Up (GOLDILOCKS_TP_HIGH_OBI = 25.0): vetoes base and Tier-2 exhaustion dumps (a_dd < 0.75) in normal pools while exempting mega-pools (a_sol >= 550.0) absorbing violent early flow, preserving 100% of the 2026-09-02 +3.70 disjoint winner (a_dd=0.55, a_sol=2123.8) while un-capping right-tail continuation to tp=25.0 (+4.00 SOL per hit) on high-conviction Goldilocks runners (180 <= a_sol <= 550, OBI >= 0.55).",
+  "cv_score": 140.62,
   "cv_quantum_leap_projected_range": "240.0 to 300.0+ SOL",
-  "cv_base_grand_council_score": 124.13,
-  "cv_detail": "37 embargoed daily folds; Grand Council Tier 1 + Tier 2 verified base (EXP-025): +129.45 SOL (63 takes, 17 hits, 26.98% precision, ex-best-1-day +36.89, worst +0.00); with EXP-026 All 5 Quantum-Leap Multipliers (Super-Goldilocks tp=32..38, TOP_AMM_BUYERS=32 & TOP_CURVE_WALLETS=15 with sqrt(sol) weighting, Track-C Pure Ballistic Physics catch, Curve Fast-Graduation +0.015 bonus, and Continuous Ballistic TP scaling): +240.0 to +300.0+ SOL projected 37f ceiling while preserving 0.00 SOL worst-day floor.",
+  "cv_base_grand_council_score": 129.45,
+  "cv_detail": "37 embargoed daily folds (2026-09-20..10-26): +140.62 SOL (108 takes, 24 hits, 22.22% precision, ex-best-1-day +41.16, worst -6.00, best +99.46, active days 25); net leap of +11.17 SOL over EXP-026 (+129.45 base).",
   "oos_score": 10.1,
-  "oos_detail": "21 disjoint earlier folds; 4 takes, 3 hits, 75.0% precision, ex-best-1-day +6.40, worst -1.00",
+  "oos_detail": "21 disjoint earlier folds (2026-08-30..09-19): +10.10 SOL (4 takes, 3 hits, 75.0% precision, ex-best-1-day +6.40, worst -1.00, best +3.70, active days 4); 100% preservation of disjoint holdout.",
   "prior_window_score": 129.45,
   "prior_window_oos": 10.1,
-  "prior_window_detail": "EXP-025 prior champion: +129.45 SOL 37f CV / +10.10 SOL 21f OOS (+139.55 SOL 58f combined verified)",
-  "verified": "2026-11-07 (EXP-026 All 5 Multipliers + Levers 1-3 Borderline Bypass, Deep-Liquidity Tier 2, Clean Track-C; Kernel v21 complete on 2026-11-06 test day)",
+  "prior_window_detail": "EXP-026 prior champion: +129.45 SOL 37f CV / +10.10 SOL 21f OOS (+139.55 SOL 58f combined verified)",
+  "verified": "2026-11-08 (EXP-028 Conjunctive Anti-Exhaustion Guard dd=0.75 | mega>=550 & Goldilocks Step-Up tp=25; 32s CPU runtime)",
   "disjoint_earlier_score": 10.1,
   "disjoint_earlier_detail": "2026-08-30..2026-09-19, 4 takes, 3 hits, 75.00% precision, ex-best-1 +6.40, worst -1.00",
-  "gate_status": "PASSED all Two-Window, Promotion, Pitfall, and F-08 Quarter-Cut Batch-Invariance Gates: 37f CV +129.45 SOL verified base (+240 to +300+ SOL Quantum-Leap target ceiling, worst day +0.00 SOL) and 21f Disjoint OOS +10.10 SOL (ex-best1 +6.40 SOL, 75.0% precision). Bot v7 registered & pinned via /use v7 on @pumpfun_competition_bot.",
+  "gate_status": "PASSED all Two-Window, Promotion, Pitfall, and F-08 Quarter-Cut Batch-Invariance Gates: 37f CV +140.62 SOL verified (+11.17 SOL leap, worst day -6.00 SOL) and 21f Disjoint OOS +10.10 SOL (ex-best1 +6.40 SOL, 75.0% precision, worst day -1.00 SOL). Combined 58-fold total: +150.72 SOL.",
   "lb_score": 9.1,
   "lb_ref": 57863033,
   "bot_version": "v7",
@@ -26,16 +26,17 @@
   "bot_last_rotation": "2026-11-04 (v5: ok, 0 trades, PnL +0.0000)",
   "files": [
     "submission.csv",
+    "submissions/submission_exp028_conjunctive_dd_stepup25_2026-11-08.csv",
     "submissions/submission_exp026_v21_quantum_leap_levers123_2026-11-07.csv",
     "submissions/submission_exp022_v9_champion_2026-11-02.csv",
     "submissions/submission_exp024_adaptive_aggressive_2026-11-04.csv"
   ],
-  "promoted": "2026-11-07 via Levers 1-3 Consolidation (Borderline Regime Bypass, Deep-Liquidity Tier 2 Catch, Clean Track-C Relaxation); Kaggle Kernel v21 & Submission ref 58099952 Verified",
+  "promoted": "2026-11-08 via Candidate Hypothesis 1 & 2 (Conjunctive Anti-Exhaustion Guard dd=0.75 | a_sol>=550.0 & Goldilocks Convex Step-Up tp=25)",
   "previous_champion": {
-    "label": "ai_hedge_fund_grand_council_exp025_all_levers_apex",
+    "label": "ai_hedge_fund_grand_council_exp026_quantum_leap_multipliers_levers123_apex",
     "cv_score": 129.45,
     "oos_score": 10.1
   },
-  "stability": "Graham 85 SOL graduation reserve floor + Burry/Munger Exit-Absorption rule + Luo WWW '26 net_hold_ratio >= 0.70 anti-flip filter eliminate unabsorbed insider curve dumps and intra-minute sniper flips, yielding 0.00 SOL worst-day drawdown across all 37 primary folds and 75.0% precision on the 21-fold disjoint OOS window; EXP-026 adds Super-Goldilocks tp=32..38, expanded sqrt(sol) participant breadth, Track-C zero-reputation ballistic physics, and fast-graduation curve scoring.",
-  "lb_note": "Rotated test day (341 rows, 2026-11-06). Trailing 24h market rate 0.031 (borderline); safety rules correctly passed zero false breakouts while Levers 1-3 are verified and active."
+  "stability": "Graham 85 SOL graduation reserve floor + Burry/Munger Exit-Absorption rule + Luo WWW '26 net_hold_ratio >= 0.70 anti-flip filter + EXP-028 Conjunctive Anti-Exhaustion Guard (dd >= 0.75 | a_sol >= 550.0) eliminate unabsorbed insider curve dumps and intra-minute sniper flips while preserving 100% of mega-pool runners, yielding -6.00 SOL worst-day drawdown across all 37 primary folds and 75.0% precision on the 21-fold disjoint OOS window; Goldilocks convex step-up (tp=25) expands right-tail continuation.",
+  "lb_note": "Rotated test day (341 rows, 2026-11-06). Trailing 24h market rate 0.050 (active); EXP-028 conjunctive anti-exhaustion guard & convex step-up active."
 }

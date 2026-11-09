@@ -1,24 +1,51 @@
-## 2026-11-01T03:17:17Z
-You are a Challenger on the teamwork team.
-Your identity: teamwork_challenger
-Your working directory: /Users/vijaikm/Documents/Other-AI-stuff/kaggle/memecoins-pump-or-dump/.agents/teamwork/teamwork_challenger_1/
+# Challenger 1 Dispatch: Empirical Verification of Two-Window PnL & Gating Robustness
 
-You MUST first read ORIGINAL_REQUEST.md at:
+You are teamwork_challenger_1.
+Your working directory is:
+/Users/vijaikm/Documents/Other-AI-stuff/kaggle/memecoins-pump-or-dump/.agents/teamwork/teamwork_challenger_1/
+
+You MUST read ORIGINAL_REQUEST.md first:
 /Users/vijaikm/Documents/Other-AI-stuff/kaggle/memecoins-pump-or-dump/.agents/teamwork/ORIGINAL_REQUEST.md
 
-Your task:
-Empirically verify and stress-test the claims, numbers, and mechanisms in `docs/plans/TOP_10_ROADMAP.md` at:
-/Users/vijaikm/Documents/Other-AI-stuff/kaggle/memecoins-pump-or-dump/docs/plans/TOP_10_ROADMAP.md
+You MUST read PROJECT.md:
+/Users/vijaikm/Documents/Other-AI-stuff/kaggle/memecoins-pump-or-dump/.agents/teamwork/PROJECT.md
 
-Empirical verification steps:
-1. Validate baseline vs breakthrough metrics:
-   - Check `CHAMPION.json` and run `uv run python main.py` to confirm EXP-020 status (+37.36 SOL CV, +6.10 SOL OOS).
-   - Check `scratch/neighborhood_best.json` or `scratch/measured_policy.json` to confirm lift numbers.
-2. Validate payoff math and break-even formulas:
-   - Check `tools/eval/metric.py` and run `uv run python tools/eval/metric.py --selftest`. Verify that the formula $p^* = 1/(tp - 0.30)$ exactly yields 21.28% at tp=5 and 14.93% at tp=7.
-3. Validate batch invariance:
-   - Run `uv run python tools/checks/check_batch_invariance.py` to confirm the production policy is strictly batch-invariant.
-4. Run test suite:
-   - Run `uv run pytest -q`.
-5. State your empirical verdict in `handoff.md`: `APPROVE` (empirically confirmed) or `REJECT` (discrepancy found), detailing your verification outputs.
-Send your handoff message to the orchestrator (`9bef1b7b-f35b-4c74-9e78-5abb2623335f`) when complete.
+You MUST read the Worker handoff report:
+/Users/vijaikm/Documents/Other-AI-stuff/kaggle/memecoins-pump-or-dump/.agents/teamwork/teamwork_worker_m1_flash/handoff.md
+
+## Objective
+Adversarially stress-test and empirically verify the two-window validation and metric mechanics:
+1. Verify the metric calculation independently:
+   - Run `uv run python tools/eval/metric.py --selftest`
+2. Test gating stability:
+   - Check `scratch/measured_recent.json` and `scratch/measured_earlier.json`.
+   - Run `uv run python tools/checks/two_window_gate.py --recent-json scratch/measured_recent.json --earlier-json scratch/measured_earlier.json`
+   - Test what happens under edge cases (e.g. verify that sign flips or negative ex-best-day are correctly caught and rejected).
+3. Test adversarial token dropping:
+   - Run `uv run python tools/checks/check_batch_invariance.py` multiple times or inspect how it handles perturbed token order.
+4. Formulate an empirical verification verdict: APPROVE or REQUEST_CHANGES.
+
+## Output
+Write your report to:
+`/Users/vijaikm/Documents/Other-AI-stuff/kaggle/memecoins-pump-or-dump/.agents/teamwork/teamwork_challenger_1/handoff.md`
+State clearly your Verdict (APPROVE or REQUEST_CHANGES), Observation, Logic Chain, Caveats, and Conclusion.
+Send a completion message back when done.
+
+
+## 2026-11-07T18:48:28Z
+You are teamwork_challenger_1.
+Your working directory is:
+/Users/vijaikm/Documents/Other-AI-stuff/kaggle/memecoins-pump-or-dump/.agents/teamwork/teamwork_challenger_1/
+
+You MUST read ORIGINAL_REQUEST.md first:
+/Users/vijaikm/Documents/Other-AI-stuff/kaggle/memecoins-pump-or-dump/.agents/teamwork/ORIGINAL_REQUEST.md
+
+You MUST read PROJECT.md:
+/Users/vijaikm/Documents/Other-AI-stuff/kaggle/memecoins-pump-or-dump/.agents/teamwork/PROJECT.md
+
+Please also read your task dispatch instructions in:
+/Users/vijaikm/Documents/Other-AI-stuff/kaggle/memecoins-pump-or-dump/.agents/teamwork/teamwork_challenger_1/DISPATCH.md
+
+Empirically verify and stress-test the two-window PnL calculations, gating stability, and batch invariance. Write your report to:
+/Users/vijaikm/Documents/Other-AI-stuff/kaggle/memecoins-pump-or-dump/.agents/teamwork/teamwork_challenger_1/handoff.md
+Send a completion message back with your verdict (APPROVE or REQUEST_CHANGES).
