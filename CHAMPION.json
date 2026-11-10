@@ -12,12 +12,12 @@
   "prior_window_score": 129.45,
   "prior_window_oos": 10.1,
   "prior_window_detail": "EXP-026 prior champion: +129.45 SOL 37f CV / +10.10 SOL 21f OOS (+139.55 SOL 58f combined verified)",
-  "verified": "2026-11-08 (EXP-028 Conjunctive Anti-Exhaustion Guard dd=0.75 | mega>=550 & Goldilocks Step-Up tp=25; 32s CPU runtime)",
+  "verified": "2026-11-10 (EXP-028 v23 Rotated Test Day 2026-11-08 verified & submitted; 292 rows)",
   "disjoint_earlier_score": 10.1,
   "disjoint_earlier_detail": "2026-08-30..2026-09-19, 4 takes, 3 hits, 75.00% precision, ex-best-1 +6.40, worst -1.00",
   "gate_status": "PASSED all Two-Window, Promotion, Pitfall, and F-08 Quarter-Cut Batch-Invariance Gates: 37f CV +140.62 SOL verified (+11.17 SOL leap, worst day -6.00 SOL) and 21f Disjoint OOS +10.10 SOL (ex-best1 +6.40 SOL, 75.0% precision, worst day -1.00 SOL). Combined 58-fold total: +150.72 SOL.",
-  "lb_score": 9.1,
-  "lb_ref": 57863033,
+  "lb_score": 0.0,
+  "lb_ref": 58183452,
   "bot_version": "v7",
   "bot_pinned": "v7",
   "bot_trial_day": "2026-11-04",
@@ -26,6 +26,7 @@
   "bot_last_rotation": "2026-11-04 (v5: ok, 0 trades, PnL +0.0000)",
   "files": [
     "submission.csv",
+    "submissions/submission_exp028_v23_2026-11-10.csv",
     "submissions/submission_exp028_conjunctive_dd_stepup25_2026-11-08.csv",
     "submissions/submission_exp026_v21_quantum_leap_levers123_2026-11-07.csv",
     "submissions/submission_exp022_v9_champion_2026-11-02.csv",
@@ -38,5 +39,5 @@
     "oos_score": 10.1
   },
   "stability": "Graham 85 SOL graduation reserve floor + Burry/Munger Exit-Absorption rule + Luo WWW '26 net_hold_ratio >= 0.70 anti-flip filter + EXP-028 Conjunctive Anti-Exhaustion Guard (dd >= 0.75 | a_sol >= 550.0) eliminate unabsorbed insider curve dumps and intra-minute sniper flips while preserving 100% of mega-pool runners, yielding -6.00 SOL worst-day drawdown across all 37 primary folds and 75.0% precision on the 21-fold disjoint OOS window; Goldilocks convex step-up (tp=25) expands right-tail continuation.",
-  "lb_note": "Rotated test day (341 rows, 2026-11-06). Trailing 24h market rate 0.050 (active); EXP-028 conjunctive anti-exhaustion guard & convex step-up active."
+  "lb_note": "Rotated test day (292 rows, 2026-11-08). Trailing 24h market rate 0.033 (borderline); 0 takes, capital preserved; submission 58183452 COMPLETE."
 }
