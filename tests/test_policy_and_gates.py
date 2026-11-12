@@ -434,3 +434,54 @@ def test_next_submission_levers_1_2_3_quarter_cut_invariance():
         tp_sub = apply_reputation_policy(sub_df, sub_scores, thr_base, thr_step, cfg=cfg_next)
         assert np.array_equal(tp_eval[:k], tp_sub), f"Next submission batch invariance failed at cut {k}/4"
 
+
+def test_exp029_rank1_apex_five_levers_and_quarter_cut_invariance():
+    """Verify EXP-029 Rank-1 Five-Lever Apex policy (Levers 1..5, Track-C1/C2, Sweet-Spot Tier-2 step-ups, anti-spoof/balanced-flow veto) and F-08 invariance."""
+    from qaggle.policy import champion_exp029_config
+
+    cfg_exp029 = champion_exp029_config()
+    thr_base = 0.1900
+    thr_step = 0.2300
+
+    df_eval = pl.DataFrame({
+        "mint": [
+            "m_super_goldilocks_apex_tp32",
+            "m_mega_high_conv_tp19_5",
+            "m_track_c2_fast_grad_tp30",
+            "m_tier2_sweet_spot_tp15",
+            "m_balanced_flow_veto_skip",
+        ],
+        "rep_buyer_rate5": [0.22, 0.25, 0.00, 0.125, 0.12],
+        "rep_best_buyer_rate5": [0.30, 0.30, 0.00, 0.16, 0.15],
+        "rep_buyer_rate12": [0.10, 0.12, 0.00, 0.04, 0.02],
+        "c_duration": [120.0, 240.0, 120.0, 300.0, 350.0],
+        "c_wallets": [140, 130, 120, 90, 80],
+        "c_top1_share": [0.05, 0.08, 0.06, 0.15, 0.18],
+        "bundled_buys_count": [0.0, 1.0, 0.0, 2.0, 1.0],
+        "a_sol": [425.5, 702.0, 280.0, 305.0, 320.0],
+        "a_net_sol": [310.0, 500.0, 230.0, 220.0, 90.0],
+        "pool_sol_60s": [95.0, 120.0, 95.0, 95.0, 95.0],
+        "a_dd": [0.988, 0.94, 0.98, 0.90, 0.85],
+        "a_wallets": [138, 184, 95, 150, 110],
+        "a_top1": [0.06, 0.08, 0.12, 0.09, 0.09],
+        "a_buy_share": [0.78, 0.76, 0.84, 0.60, 0.72],
+        "curve_inventory_exit_share": [0.02, 0.04, 0.01, 0.02, 0.02],
+        "a_late_buy_share": [0.55, 0.52, 0.68, 0.45, 0.45],
+        "hawkes_obi_60s": [0.578, 0.56, 0.72, 0.12, 0.45],
+        "ballistic_arrival_ratio_5x": [1.50, 1.40, 1.20, 0.90, 0.50],
+        "mkt_resolved_hit5_24h": [0.055, 0.055, 0.055, 0.055, 0.055],
+    })
+    scores_eval = compute_reputation_score(df_eval, cfg=cfg_exp029)
+    tp_eval = apply_reputation_policy(df_eval, scores_eval, thr_base, thr_step, cfg=cfg_exp029)
+
+    assert 32.0 <= tp_eval[0] <= 38.0   # Lever 1 Super-Goldilocks Apex continuation (a_sol=425.5, obi=0.578, wallets=138)
+    assert tp_eval[1] == 19.5   # Lever 1 Mega-pool high-conviction runner (a_sol=702, wallets=184, obi=0.56)
+    assert tp_eval[2] == 30.0   # Lever 3 Track-C2 Fast-Graduation bonding curve physics catch
+    assert tp_eval[3] == 15.0   # Lever 1 Tier-2 constant-product sweet-spot [290, 320] high-score runner
+    assert tp_eval[4] == 0.0    # Lever 4 Tier-2 balanced two-way flow anti-trap veto (obi=0.12, buy_share=0.60)
+
+    for k in (1, 2, 3, 4, 5):
+        sub_df = df_eval.head(k)
+        sub_scores = compute_reputation_score(sub_df, cfg=cfg_exp029)
+        tp_sub = apply_reputation_policy(sub_df, sub_scores, thr_base, thr_step, cfg=cfg_exp029)
+        assert np.array_equal(tp_eval[:k], tp_sub), f"EXP-029 batch invariance failed at cut {k}/5"

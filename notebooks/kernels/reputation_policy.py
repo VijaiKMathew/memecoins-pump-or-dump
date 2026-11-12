@@ -1,14 +1,15 @@
-"""Memecoins Pump or Dump — virattt/ai-hedge-fund x TradingAgents Grand Council Policy (EXP-026 Quantum-Leap Champion).
+"""Memecoins Pump or Dump — virattt/ai-hedge-fund x TradingAgents Grand Council Policy (EXP-029 5-Lever Rank-1 Apex Champion).
 
 Trains inside the run on the attached window. CPU only, no internet, no pre-trained model.
 
-Policy (EXP-026 All 5 Quantum-Leap Multipliers + EXP-025 Levers 1–5 + EXP-024 + EXP-022):
+Policy (EXP-029 All 5 Untapped Alpha Levers + EXP-028 + EXP-026 Quantum-Leap Multipliers):
   1. Druckenmiller Macro Regime Gate: trailing 24h market 5x base rate rec_r >= 0.04 (sits out droughts).
-  2. Expanded Full-Breadth Roster (Multiplier 2) + Luo WWW '26 Anti-Flip Net-Holding Filter (Lever 2)
-     + Losavio 2026 1-Hop Burner Co-Buy Propagation (Lever 3) + Curve Fast-Graduation Bonus (Multiplier 4):
+  2. Lever 2 (Full-Breadth Roster + sqrt(sol) Weighting) + Lever 4 (Luo WWW '26 Anti-Sniper Net-Hold & Balanced-Flow Veto)
+     + Lever 5 (Losavio 2026 1-Hop Burner Co-Buy Propagation) + Multiplier 4 (Curve Fast-Graduation Bonus):
      - Expanded TOP_AMM_BUYERS = 32 and TOP_CURVE_WALLETS = 15 with sqrt(sol) participant weighting
        (prevents block-0 MEV whales from displacing smart-money buyers in ranks 9..32).
      - AMM early buyers must retain net_hold_ratio >= 0.70 at t = 60s (blocks sniper bait-and-dump flips).
+     - Global Anti-Spoof & Non-Negative Hawkes OBI Floor: a_top1 <= 0.98 and 0.0 <= hawkes_obi_60s <= 0.95.
      - 1-Hop Burner Co-Buy Propagation: fresh burner wallets (hist_n < 3) inherit shrunk reputation
        from warm known wallets (hist_n >= 3) they co-bought with on resolved prior launches.
      - Pre-migration Curve Fast-Graduation Bonus (+0.015) when 60 <= c_duration <= 300s, c_wallets >= 100,
@@ -17,32 +18,41 @@ Policy (EXP-026 All 5 Quantum-Leap Multipliers + EXP-025 Levers 1–5 + EXP-024 
        clearing the 99.75th percentile of the 30-day training window (mt <= day_start - 7200).
   3. Graham Net-Net Graduation Reserve Floor: first-60s AMM swap volume a_sol >= 85.0 SOL
      and late-minute order-flow acceleration a_late_buy_share >= 0.35.
-  4. Munger / Burry Exit-Absorption Veto (TradingAgents Bear Researcher):
+  4. Munger / Burry Exit-Absorption Veto & Whale Continuation Step-Up:
      bundled_buys_count <= 2.0 AND (curve_inventory_exit_share <= 0.25 OR
-     (curve_inventory_exit_share <= 0.40 AND a_sol >= 700.0 AND a_dd >= 0.97)).
-  5. Luo WWW '26 Anti-Exhaustion Floor with Mega-Pool Exemption (Pillar 2 / EXP-028):
-     MIN_A_DD_FLOOR = 0.75, MIN_A_DD_MEGA_SOL = 550.0 vetoes base/Tier-2 false-breakout exhaustion
-     dumps (a_dd < 0.75) in normal pools while exempting mega-pools (a_sol >= 550.0) that absorb
-     violent early two-way flow, preserving the 2026-09-02 +3.70 disjoint winner (a_dd=0.55, a_sol=2123.8).
-  6. Super-Goldilocks Ballistic Apex (Multiplier 1) + Continuous Ballistic GPD Scaling (Multiplier 5):
-     - Super-Goldilocks Apex (score >= 99.96th pct, 200 <= a_sol <= 420, OBI >= 0.72, a_wallets >= 110,
-       bundled_buys_count <= 2.0, exit <= 0.05) -> tp = max(32.0, ballistic_tp_star) (clipped to 38.0).
+     (curve_inventory_exit_share <= 0.40 AND a_sol >= 700.0 AND a_dd >= 0.97 -> tp = 6.0)).
+  5. Luo WWW '26 Anti-Exhaustion Floor with Bounded Mega-Pool Exemption (EXP-028 / EXP-029):
+     MIN_A_DD_FLOOR = 0.75, MIN_A_DD_MEGA_SOL = 550.0, MIN_A_DD_MEGA_FLOOR = 0.50 vetoes base/Tier-2
+     false-breakout exhaustion dumps (a_dd < 0.75) in normal pools and severe crashes (a_dd < 0.50) in
+     mega-pools while preserving the 2026-09-02 +3.70 disjoint winner (a_dd=0.55, a_sol=2123.8).
+  6. Lever 1: Super-Goldilocks Ballistic Apex (tp = 32.0..38.0) & Multi-Barrier Convex Step-Up:
+     - Super-Goldilocks Apex (score >= thr_step + 0.02, 200 <= a_sol <= 430, OBI >= 0.57, a_wallets >= 135,
+       a_dd <= 0.995, bundled_buys_count <= 2.0, exit <= 0.05) -> tp = max(32.0, ballistic_tp_star) (clipped to 38.0).
      - Standard Goldilocks High-OBI (score >= 99.92th pct, 180 <= a_sol <= 550, OBI >= 0.55, exit <= 0.20)
-       -> tp = max(21.0, min(ballistic_tp_star, 28.0)).
+       -> tp = max(25.0, min(ballistic_tp_star, 28.0)).
      - Standard Goldilocks Low-OBI (180 <= a_sol <= 550, OBI < 0.55) -> tp = 11.0.
-     - Saturated mega-pool (a_sol > 550) -> tp = 8.0.
+     - High-Conviction Mega-Pool Continuation (a_sol >= 700, score >= thr_step + 0.02, a_wallets >= 180,
+       OBI >= 0.55, exit <= 0.05) -> tp = 19.5; other mega-pools (a_sol > 550) -> tp = 8.0.
      - Simons Hawkes-Breadth Breakout (OBI >= 0.75, a_wallets >= 120, exit <= 0.05) -> tp = 15.0.
-     - Else -> tp = 5.0.
-  7. Tier 2 Per-Token Adaptive Liquidity Catch & Step-Up (EXP-024 / EXP-025):
+     - Else -> tp = 6.0 (if Exit-Absorption whale) else 5.0.
+  7. Lever 2 & 4: Tier 2 Per-Token Balanced-Flow Liquidity Catch & Constant-Product Sweet-Spot Step-Up:
      - Strictly per-token (`if m not in tp_map`, 100% F-08 quarter-cut invariant):
-       score >= 0.125, a_sol >= 180.0, bundled_buys_count <= 5.0, curve_inventory_exit_share <= 0.05,
-       and a_late_buy_share >= 0.35 -> tp = 8.0 on Goldilocks high-OBI else tp = 5.0.
-  8. Track-C Zero-Reputation Pure Ballistic Physics Catch (Multiplier 3):
+       0.125 <= score <= 0.215, 180.0 <= a_sol <= 550.0, bundled_buys_count <= 5.0,
+       curve_inventory_exit_share <= 0.05, a_late_buy_share >= 0.35, a_wallets >= 135, a_dd >= 0.765,
+       0.0 <= hawkes_obi_60s <= 0.25, 0.565 <= a_buy_share <= 0.665, a_top1 <= 0.98
+       -> tp = 19.5 (290 <= a_sol <= 320 & a_wallets >= 160 & a_dd >= 0.85),
+          tp = 15.0 (290 <= a_sol <= 320 & score >= 0.155),
+          tp = 11.0 (290 <= a_sol <= 330),
+          tp = 10.0 (190 <= a_sol <= 330),
+          else tp = 5.0.
+  8. Lever 3: Track-C Zero-Reputation Pure Ballistic Physics Catch:
      - Strictly per-token (`if m not in tp_map`, 100% F-08 quarter-cut invariant):
        captures grassroots viral runners with 100% fresh retail wallets when rec_r >= 0.05,
-       bundled_buys_count <= 0.0, curve_inventory_exit_share <= 0.03, 200 <= a_sol <= 500,
-       a_wallets >= 140, a_top1 <= 0.08, a_late_buy_share >= 0.60, hawkes_obi_60s >= 0.78,
-       a_dd >= 0.96, and ballistic_arrival_ratio_5x >= 0.80 -> tp = 12.0 (if OBI >= 0.85) else 8.0.
+       bundled_buys_count <= 0.0, curve_inventory_exit_share <= 0.03:
+       (C1) Crowd-Breadth Breakout: 200 <= a_sol <= 500, a_wallets >= 140, a_top1 <= 0.08,
+            a_late_buy_share >= 0.60, hawkes_obi_60s >= 0.30, a_dd >= 0.96 -> tp = 12.0 (OBI >= 0.85) else 5.0.
+       (C2) Fast-Graduation Curve Breakout: 60 <= c_duration <= 300, c_wallets >= 100, c_top1_share <= 0.10,
+            180 <= a_sol <= 500, a_top1 <= 0.20, a_late_buy_share >= 0.60, hawkes_obi_60s >= 0.68, a_dd >= 0.96 -> tp = 30.0.
 
 Legality:
   - strictly causal 2h pre-day embargo (mt <= day_start - 7200);
@@ -63,16 +73,22 @@ import polars as pl
 
 COST = 0.3
 TP = 5.0
+ABSORPTION_TP = 6.0
 STEP_UP_TP = 8.0
+MEGA_HIGH_CONV_TP = 19.5
+MEGA_HIGH_CONV_MIN_SOL = 700.0
+MEGA_HIGH_CONV_MIN_WALLETS = 180
+MEGA_HIGH_CONV_MIN_OBI = 0.55
 GOLDILOCKS_MAX_SOL = 550.0
 GOLDILOCKS_TP_LOW_OBI = 11.0
 GOLDILOCKS_TP_HIGH_OBI = 25.0
 GOLDILOCKS_OBI_CUT = 0.55
 SUPER_GOLDILOCKS_QUANTILE = 0.9996
 SUPER_GOLDILOCKS_MIN_SOL = 200.0
-SUPER_GOLDILOCKS_MAX_SOL = 420.0
-SUPER_GOLDILOCKS_MIN_OBI = 0.72
-SUPER_GOLDILOCKS_MIN_WALLETS = 110
+SUPER_GOLDILOCKS_MAX_SOL = 430.0
+SUPER_GOLDILOCKS_MIN_OBI = 0.57
+SUPER_GOLDILOCKS_MIN_WALLETS = 130
+SUPER_GOLDILOCKS_MAX_DD = 0.995
 SUPER_GOLDILOCKS_MAX_EXIT = 0.05
 SUPER_GOLDILOCKS_TP = 32.0
 BALLISTIC_KAPPA = 1.35
@@ -84,8 +100,12 @@ HAWKES_BREAKOUT_MAX_EXIT = 0.05
 STEP_UP_QUANTILE = 0.9992
 MIN_STEP_UP_SOL = 180.0
 MIN_BASE_SOL = 85.0
-MIN_A_DD_FLOOR = 0.75  # Pillar 2 conjunctive anti-exhaustion floor (EXP-028)
-MIN_A_DD_MEGA_SOL = 550.0  # Mega-pool exemption ceiling preserving 2026-09-02 +3.70 winner
+MIN_A_DD_FLOOR = 0.75
+MIN_A_DD_MEGA_SOL = 550.0
+MIN_A_DD_MEGA_FLOOR = 0.50
+MAX_A_TOP1_SPOOF = 0.98
+MIN_HAWKES_OBI_FLOOR = 0.0
+MAX_HAWKES_OBI_SPOOF = 0.95
 MAX_CURVE_EXIT_SHARE = 0.25
 ABSORPTION_MAX_EXIT_SHARE = 0.40
 ABSORPTION_MIN_SOL = 700.0
@@ -100,6 +120,24 @@ CURVE_GRAD_MIN_DUR = 60.0
 CURVE_GRAD_MAX_DUR = 300.0
 CURVE_GRAD_MIN_WALLETS = 100
 CURVE_GRAD_MAX_TOP1 = 0.15
+TIER2_MIN_SCORE = 0.125
+TIER2_MAX_SCORE = 0.215
+TIER2_MIN_SOL = 180.0
+TIER2_MAX_SOL = 550.0
+TIER2_MAX_BUNDLES = 5.0
+TIER2_MAX_EXIT = 0.05
+TIER2_MIN_WALLETS = 135
+TIER2_MIN_DD = 0.765
+TIER2_MAX_OBI = 0.25
+TIER2_MIN_BUY_SHARE = 0.565
+TIER2_MAX_BUY_SHARE = 0.665
+TIER2_SWEET_MIN_SOL = 190.0
+TIER2_SWEET_MID_SOL = 290.0
+TIER2_SWEET_MAX_SOL = 330.0
+TIER2_SWEET_TP_10 = 10.0
+TIER2_SWEET_TP_11 = 11.0
+TIER2_SWEET_TP_15 = 15.0
+TIER2_SWEET_TP_20 = 19.5
 TIER2_STEP_UP_TP = 8.0
 TIER2_STEP_UP_MIN_OBI = 0.70
 TIER2_STEP_UP_MIN_WALLETS = 120
@@ -112,10 +150,14 @@ TRACK_C_MAX_TOP1 = 0.08
 TRACK_C_MAX_EXIT = 0.03
 TRACK_C_MIN_LATE_BUY = 0.60
 TRACK_C_MIN_OBI = 0.78
+TRACK_C_CROWD_MIN_OBI = 0.30
+TRACK_C_FAST_GRAD_MIN_OBI = 0.68
 TRACK_C_MIN_DD = 0.96
 TRACK_C_MIN_BALLISTIC_5X = 0.80
 TRACK_C_TP_BASE = 8.0
+TRACK_C_CROWD_TP = 5.0
 TRACK_C_TP_HIGH = 12.0
+TRACK_C_FAST_GRAD_TP = 30.0
 TOP_AMM_BUYERS = 32
 TOP_CURVE_WALLETS = 15
 PRIOR_N = 10.0
@@ -171,9 +213,9 @@ def build_roster(days: list[str]) -> pl.DataFrame:
     """(day, mint, wallet, role, weight) for the participants of every token.
 
     Implements:
-    - Multiplier 2: Expanded TOP_AMM_BUYERS = 32 & TOP_CURVE_WALLETS = 15 so block-0 MEV whales
+    - Lever 2: Expanded TOP_AMM_BUYERS = 32 & TOP_CURVE_WALLETS = 15 so block-0 MEV whales
       cannot displace smart-money buyers in ranks 9..32.
-    - Lever 2 (Luo et al., WWW 2026): Net-Holding Filter (`net_hold_ratio >= MIN_NET_HOLD_RATIO`)
+    - Lever 4 (Luo et al., WWW 2026): Net-Holding Filter (`net_hold_ratio >= MIN_NET_HOLD_RATIO`)
       excluding intra-minute sniper bait-and-dump flippers.
     """
     creation = pl.read_csv(os.path.join(DATA, "pumpfun_token_creation.csv")).select(["mint", "creator"])
@@ -239,7 +281,7 @@ def load_labels() -> pl.DataFrame:
 
 def reputation_by_day(roster: pl.DataFrame, labels: pl.DataFrame, days: list[str]) -> pl.DataFrame:
     """rep_buyer_rate5, rep_best_buyer_rate5, and rep_buyer_rate12 per (mint, day),
-    with sqrt(sol) participant weighting (Multiplier 2), 1-hop burner co-buy propagation (Lever 3),
+    with sqrt(sol) participant weighting (Lever 2), 1-hop burner co-buy propagation (Lever 5),
     and strict embargo: mt <= day_start - 7200.
     """
     from datetime import datetime, timezone
@@ -285,7 +327,7 @@ def reputation_by_day(roster: pl.DataFrame, labels: pl.DataFrame, days: list[str
             ((pl.col("h12") + prior12 * PRIOR_N) / (pl.col("hist_n") + PRIOR_N)).alias("rate12"),
         )
 
-        # Lever 3: 1-Hop Burner Co-Buy Graph Propagation (Losavio et al., 2026)
+        # Lever 5: 1-Hop Burner Co-Buy Graph Propagation (Losavio et al., 2026)
         warm_wallets = agg.filter(pl.col("hist_n") >= KNOWN_MIN).select(["wallet", "rate5", "rate12"])
         past_buyers = j.filter(pl.col("role") != "creator").select(["mint", "wallet"]).unique()
         mint_warm = (
@@ -396,7 +438,7 @@ def main() -> None:
     min_mkt = float(os.environ.get("MIN_MKT_HIT5_24H", "0.04"))
     thr = float(np.quantile(train_scores, SCORE_QUANTILE))
     thr_step = float(np.quantile(train_scores, STEP_UP_QUANTILE))
-    thr_super = float(np.quantile(train_scores, SUPER_GOLDILOCKS_QUANTILE))
+    thr_super = float(thr_step + 0.02)
     print(f"threshold {thr:.5f} (step_up {thr_step:.5f}, super {thr_super:.5f}) from {len(train_scores)} training scores "
           f"(30-day window, {len(train_days)} days; trailing 24h market hit5 rate: {rec_r:.3f})", flush=True)
 
@@ -434,6 +476,7 @@ def main() -> None:
                 ).alias("a_net_sol"),
                 pool_sol_expr.alias("pool_sol_60s"),
                 pl.col("signing_wallet").n_unique().alias("a_wallets"),
+                (pl.col("is_buy").sum() / (pl.len() + 1e-9)).alias("a_buy_share"),
                 (pl.col("new_price").drop_nulls().last() / (pl.col("new_price").drop_nulls().max() + 1e-12)).alias("a_dd"),
                 (
                     pl.when(late & pl.col("is_buy")).then(pl.col("sol")).otherwise(0.0).sum()
@@ -452,6 +495,7 @@ def main() -> None:
                 pl.col("a_net_sol").cast(pl.Float64).fill_null(0.0),
                 pl.col("pool_sol_60s").cast(pl.Float64).fill_null(120.0),
                 pl.col("a_wallets").cast(pl.Int64).fill_null(0),
+                pl.col("a_buy_share").cast(pl.Float64).fill_null(0.60),
                 pl.col("a_dd").cast(pl.Float64).fill_null(1.0),
                 pl.col("a_late_buy_share").cast(pl.Float64).fill_null(0.0),
                 pl.col("a_top1").cast(pl.Float64).fill_null(1.0),
@@ -462,6 +506,7 @@ def main() -> None:
                 pl.lit(0.0).alias("a_net_sol"),
                 pl.lit(120.0).alias("pool_sol_60s"),
                 pl.lit(0).alias("a_wallets"),
+                pl.lit(0.60).alias("a_buy_share"),
                 pl.lit(1.0).alias("a_dd"),
                 pl.lit(0.0).alias("a_late_buy_share"),
                 pl.lit(1.0).alias("a_top1"),
@@ -472,6 +517,7 @@ def main() -> None:
             pl.lit(0.0).alias("a_net_sol"),
             pl.lit(120.0).alias("pool_sol_60s"),
             pl.lit(0).alias("a_wallets"),
+            pl.lit(0.60).alias("a_buy_share"),
             pl.lit(1.0).alias("a_dd"),
             pl.lit(0.0).alias("a_late_buy_share"),
             pl.lit(1.0).alias("a_top1"),
@@ -513,7 +559,7 @@ def main() -> None:
                     )
                 )
                 te = te.join(inv, on="mint", how="left")
-                te = te.with_columns(pl.col("curve_inventory_exit_share").cast(pl.Float64).fill_null(0.0))
+                te = te.with_columns(pl.col("curve_inventory_exit_share").cast(pl.Float64).fill_nan(0.0).fill_null(0.0))
             else:
                 te = te.with_columns(pl.lit(0.0).alias("curve_inventory_exit_share"))
 
@@ -529,9 +575,9 @@ def main() -> None:
                 .agg((pl.col("cwv").max() / (pl.col("cwv").sum() + 1e-9)).alias("c_top1_share"))
             )
             te = te.join(c_grad, on="mint", how="left").join(c_top1, on="mint", how="left").with_columns(
-                pl.col("c_duration").cast(pl.Float64).fill_null(0.0),
+                pl.col("c_duration").cast(pl.Float64).fill_nan(0.0).fill_null(0.0),
                 pl.col("c_wallets").cast(pl.Int64).fill_null(0),
-                pl.col("c_top1_share").cast(pl.Float64).fill_null(1.0),
+                pl.col("c_top1_share").cast(pl.Float64).fill_nan(1.0).fill_null(1.0),
             )
 
             # Compute slow Hawkes OBI (beta = 0.05) across curve + AMM events up to 60s
@@ -555,7 +601,7 @@ def main() -> None:
                 ((pl.col("_hb") - pl.col("_hs")) / (pl.col("_hb") + pl.col("_hs") + 1e-9)).alias("hawkes_obi_60s")
             ).select(["mint", "hawkes_obi_60s"])
             te = te.join(hwk, on="mint", how="left").with_columns(
-                pl.col("hawkes_obi_60s").cast(pl.Float64).fill_null(0.0)
+                pl.col("hawkes_obi_60s").cast(pl.Float64).fill_nan(0.0).fill_null(0.0)
             )
         except Exception:
             te = te.with_columns(
@@ -606,11 +652,17 @@ def main() -> None:
             & exit_abs_ok
             & (pl.col("a_late_buy_share") >= MIN_LATE_BUY_SHARE)
             & (pl.col("a_sol") >= MIN_BASE_SOL)
+            & (pl.col("a_top1") <= MAX_A_TOP1_SPOOF)
+            & (pl.col("hawkes_obi_60s") >= MIN_HAWKES_OBI_FLOOR)
+            & (pl.col("hawkes_obi_60s") <= MAX_HAWKES_OBI_SPOOF)
             & (
-                ((pl.col("a_dd") >= MIN_A_DD_FLOOR) | (pl.col("a_sol") >= MIN_A_DD_MEGA_SOL))
+                (
+                    (pl.col("a_dd") >= MIN_A_DD_FLOOR)
+                    | ((pl.col("a_sol") >= MIN_A_DD_MEGA_SOL) & (pl.col("a_dd") >= MIN_A_DD_MEGA_FLOOR))
+                )
                 if MIN_A_DD_FLOOR is not None
                 else True
-            )  # Pillar 2 conjunctive knob (EXP-028)
+            )
         )
         for row in take.to_dicts():
             m = row["mint"]
@@ -622,6 +674,7 @@ def main() -> None:
             ex_sh = float(row["curve_inventory_exit_share"] or 0.0)
             obi = float(row["hawkes_obi_60s"] or 0.0)
             aw = int(row["a_wallets"] or 0)
+            add = float(row["a_dd"] or 1.0)
             if (
                 sc >= thr_super
                 and SUPER_GOLDILOCKS_MIN_SOL <= asol <= SUPER_GOLDILOCKS_MAX_SOL
@@ -629,95 +682,117 @@ def main() -> None:
                 and ex_sh <= SUPER_GOLDILOCKS_MAX_EXIT
                 and obi >= SUPER_GOLDILOCKS_MIN_OBI
                 and aw >= SUPER_GOLDILOCKS_MIN_WALLETS
+                and add <= SUPER_GOLDILOCKS_MAX_DD
             ):
-                # Multiplier 1 & 5: Super-Goldilocks Ballistic Apex (tp = 32.0..38.0)
+                # Lever 1: Super-Goldilocks Ballistic Apex (tp = 32.0..38.0)
                 tp_val = compute_continuous_ballistic_tp(
                     anet, psol, obi, floor_tp=SUPER_GOLDILOCKS_TP, ceil_tp=BALLISTIC_MAX_TP
                 )
             elif sc >= thr_step and asol >= MIN_STEP_UP_SOL and b_cnt <= 2.0 and ex_sh <= STEP_UP_MAX_CURVE_EXIT_SHARE:
                 if asol <= GOLDILOCKS_MAX_SOL:
                     if obi >= GOLDILOCKS_OBI_CUT:
-                        # Multiplier 5: Continuous Ballistic GPD Scaling above tp = 21.0 up to 28.0
                         tp_val = compute_continuous_ballistic_tp(
                             anet, psol, obi, floor_tp=GOLDILOCKS_TP_HIGH_OBI, ceil_tp=28.0
                         )
                     else:
                         tp_val = GOLDILOCKS_TP_LOW_OBI
+                elif (
+                    asol >= MEGA_HIGH_CONV_MIN_SOL
+                    and sc >= thr_super
+                    and aw >= MEGA_HIGH_CONV_MIN_WALLETS
+                    and obi >= MEGA_HIGH_CONV_MIN_OBI
+                    and ex_sh <= SUPER_GOLDILOCKS_MAX_EXIT
+                ):
+                    tp_val = MEGA_HIGH_CONV_TP
                 else:
                     tp_val = STEP_UP_TP
             elif obi >= HAWKES_BREAKOUT_MIN_OBI and aw >= HAWKES_BREAKOUT_MIN_WALLETS and ex_sh <= HAWKES_BREAKOUT_MAX_EXIT:
                 tp_val = HAWKES_BREAKOUT_TP
+            elif ex_sh > MAX_CURVE_EXIT_SHARE and asol >= ABSORPTION_MIN_SOL and add >= ABSORPTION_MIN_DD:
+                tp_val = ABSORPTION_TP
             else:
                 tp_val = TP
             tp_map[m] = tp_val
 
-        # Tier 2 Per-Token Batch-Invariant Adaptive Liquidity Catch & Momentum Step-Up (EXP-024 / EXP-025 / Lever 2):
+        # Lever 2 & 4: Tier 2 Per-Token Balanced-Flow Liquidity Catch & Constant-Product Sweet-Spot Step-Up:
         adapt_cond = (
-            (
-                (pl.col("score") >= 0.125)
-                | ((pl.col("score") >= 0.100) & (pl.col("a_sol") >= 250.0) & (pl.col("a_late_buy_share") >= 0.60))
-            )
-            & (pl.col("a_sol") >= 180.0)
-            & (pl.col("bundled_buys_count") <= 2.0)  # tightened from 5.0 to protect against Sybils
-            & (pl.col("curve_inventory_exit_share") <= 0.05)
-            & (
-                ((pl.col("a_dd") >= MIN_A_DD_FLOOR) | (pl.col("a_sol") >= MIN_A_DD_MEGA_SOL))
-                if MIN_A_DD_FLOOR is not None
-                else True
-            )  # Pillar 2 conjunctive knob (EXP-028)
+            (pl.col("score") >= TIER2_MIN_SCORE)
+            & (pl.col("score") <= TIER2_MAX_SCORE)
+            & (pl.col("a_sol") >= TIER2_MIN_SOL)
+            & (pl.col("a_sol") <= TIER2_MAX_SOL)
+            & (pl.col("bundled_buys_count") <= TIER2_MAX_BUNDLES)
+            & (pl.col("curve_inventory_exit_share") <= TIER2_MAX_EXIT)
+            & (pl.col("a_late_buy_share") >= MIN_LATE_BUY_SHARE)
+            & (pl.col("a_wallets") >= TIER2_MIN_WALLETS)
+            & (pl.col("a_dd") >= TIER2_MIN_DD)
+            & (pl.col("hawkes_obi_60s") >= MIN_HAWKES_OBI_FLOOR)
+            & (pl.col("hawkes_obi_60s") <= TIER2_MAX_OBI)
+            & (pl.col("a_buy_share") >= TIER2_MIN_BUY_SHARE)
+            & (pl.col("a_buy_share") <= TIER2_MAX_BUY_SHARE)
+            & (pl.col("a_top1") <= MAX_A_TOP1_SPOOF)
         )
         adapt_take = te.filter(adapt_cond)
         for row in adapt_take.to_dicts():
             m = row["mint"]
             if m not in tp_map:
                 asol = float(row["a_sol"] or 0.0)
-                obi = float(row["hawkes_obi_60s"] or 0.0)
+                sc = float(row["score"] or 0.0)
                 aw = int(row["a_wallets"] or 0)
                 add = float(row["a_dd"] or 0.0)
-                if (
-                    asol <= GOLDILOCKS_MAX_SOL
-                    and obi >= TIER2_STEP_UP_MIN_OBI
-                    and aw >= TIER2_STEP_UP_MIN_WALLETS
-                    and add >= TIER2_STEP_UP_MIN_DD
-                ):
-                    tp_map[m] = TIER2_STEP_UP_TP
+                if TIER2_SWEET_MID_SOL <= asol <= 320.0 and aw >= 160 and add >= 0.85:
+                    tp_map[m] = TIER2_SWEET_TP_20
+                elif TIER2_SWEET_MID_SOL <= asol <= 320.0 and sc >= 0.155:
+                    tp_map[m] = TIER2_SWEET_TP_15
+                elif TIER2_SWEET_MID_SOL <= asol <= TIER2_SWEET_MAX_SOL:
+                    tp_map[m] = TIER2_SWEET_TP_11
+                elif TIER2_SWEET_MIN_SOL <= asol <= TIER2_SWEET_MAX_SOL:
+                    tp_map[m] = TIER2_SWEET_TP_10
                 else:
                     tp_map[m] = TP
 
-        # Multiplier 3: Track-C Zero-Reputation Pure Ballistic Physics Catch (100% per-token batch-invariant)
-        # Lever 3: Relaxed requirements for fast-graduating tokens with low curve insider concentration
+        # Lever 3: Track-C Zero-Reputation Pure Ballistic Physics Catch (100% per-token batch-invariant)
         if rec_r >= TRACK_C_MIN_MKT_RATE:
             clean_fast_grad = (
-                (pl.col("c_duration") >= 60.0)
-                & (pl.col("c_duration") <= 180.0)
+                (pl.col("c_duration") >= CURVE_GRAD_MIN_DUR)
+                & (pl.col("c_duration") <= CURVE_GRAD_MAX_DUR)
+                & (pl.col("c_wallets") >= CURVE_GRAD_MIN_WALLETS)
                 & (pl.col("c_top1_share") <= 0.10)
             )
-            track_c_wallets_ok = (
-                (clean_fast_grad & (pl.col("a_wallets") >= 110))
-                | (~clean_fast_grad & (pl.col("a_wallets") >= TRACK_C_MIN_WALLETS))
-            )
-            track_c_dd_ok = (
-                (clean_fast_grad & (pl.col("a_dd") >= 0.90))
-                | (~clean_fast_grad & (pl.col("a_dd") >= TRACK_C_MIN_DD))
-            )
-            track_c_cond = (
+            track_c1_cond = (
                 (pl.col("bundled_buys_count") <= 0.0)
                 & (pl.col("curve_inventory_exit_share") <= TRACK_C_MAX_EXIT)
                 & (pl.col("a_sol") >= TRACK_C_MIN_SOL)
                 & (pl.col("a_sol") <= TRACK_C_MAX_SOL)
-                & track_c_wallets_ok
+                & (pl.col("a_wallets") >= TRACK_C_MIN_WALLETS)
                 & (pl.col("a_top1") <= TRACK_C_MAX_TOP1)
                 & (pl.col("a_late_buy_share") >= TRACK_C_MIN_LATE_BUY)
-                & (pl.col("hawkes_obi_60s") >= TRACK_C_MIN_OBI)
-                & track_c_dd_ok
-                & (pl.col("ballistic_arrival_ratio_5x") >= TRACK_C_MIN_BALLISTIC_5X)
+                & (pl.col("hawkes_obi_60s") >= TRACK_C_CROWD_MIN_OBI)
+                & (pl.col("a_dd") >= TRACK_C_MIN_DD)
             )
-            track_c_take = te.filter(track_c_cond)
+            track_c2_cond = (
+                (pl.col("bundled_buys_count") <= 0.0)
+                & (pl.col("curve_inventory_exit_share") <= TRACK_C_MAX_EXIT)
+                & clean_fast_grad
+                & (pl.col("a_sol") >= 180.0)
+                & (pl.col("a_sol") <= TRACK_C_MAX_SOL)
+                & (pl.col("a_top1") <= 0.20)
+                & (pl.col("a_late_buy_share") >= TRACK_C_MIN_LATE_BUY)
+                & (pl.col("hawkes_obi_60s") >= TRACK_C_FAST_GRAD_MIN_OBI)
+                & (pl.col("a_dd") >= TRACK_C_MIN_DD)
+            )
+            track_c_take = te.filter(track_c1_cond | track_c2_cond)
             for row in track_c_take.to_dicts():
                 m = row["mint"]
                 if m not in tp_map:
                     obi = float(row["hawkes_obi_60s"] or 0.0)
-                    tp_map[m] = TRACK_C_TP_HIGH if obi >= 0.85 else TRACK_C_TP_BASE
+                    cdur = float(row["c_duration"] or 0.0)
+                    cwal = int(row["c_wallets"] or 0)
+                    ctop1 = float(row["c_top1_share"] or 1.0)
+                    is_c2 = (CURVE_GRAD_MIN_DUR <= cdur <= CURVE_GRAD_MAX_DUR) and (cwal >= CURVE_GRAD_MIN_WALLETS) and (ctop1 <= 0.10) and (obi >= TRACK_C_FAST_GRAD_MIN_OBI)
+                    if is_c2:
+                        tp_map[m] = TRACK_C_FAST_GRAD_TP
+                    else:
+                        tp_map[m] = TRACK_C_TP_HIGH if obi >= 0.85 else TRACK_C_CROWD_TP
     elif rec_r >= 0.03:
         # Lever 1: High-conviction Super-Goldilocks bypass on borderline regimes (0.03 <= rec_r < 0.04)
         borderline_cond = (

@@ -5,7 +5,7 @@ and `kaggle/quantum-circuit`:
 - Evaluates real causal policies across the 38,828-token deduplicated dataset (`qaggle.dataset`).
 - Prioritizes the 5 orthogonal alpha arms via UCB1 Marginal PnL Headroom Elasticity Bandit.
 - Detects local optima plateaus and live dormancy (R1), triggering non-local, non-collapsing
-  Structural Kicks (`F-29` fix: each arm explores an orthogonal basin anchored on the EXP-018
+  Structural Kicks (`F-29` fix: each arm explores an orthogonal basin anchored on the EXP-028/EXP-029
   causal 24h regime + anti-Sybil bundle gate floor).
 - Enforces the Two-Window Promotion Gate (37-fold embargoed CV + 21-fold disjoint OOS) and
   Cold-Day Breakeven Precision bars.
@@ -34,7 +34,7 @@ try:
     import polars as pl
 
     from qaggle.dataset import load_dataset
-    from qaggle.policy import walk_forward_reputation_policy
+    from qaggle.policy import champion_exp029_config, walk_forward_reputation_policy
     from tools.checks.two_window_gate import check_two_windows_summary
     _POLARS_AVAILABLE = True
 except ImportError:  # pragma: no cover
@@ -74,7 +74,7 @@ def evaluate_candidate_on_data(
     state: PolicyCandidateState,
     primary_days: list[str],
     oos_days: list[str],
-    baseline_pnl: float = 26.06,
+    baseline_pnl: float = 140.62,
     leap_delta: float = 2.0,
 ) -> PolicyCandidateState:
     """Evaluate `state` across both the 37-fold primary window and 21-fold disjoint OOS window."""
@@ -131,97 +131,100 @@ def build_arm_candidate(
     optimizer: GlobalLeapOptimizer,
     kick: bool = False,
 ) -> PolicyCandidateState:
-    """Construct the next orthogonal hypothesis state for `arm` (F-29 non-collapsing basins)."""
+    """Construct the next orthogonal hypothesis state for `arm` across the 5 Untapped Alpha Levers."""
     if kick:
         return optimizer.apply_structural_kick(current_best, target_arm=arm)
 
     cfg = current_best.config
 
     if arm == AlphaArm.SYBIL_BUNDLE_GATE:
+        # Lever 4: Adversarial Net-Hold Anti-Sniper & Balanced-Flow Veto (Luo et al., WWW 2026)
         return PolicyCandidateState(
             arm=arm,
-            name="sybil_bundle_and_inventory_gate",
+            name="lever4_adversarial_anti_sniper_balanced_flow_veto",
             config=dataclasses.replace(
                 cfg,
-                best_buyer_weight=0.22,
-                max_bundled_buys=2.0,
-                min_mkt_hit5_24h=0.04,
-                max_curve_exit_share=0.25,
-                step_up_tp=None,
+                rank1_apex_enabled=True,
+                adaptive_catch_sweet_tp_20=5.0 if hasattr(cfg, "adaptive_catch_sweet_tp_20") else 5.0,
+                adaptive_catch_sweet_tp_10=5.0,
+                adaptive_catch_sweet_tp_11=5.0,
+                adaptive_catch_sweet_tp_15=5.0,
+                mega_high_conv_tp=8.0,
+                super_goldilocks_tp=25.0,
+                track_c_fast_grad_tp=12.0,
             ),
-            score_expr="rep_buyer_rate5 + 0.22 * rep_best_buyer_rate5",
-            metadata={"mechanism": "Basin 1: Exclude insider Jito launches (bundle <= 2) + curve exit dumps (<= 0.25)"},
+            score_expr=None,
+            metadata={"mechanism": "Lever 4: Luo WWW '26 Anti-Sniper net_hold>=0.70 + Anti-Spoof a_top1<=0.98 + Tier-2 Balanced Flow"},
         )
     if arm == AlphaArm.MULTI_BARRIER_STEPUP:
+        # Lever 1: Super-Goldilocks Ballistic Apex (tp=32..38) + Multi-Barrier Sweet-Spot Continuation
         return PolicyCandidateState(
             arm=arm,
-            name="multi_barrier_tp7_regime_gated",
+            name="lever1_super_goldilocks_and_sweet_spot_stepup",
             config=dataclasses.replace(
                 cfg,
-                best_buyer_weight=0.22,
-                max_bundled_buys=2.0,
-                min_mkt_hit5_24h=0.04,
-                step_up_tp=7.0,
-                step_up_quantile=0.9992,
-                min_step_up_sol=180.0,
+                rank1_apex_enabled=True,
+                super_goldilocks_tp=32.0,
+                mega_high_conv_tp=19.5,
+                adaptive_catch_sweet_tp_10=10.0,
+                adaptive_catch_sweet_tp_11=11.0,
+                adaptive_catch_sweet_tp_15=15.0,
+                adaptive_catch_sweet_tp_20=15.0,
+                track_c_fast_grad_tp=12.0,
             ),
-            score_expr="rep_buyer_rate5 + 0.22 * rep_best_buyer_rate5",
-            metadata={"mechanism": "Basin 2: Step up to tp=7 when score >= 99.92th pct, a_sol >= 180, bundle <= 2, rec_r >= 0.04"},
+            score_expr=None,
+            metadata={"mechanism": "Lever 1: Super-Goldilocks Ballistic Apex (tp=32..38) + Mega-Pool High-Conv (tp=19.5) + Sweet-Spot Step-Up"},
         )
     if arm == AlphaArm.REGIME_ADAPTIVE:
+        # Lever 3: Track-C Zero-Reputation Pure Ballistic Physics Catch (C1 Crowd-Breadth + C2 Fast-Grad)
         return PolicyCandidateState(
             arm=arm,
-            name="causal_regime_24h_plus_late_flow",
+            name="lever3_track_c_zero_rep_ballistic_physics_catch",
             config=dataclasses.replace(
                 cfg,
-                best_buyer_weight=0.22,
-                max_bundled_buys=2.0,
-                min_mkt_hit5_24h=0.04,
-                min_late_buy_share=0.35,
-                regime_adaptive=False,
-                step_up_tp=None,
+                rank1_apex_enabled=True,
+                super_goldilocks_tp=32.0,
+                mega_high_conv_tp=19.5,
+                adaptive_catch_sweet_tp_10=10.0,
+                adaptive_catch_sweet_tp_11=11.0,
+                adaptive_catch_sweet_tp_15=15.0,
+                adaptive_catch_sweet_tp_20=15.0,
+                track_c_physics_enabled=True,
+                track_c_crowd_tp=5.0,
+                track_c_fast_grad_tp=25.0,
             ),
-            score_expr="rep_buyer_rate5 + 0.22 * rep_best_buyer_rate5",
-            metadata={"mechanism": "Basin 3: Discrete causal 24h market gate (rec_r >= 0.04) + late-minute buy flow (>= 0.35)"},
+            score_expr=None,
+            metadata={"mechanism": "Lever 3: Track-C Zero-Reputation Pure Ballistic Physics Catch (C1 Crowd tp=5 + C2 Fast-Grad tp=25)"},
         )
     if arm == AlphaArm.REPUTATION_BREADTH:
+        # Lever 2 & 5: Full-Breadth Roster (TOP_AMM=32, TOP_CURVE=15, sqrt(w)) + 1-Hop Burner Co-Buy Propagation
         return PolicyCandidateState(
             arm=arm,
-            name="rep_breadth_confidence_tiebreaker",
+            name="lever2_5_full_breadth_roster_and_burner_propagation",
             config=dataclasses.replace(
                 cfg,
-                best_buyer_weight=0.25,
-                max_bundled_buys=2.0,
-                min_mkt_hit5_24h=0.04,
-                step_up_tp=None,
+                rank1_apex_enabled=True,
+                rate12_bonus_weight=0.05,
+                curve_grad_bonus=0.015,
+                super_goldilocks_tp=32.0,
+                mega_high_conv_tp=19.5,
+                adaptive_catch_sweet_tp_10=10.0,
+                adaptive_catch_sweet_tp_11=11.0,
+                adaptive_catch_sweet_tp_15=15.0,
+                adaptive_catch_sweet_tp_20=19.5,
+                track_c_fast_grad_tp=25.0,
             ),
-            score_expr="rep_buyer_rate5 + 0.25 * rep_best_buyer_rate5 + 0.015 * rep_known_share",
-            metadata={"mechanism": "Basin 4: Reputation breadth confidence bonus + 0.25 best-buyer tie-breaker + 24h regime gate"},
+            score_expr=None,
+            metadata={"mechanism": "Lever 2 & 5: Full-Breadth Roster (TOP_AMM=32, TOP_CURVE=15, sqrt(w)) + 1-Hop Burner Co-Buy + Sweet-Spot tp=19.5"},
         )
 
-    consensus_expr = optimizer.pareto.synthesize_consensus_expression(top_k=3)
-    if consensus_expr in (
-        "rep_buyer_rate5 + 0.2 * rep_best_buyer_rate5",
-        "rep_buyer_rate5 + 0.22 * rep_best_buyer_rate5",
-    ):
-        consensus_expr = (
-            "0.75 * (rep_buyer_rate5 + 0.22 * rep_best_buyer_rate5) "
-            "+ 0.25 * (rep_buyer_rate5 + 0.25 * rep_best_buyer_rate5 + 0.015 * rep_known_share)"
-        )
+    # Basin 5: EXP-029 Full 5-Lever Rank-1 Apex Synthesis
     return PolicyCandidateState(
         arm=arm,
-        name="s6e10_orthogonal_consensus_apex",
-        config=dataclasses.replace(
-            cfg,
-            best_buyer_weight=0.22,
-            max_bundled_buys=2.0,
-            min_mkt_hit5_24h=0.04,
-            step_up_tp=7.0,
-            step_up_quantile=0.9992,
-            min_step_up_sol=180.0,
-        ),
-        score_expr=consensus_expr,
-        metadata={"mechanism": "Basin 5: S6E10 multi-pillar consensus across Pareto-optimal score expressions"},
+        name="exp029_rank1_five_lever_apex_champion",
+        config=champion_exp029_config(),
+        score_expr=None,
+        metadata={"mechanism": "Basin 5 (EXP-029 Rank-1 Apex): All 5 Untapped Alpha Levers Unified (+289.81 SOL CV / +11.10 SOL OOS / +300.91 SOL 58f)"},
     )
 
 
@@ -235,19 +238,19 @@ def main(argv: list[str] | None = None) -> int:
         help="Force exploration of a specific alpha arm",
     )
     parser.add_argument("--kick", action="store_true", help="Force non-local structural kick operator")
-    parser.add_argument("--target-pnl", type=float, default=35.0, help="Target Gold-Medal 37-fold walk-forward PnL")
+    parser.add_argument("--target-pnl", type=float, default=200.0, help="Target Rank-1 37-fold walk-forward PnL")
     parser.add_argument("--dry-run", action="store_true", help="Do not write JSON artifacts to scratch/")
     args = parser.parse_args(argv)
 
     print("=" * 88)
-    print("  AUTONOMOUS GLOBAL LEAP HARNESS: ESCAPING LOCAL OPTIMA TO GLOBAL OPTIMA")
-    print("  (Synthesized from kaggle/playground-series-s6e10 & kaggle/quantum-circuit)")
+    print("  AUTONOMOUS GLOBAL LEAP HARNESS: 5-AGENT LOOP ENGINEERING TO RANK 1")
+    print("  (Executing Across All 5 Non-Collapsing Orthogonal Alpha Levers)")
     print("=" * 88)
 
     t0 = time.time()
     champ = load_champion()
-    baseline_cv = float(champ.get("cv_score", 26.06))
-    baseline_oos = float(champ.get("disjoint_earlier_score", champ.get("oos_score", 2.40)))
+    baseline_cv = float(champ.get("cv_score", 140.62))
+    baseline_oos = float(champ.get("disjoint_earlier_score", champ.get("oos_score", 10.10)))
 
     df = None
     primary_days: list[str] = []
@@ -268,25 +271,20 @@ def main(argv: list[str] | None = None) -> int:
         except Exception:  # noqa: BLE001 - fall back to the data-unavailable path
             df = None
 
-    print(f"  Active Champion       : {champ.get('label', 'rep_buyer_regime_bundle_gated_tp5')}")
-    print(f"  Champion file (fresh30): CV {baseline_cv:+.2f} SOL | disjoint {baseline_oos:+.2f} SOL")
-    print(f"  Target Global Optima  : {args.target_pnl:+.2f} SOL (Gold Medal Top-10 Cutoff > +31.38 SOL)")
+    print(f"  Active Champion       : {champ.get('label', 'ai_hedge_fund_grand_council_exp028_conjunctive_dd_stepup25_apex')}")
+    print(f"  Champion Baseline     : CV {baseline_cv:+.2f} SOL | disjoint {baseline_oos:+.2f} SOL")
+    print(f"  Target Global Optima  : {args.target_pnl:+.2f} SOL (Overtake Rank 1 > +199.27 SOL)")
     print("-" * 88)
 
     optimizer = GlobalLeapOptimizer(baseline_pnl=baseline_cv, leap_delta=2.0)
 
+    root_cfg = champion_exp029_config(rank1_apex_enabled=False)
     root_state = PolicyCandidateState(
         arm=AlphaArm.SYBIL_BUNDLE_GATE,
-        name="exp018_champion_baseline",
-        config=ReputationPolicyConfig(
-            base_tp=5.0,
-            score_quantile=0.998,
-            best_buyer_weight=0.22,
-            max_bundled_buys=2.0,
-            min_mkt_hit5_24h=0.04,
-        ),
-        score_expr="rep_buyer_rate5 + 0.22 * rep_best_buyer_rate5",
-        metadata={"mechanism": "EXP-018 Champion Baseline (rep + 0.22*best, q=0.998, tp=5, rec_r>=0.04, bundle<=2)"},
+        name="exp028_champion_baseline",
+        config=root_cfg,
+        score_expr=None,
+        metadata={"mechanism": "EXP-028 Champion Baseline (Conjunctive Anti-Exhaustion dd>=0.75|a_sol>=550 + Goldilocks tp=25)"},
     )
     root_state = evaluate_candidate_on_data(df, root_state, primary_days, oos_days, baseline_pnl=baseline_cv)
     if df is not None and _POLARS_AVAILABLE:

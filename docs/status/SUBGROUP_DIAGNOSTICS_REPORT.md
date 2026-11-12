@@ -2,7 +2,7 @@
 
 > **Current state:** see [`docs/status/CURRENT_STATE.md`](CURRENT_STATE.md) — champion, evidence, ranked roadblocks, next steps.
 
-**Generated:** 2026-11-01 03:04 UTC (via `tools/eval/subgroup_diagnostics.py`)  
+**Generated:** 2026-11-12 06:36 UTC (via `tools/eval/subgroup_diagnostics.py`)  
 **Methodology:** Adapted from `SUBGROUP_DIAGNOSTICS_REPORT.md` in `kaggle/playground-series-s6e10`  
 **Evaluation Window:** 37 Embargoed Daily Walk-Forward Folds (`38,828` deduplicated tokens)  
 **Baseline Champion (`EXP-011`):** `+23.86 SOL` (70 takes)  
