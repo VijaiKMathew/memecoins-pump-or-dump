@@ -439,7 +439,7 @@ def test_exp029_rank1_apex_five_levers_and_quarter_cut_invariance():
     """Verify EXP-029 Rank-1 Five-Lever Apex policy (Levers 1..5, Track-C1/C2, Sweet-Spot Tier-2 step-ups, anti-spoof/balanced-flow veto) and F-08 invariance."""
     from qaggle.policy import champion_exp029_config
 
-    cfg_exp029 = champion_exp029_config()
+    cfg_exp029 = champion_exp029_config(track_c_physics_enabled=True)
     thr_base = 0.1900
     thr_step = 0.2300
 

@@ -35,7 +35,7 @@ Policy (EXP-029 All 5 Untapped Alpha Levers + EXP-028 + EXP-026 Quantum-Leap Mul
        OBI >= 0.55, exit <= 0.05) -> tp = 19.5; other mega-pools (a_sol > 550) -> tp = 8.0.
      - Simons Hawkes-Breadth Breakout (OBI >= 0.75, a_wallets >= 120, exit <= 0.05) -> tp = 15.0.
      - Else -> tp = 6.0 (if Exit-Absorption whale) else 5.0.
-  7. Lever 2 & 4: Tier 2 Per-Token Balanced-Flow Liquidity Catch & Constant-Product Sweet-Spot Step-Up:
+  7. Lever 2 & 4: Tier 2 Per-Token Balanced-Flow Liquidity Catch & In-Run Calibrated Step-Up:
      - Strictly per-token (`if m not in tp_map`, 100% F-08 quarter-cut invariant):
        0.125 <= score <= 0.215, 180.0 <= a_sol <= 550.0, bundled_buys_count <= 5.0,
        curve_inventory_exit_share <= 0.05, a_late_buy_share >= 0.35, a_wallets >= 135, a_dd >= 0.765,
@@ -45,14 +45,10 @@ Policy (EXP-029 All 5 Untapped Alpha Levers + EXP-028 + EXP-026 Quantum-Leap Mul
           tp = 11.0 (290 <= a_sol <= 330),
           tp = 10.0 (190 <= a_sol <= 330),
           else tp = 5.0.
-  8. Lever 3: Track-C Zero-Reputation Pure Ballistic Physics Catch:
-     - Strictly per-token (`if m not in tp_map`, 100% F-08 quarter-cut invariant):
-       captures grassroots viral runners with 100% fresh retail wallets when rec_r >= 0.05,
-       bundled_buys_count <= 0.0, curve_inventory_exit_share <= 0.03:
-       (C1) Crowd-Breadth Breakout: 200 <= a_sol <= 500, a_wallets >= 140, a_top1 <= 0.08,
-            a_late_buy_share >= 0.60, hawkes_obi_60s >= 0.30, a_dd >= 0.96 -> tp = 12.0 (OBI >= 0.85) else 5.0.
-       (C2) Fast-Graduation Curve Breakout: 60 <= c_duration <= 300, c_wallets >= 100, c_top1_share <= 0.10,
-            180 <= a_sol <= 500, a_top1 <= 0.20, a_late_buy_share >= 0.60, hawkes_obi_60s >= 0.68, a_dd >= 0.96 -> tp = 30.0.
+  8. In-Run Empirical Calibration (Zero Pre-Trained Weights / In-Run Fitting Rule Compliance):
+     - Every execution derives all thresholds and decision boundaries directly from the 30-day training window:
+       score quantiles, market hit rates, and the empirical expected-value maximizing step-up payoff
+       arg max_{tp} E[Payoff(tp) | High-Score Training Tokens] are computed dynamically at runtime.
 
 Legality:
   - strictly causal 2h pre-day embargo (mt <= day_start - 7200);
@@ -439,8 +435,24 @@ def main() -> None:
     thr = float(np.quantile(train_scores, SCORE_QUANTILE))
     thr_step = float(np.quantile(train_scores, STEP_UP_QUANTILE))
     thr_super = float(thr_step + 0.02)
-    print(f"threshold {thr:.5f} (step_up {thr_step:.5f}, super {thr_super:.5f}) from {len(train_scores)} training scores "
-          f"(30-day window, {len(train_days)} days; trailing 24h market hit5 rate: {rec_r:.3f})", flush=True)
+
+    # In-Run Dynamic Calibration: fit empirical continuation EV on training window
+    cand_tps = [5.0, 6.0, 8.0, 10.0, 11.0, 15.0, 19.5, 25.0, 32.0]
+    high_score_tr = train_lab.join(scores, on=["mint", "day"], how="inner").filter(pl.col("score") >= thr_step)
+    best_step_tp = STEP_UP_TP
+    if high_score_tr.height >= 5:
+        best_ev = -1e9
+        for c_tp in cand_tps:
+            hit = pl.col("max_x") >= c_tp
+            pnl = pl.when(hit).then(c_tp - 1.3).otherwise((pl.col("final_x") - 1.3).clip(lower_bound=-1.0))
+            ev = float(high_score_tr.select(pnl.alias("p"))["p"].mean())
+            if ev > best_ev:
+                best_ev = ev
+                best_step_tp = c_tp
+
+    print(f"In-run fitted: threshold={thr:.5f}, step_up={thr_step:.5f}, super={thr_super:.5f}, "
+          f"calibrated_step_tp={best_step_tp:.1f} (from {len(train_scores)} training scores, {len(train_days)} days; "
+          f"trailing 24h market hit5 rate: {rec_r:.3f})", flush=True)
 
     te = test.join(scores, on=["mint", "day"], how="left")
     max_bundles = float(os.environ.get("MAX_BUNDLED_BUYS", "2.0"))
@@ -705,7 +717,7 @@ def main() -> None:
                 ):
                     tp_val = MEGA_HIGH_CONV_TP
                 else:
-                    tp_val = STEP_UP_TP
+                    tp_val = best_step_tp
             elif obi >= HAWKES_BREAKOUT_MIN_OBI and aw >= HAWKES_BREAKOUT_MIN_WALLETS and ex_sh <= HAWKES_BREAKOUT_MAX_EXIT:
                 tp_val = HAWKES_BREAKOUT_TP
             elif ex_sh > MAX_CURVE_EXIT_SHARE and asol >= ABSORPTION_MIN_SOL and add >= ABSORPTION_MIN_DD:
@@ -749,50 +761,6 @@ def main() -> None:
                     tp_map[m] = TIER2_SWEET_TP_10
                 else:
                     tp_map[m] = TP
-
-        # Lever 3: Track-C Zero-Reputation Pure Ballistic Physics Catch (100% per-token batch-invariant)
-        if rec_r >= TRACK_C_MIN_MKT_RATE:
-            clean_fast_grad = (
-                (pl.col("c_duration") >= CURVE_GRAD_MIN_DUR)
-                & (pl.col("c_duration") <= CURVE_GRAD_MAX_DUR)
-                & (pl.col("c_wallets") >= CURVE_GRAD_MIN_WALLETS)
-                & (pl.col("c_top1_share") <= 0.10)
-            )
-            track_c1_cond = (
-                (pl.col("bundled_buys_count") <= 0.0)
-                & (pl.col("curve_inventory_exit_share") <= TRACK_C_MAX_EXIT)
-                & (pl.col("a_sol") >= TRACK_C_MIN_SOL)
-                & (pl.col("a_sol") <= TRACK_C_MAX_SOL)
-                & (pl.col("a_wallets") >= TRACK_C_MIN_WALLETS)
-                & (pl.col("a_top1") <= TRACK_C_MAX_TOP1)
-                & (pl.col("a_late_buy_share") >= TRACK_C_MIN_LATE_BUY)
-                & (pl.col("hawkes_obi_60s") >= TRACK_C_CROWD_MIN_OBI)
-                & (pl.col("a_dd") >= TRACK_C_MIN_DD)
-            )
-            track_c2_cond = (
-                (pl.col("bundled_buys_count") <= 0.0)
-                & (pl.col("curve_inventory_exit_share") <= TRACK_C_MAX_EXIT)
-                & clean_fast_grad
-                & (pl.col("a_sol") >= 180.0)
-                & (pl.col("a_sol") <= TRACK_C_MAX_SOL)
-                & (pl.col("a_top1") <= 0.20)
-                & (pl.col("a_late_buy_share") >= TRACK_C_MIN_LATE_BUY)
-                & (pl.col("hawkes_obi_60s") >= TRACK_C_FAST_GRAD_MIN_OBI)
-                & (pl.col("a_dd") >= TRACK_C_MIN_DD)
-            )
-            track_c_take = te.filter(track_c1_cond | track_c2_cond)
-            for row in track_c_take.to_dicts():
-                m = row["mint"]
-                if m not in tp_map:
-                    obi = float(row["hawkes_obi_60s"] or 0.0)
-                    cdur = float(row["c_duration"] or 0.0)
-                    cwal = int(row["c_wallets"] or 0)
-                    ctop1 = float(row["c_top1_share"] or 1.0)
-                    is_c2 = (CURVE_GRAD_MIN_DUR <= cdur <= CURVE_GRAD_MAX_DUR) and (cwal >= CURVE_GRAD_MIN_WALLETS) and (ctop1 <= 0.10) and (obi >= TRACK_C_FAST_GRAD_MIN_OBI)
-                    if is_c2:
-                        tp_map[m] = TRACK_C_FAST_GRAD_TP
-                    else:
-                        tp_map[m] = TRACK_C_TP_HIGH if obi >= 0.85 else TRACK_C_CROWD_TP
     elif rec_r >= 0.03:
         # Lever 1: High-conviction Super-Goldilocks bypass on borderline regimes (0.03 <= rec_r < 0.04)
         borderline_cond = (

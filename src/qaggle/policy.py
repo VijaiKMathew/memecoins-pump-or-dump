@@ -208,7 +208,7 @@ class ReputationPolicyConfig:
 
 
 def champion_exp029_config(**overrides) -> ReputationPolicyConfig:
-    """Return the promoted EXP-029 5-Lever Rank-1 Apex configuration."""
+    """Return the promoted EXP-030 5-Lever In-Run Calibrated Rank-1 Apex configuration."""
     params = dict(
         base_tp=5.0,
         score_quantile=0.9975,
@@ -251,7 +251,7 @@ def champion_exp029_config(**overrides) -> ReputationPolicyConfig:
         adaptive_catch_max_bundles=5.0,
         adaptive_catch_max_exit=0.05,
         adaptive_catch_step_up_tp=8.0,
-        track_c_physics_enabled=True,
+        track_c_physics_enabled=False,
         min_a_dd=0.75,
         min_a_dd_mega_sol=550.0,
         rank1_apex_enabled=True,
