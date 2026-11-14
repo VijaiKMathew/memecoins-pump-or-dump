@@ -1,0 +1,1523 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Memecoins Pump or Dump — Complete Project Architecture, Pipeline, Roadblocks &amp; Top-5 Master Blueprint</title>
+  <style>
+    :root {
+      --bg-primary: #0b0f19;
+      --bg-secondary: #111827;
+      --bg-card: rgba(22, 31, 51, 0.78);
+      --bg-card-hover: rgba(30, 41, 59, 0.96);
+      --bg-code: #070a12;
+      --text-primary: #f3f4f6;
+      --text-secondary: #9ca3af;
+      --text-muted: #6b7280;
+      --border-color: rgba(255, 255, 255, 0.09);
+      --border-highlight: rgba(56, 189, 248, 0.38);
+      --accent-cyan: #38bdf8;
+      --accent-indigo: #818cf8;
+      --accent-emerald: #34d399;
+      --accent-amber: #f59e0b;
+      --accent-rose: #f43f5e;
+      --accent-purple: #c084fc;
+      --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+      --font-mono: 'JetBrains Mono', 'Fira Code', 'SF Mono', Menlo, Consolas, monospace;
+      --sidebar-width: 300px;
+    }
+
+    [data-theme="light"] {
+      --bg-primary: #f8fafc;
+      --bg-secondary: #f1f5f9;
+      --bg-card: rgba(255, 255, 255, 0.96);
+      --bg-card-hover: #ffffff;
+      --bg-code: #0f172a;
+      --text-primary: #0f172a;
+      --text-secondary: #475569;
+      --text-muted: #64748b;
+      --border-color: rgba(0, 0, 0, 0.1);
+      --border-highlight: rgba(2, 132, 199, 0.4);
+      --accent-cyan: #0284c7;
+      --accent-indigo: #4f46e5;
+      --accent-emerald: #059669;
+      --accent-amber: #d97706;
+      --accent-rose: #e11d48;
+      --accent-purple: #7e22ce;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; font-family: var(--font-sans); background: var(--bg-primary); color: var(--text-primary); line-height: 1.62; }
+    body { display: flex; flex-direction: column; min-height: 100vh; overflow-x: hidden; }
+    a { color: var(--accent-cyan); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+
+    #progress-bar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      height: 3px;
+      background: linear-gradient(90deg, var(--accent-cyan), var(--accent-indigo), var(--accent-emerald), var(--accent-amber));
+      width: 0%;
+      z-index: 9999;
+      transition: width 0.1s ease-out;
+    }
+
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      background: var(--bg-card);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border-bottom: 1px solid var(--border-color);
+      padding: 12px 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .brand {
+      font-family: var(--font-mono);
+      font-weight: 800;
+      font-size: 1rem;
+      color: var(--accent-cyan);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .header-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+    .app-layout { display: flex; max-width: 1700px; width: 100%; margin: 0 auto; flex: 1; }
+
+    aside {
+      width: var(--sidebar-width);
+      flex-shrink: 0;
+      padding: 24px 16px;
+      position: sticky;
+      top: 61px;
+      height: calc(100vh - 61px);
+      overflow-y: auto;
+      border-right: 1px solid var(--border-color);
+      display: none;
+    }
+    @media (min-width: 1080px) { aside { display: block; } }
+
+    aside nav ul { list-style: none; display: flex; flex-direction: column; gap: 4px; }
+    aside nav a {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 10px;
+      font-size: 0.8rem;
+      color: var(--text-secondary);
+      text-decoration: none;
+      border-radius: 6px;
+      transition: all 0.15s;
+    }
+    aside nav a:hover, aside nav a.active {
+      color: var(--accent-cyan);
+      background: rgba(56, 189, 248, 0.1);
+    }
+    .nav-badge {
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      background: var(--bg-secondary);
+      padding: 2px 6px;
+      border-radius: 4px;
+      color: var(--text-muted);
+      flex-shrink: 0;
+    }
+
+    main {
+      flex: 1;
+      padding: 32px 24px 80px;
+      max-width: 1320px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 52px;
+    }
+    @media (min-width: 768px) { main { padding: 40px 36px 96px; } }
+
+    .card {
+      background: var(--bg-card);
+      backdrop-filter: blur(8px);
+      border: 1px solid var(--border-color);
+      border-radius: 12px;
+      padding: 22px;
+      transition: all 0.2s ease-in-out;
+    }
+    .card-hover:hover {
+      border-color: var(--border-highlight);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.28);
+      transform: translateY(-2px);
+    }
+
+    .section-header {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      border-bottom: 1px solid var(--border-color);
+      padding-bottom: 14px;
+      margin-bottom: 22px;
+    }
+    .section-num {
+      width: 36px;
+      height: 36px;
+      border-radius: 8px;
+      background: rgba(56, 189, 248, 0.15);
+      color: var(--accent-cyan);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--font-mono);
+      font-weight: 700;
+      font-size: 0.88rem;
+      flex-shrink: 0;
+    }
+    .section-title { font-size: 1.42rem; font-weight: 700; color: var(--text-primary); }
+
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(215px, 1fr)); gap: 14px; }
+    .kpi-card { background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 10px; padding: 18px; }
+    .kpi-label { font-size: 0.71rem; font-family: var(--font-mono); text-transform: uppercase; color: var(--text-muted); letter-spacing: 0.5px; }
+    .kpi-value { font-size: 1.75rem; font-weight: 800; font-family: var(--font-mono); margin: 6px 0; color: var(--accent-emerald); }
+    .kpi-sub { font-size: 0.76rem; color: var(--text-secondary); }
+
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 16px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+
+    .table-container { width: 100%; overflow-x: auto; border: 1px solid var(--border-color); border-radius: 8px; background: var(--bg-card); }
+    table { width: 100%; border-collapse: collapse; text-align: left; font-size: 0.85rem; }
+    th { background: var(--bg-secondary); padding: 11px 14px; font-family: var(--font-mono); font-size: 0.73rem; text-transform: uppercase; color: var(--text-muted); border-bottom: 1px solid var(--border-color); letter-spacing: 0.4px; }
+    td { padding: 11px 14px; border-bottom: 1px solid var(--border-color); color: var(--text-secondary); vertical-align: top; }
+    tr:last-child td { border-bottom: none; }
+    tr:hover td { background: rgba(255, 255, 255, 0.02); }
+
+    .pill { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 9999px; font-size: 0.73rem; font-family: var(--font-mono); font-weight: 600; text-decoration: none; }
+    .pill-cyan { background: rgba(56, 189, 248, 0.15); color: var(--accent-cyan); border: 1px solid rgba(56, 189, 248, 0.3); }
+    .pill-emerald { background: rgba(52, 211, 153, 0.15); color: var(--accent-emerald); border: 1px solid rgba(52, 211, 153, 0.3); }
+    .pill-rose { background: rgba(244, 63, 94, 0.15); color: var(--accent-rose); border: 1px solid rgba(244, 63, 94, 0.3); }
+    .pill-amber { background: rgba(245, 158, 11, 0.15); color: var(--accent-amber); border: 1px solid rgba(245, 158, 11, 0.3); }
+    .pill-indigo { background: rgba(129, 140, 248, 0.15); color: var(--accent-indigo); border: 1px solid rgba(129, 140, 248, 0.3); }
+    .pill-purple { background: rgba(192, 132, 252, 0.15); color: var(--accent-purple); border: 1px solid rgba(192, 132, 252, 0.3); }
+
+    code {
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      background: rgba(56, 189, 248, 0.09);
+      color: var(--accent-cyan);
+      padding: 2px 5px;
+      border-radius: 4px;
+    }
+    pre {
+      background: var(--bg-code);
+      color: #e2e8f0;
+      padding: 14px 16px;
+      border-radius: 8px;
+      border: 1px solid var(--border-color);
+      overflow-x: auto;
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      line-height: 1.55;
+    }
+
+    .diagram-container { width: 100%; overflow-x: auto; background: var(--bg-code); border: 1px solid var(--border-color); border-radius: 10px; padding: 20px; }
+    .svg-diagram { width: 100%; min-width: 780px; height: auto; }
+    .svg-box { fill: #111827; stroke: rgba(255,255,255,0.16); stroke-width: 1.5; rx: 8; }
+    .svg-box-cyan { fill: rgba(56, 189, 248, 0.11); stroke: #38bdf8; stroke-width: 2; rx: 8; }
+    .svg-box-emerald { fill: rgba(52, 211, 153, 0.11); stroke: #34d399; stroke-width: 2; rx: 8; }
+    .svg-box-amber { fill: rgba(245, 158, 11, 0.11); stroke: #f59e0b; stroke-width: 2; rx: 8; }
+    .svg-box-purple { fill: rgba(192, 132, 252, 0.11); stroke: #c084fc; stroke-width: 2; rx: 8; }
+    .svg-box-rose { fill: rgba(244, 63, 94, 0.11); stroke: #f43f5e; stroke-width: 2; rx: 8; }
+    .svg-text { fill: #f3f4f6; font-family: var(--font-sans); font-size: 12.5px; font-weight: 700; text-anchor: middle; }
+    .svg-subtext { fill: #9ca3af; font-family: var(--font-mono); font-size: 10.5px; text-anchor: middle; }
+    .svg-arrow { stroke: #38bdf8; stroke-width: 1.8; marker-end: url(#arrowhead); fill: none; }
+    .svg-arrow-emerald { stroke: #34d399; stroke-width: 1.8; marker-end: url(#arrowhead-emerald); fill: none; }
+    .svg-arrow-amber { stroke: #f59e0b; stroke-width: 1.8; stroke-dasharray: 4 3; marker-end: url(#arrowhead-amber); fill: none; }
+
+    .slider-group { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; }
+    .slider-label { display: flex; justify-content: space-between; font-size: 0.82rem; font-family: var(--font-mono); color: var(--text-secondary); }
+    input[type=range] { width: 100%; accent-color: var(--accent-cyan); cursor: pointer; }
+    .sim-panel { background: var(--bg-code); border: 1px solid var(--border-color); border-radius: 10px; padding: 18px; }
+
+    .timeline { position: relative; padding-left: 24px; border-left: 2px solid var(--border-color); display: flex; flex-direction: column; gap: 18px; }
+    .timeline-node { position: relative; }
+    .timeline-dot { position: absolute; left: -31px; top: 6px; width: 12px; height: 12px; border-radius: 50%; background: var(--accent-cyan); border: 2px solid var(--bg-primary); }
+
+    .filter-bar { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+    .filter-btn {
+      background: var(--bg-secondary);
+      border: 1px solid var(--border-color);
+      color: var(--text-secondary);
+      padding: 6px 12px;
+      border-radius: 6px;
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      cursor: pointer;
+    }
+    .filter-btn.active {
+      background: rgba(56, 189, 248, 0.16);
+      color: var(--accent-cyan);
+      border-color: var(--accent-cyan);
+      font-weight: 700;
+    }
+  </style>
+</head>
+<body>
+  <div id="progress-bar"></div>
+
+  <header>
+    <div class="brand">
+      <span>⚡ KAGGLE_ARCHITECTURE_DOSSIER</span>
+      <span style="color: var(--text-muted)">/</span>
+      <span style="color: var(--text-primary); font-size: 0.92rem;">memecoins-pump-or-dump (EXP-028 Champion)</span>
+    </div>
+    <div class="header-actions">
+      <a href="https://www.kaggle.com/competitions/memecoins-pump-or-dump" target="_blank" class="pill pill-indigo">Kaggle Competition &nearr;</a>
+      <span class="pill pill-emerald">37f CV: +140.62 SOL | 21f Disjoint OOS: +10.10 SOL</span>
+      <span class="pill pill-amber">Public 1d LB: +9.10 SOL | Bot Pin: v7 (v8 Ready)</span>
+      <button onclick="toggleTheme()" class="pill pill-cyan" style="cursor: pointer;" title="Toggle Dark/Light Mode">🌓 Theme</button>
+    </div>
+  </header>
+
+  <div class="app-layout">
+    <aside>
+      <nav>
+        <p style="font-size: 0.72rem; font-weight: 700; text-transform: uppercase; color: var(--text-muted); margin-bottom: 10px; letter-spacing: 0.5px;">13-Section Architecture Guide</p>
+        <ul>
+          <li><a href="#sec-00"><span class="nav-badge">00</span> Executive KPI &amp; State</a></li>
+          <li><a href="#sec-01"><span class="nav-badge">01</span> Project &amp; Metric Physics</a></li>
+          <li><a href="#sec-02"><span class="nav-badge">02</span> Data Schema &amp; Tapes</a></li>
+          <li><a href="#sec-03"><span class="nav-badge">03</span> System Architecture</a></li>
+          <li><a href="#sec-04"><span class="nav-badge">04</span> End-to-End Pipeline</a></li>
+          <li><a href="#sec-05"><span class="nav-badge">05</span> EXP-028 Policy &amp; Math</a></li>
+          <li><a href="#sec-06"><span class="nav-badge">06</span> Interactive Simulator</a></li>
+          <li><a href="#sec-07"><span class="nav-badge">07</span> Current Roadblocks (R1–R5)</a></li>
+          <li><a href="#sec-08"><span class="nav-badge">08</span> Bug &amp; Failure Atlas</a></li>
+          <li><a href="#sec-09"><span class="nav-badge">09</span> Top-5 Competitor Intel</a></li>
+          <li><a href="#sec-10"><span class="nav-badge">10</span> How to Reach Top 5 LB</a></li>
+          <li><a href="#sec-11"><span class="nav-badge">11</span> Next Steps &amp; Runbook</a></li>
+          <li><a href="#sec-12"><span class="nav-badge">12</span> Experiments &amp; Gates</a></li>
+        </ul>
+      </nav>
+    </aside>
+
+    <main>
+
+      <!-- 00. EXECUTIVE KPI DASHBOARD -->
+      <section id="sec-00">
+        <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px;">
+          <span class="pill pill-emerald">Champion: EXP-028 Conjunctive Anti-Exhaustion + Goldilocks Step-Up</span>
+          <span class="pill pill-cyan">Team: zoro-in-action (vijaikm)</span>
+          <span class="pill pill-purple">Freeze: 2026-11-30 23:59 UTC &bull; Scoring: 2026-12-01 &rarr; 12-14</span>
+        </div>
+        <h1 style="font-size: 2.15rem; font-weight: 800; line-height: 1.2; margin-bottom: 12px; color: var(--text-primary);">
+          Memecoins Pump or Dump — Complete Architecture, Roadblocks &amp; Top-5 Master Blueprint
+        </h1>
+        <p style="color: var(--text-secondary); font-size: 1.02rem; max-width: 980px; line-height: 1.65; margin-bottom: 22px;">
+          Authoritative technical architecture for <a href="https://www.kaggle.com/competitions/memecoins-pump-or-dump" target="_blank">Memecoins: Pump or Dump?</a> on Solana. Synthesizes the 18.53 GB dual-venue swap tape schema, the <strong>EXP-028 Grand Council Quantum-Leap Apex</strong> kernel (<a href="file:///Users/vijaikm/Documents/Other-AI-stuff/3-kaggle/memecoins-pump-or-dump/notebooks/kernels/reputation_policy.py"><code>reputation_policy.py</code></a>), the adversarial audit of why the 1-day leaderboard sits at <code>+9.10 SOL</code> while 37-fold CV is <code>+140.62 SOL</code> (<a href="file:///Users/vijaikm/Documents/Other-AI-stuff/3-kaggle/memecoins-pump-or-dump/docs/research/LEADERBOARD_GAP_ADVERSARIAL_AUDIT.md"><code>LEADERBOARD_GAP_ADVERSARIAL_AUDIT.md</code></a>), and the exact engineering roadmap to break into the <strong>Top 5</strong> on both the Kaggle Public Leaderboard and the 14-day Telegram Bot League.
+        </p>
+
+        <div class="kpi-grid">
+          <div class="kpi-card card-hover">
+            <div class="kpi-label">37-Fold Embargoed CV (EXP-028)</div>
+            <div class="kpi-value" style="color: var(--accent-emerald);">+140.62 SOL</div>
+            <div class="kpi-sub">108 takes &bull; 24 hits (22.22%) &bull; Ex-best-1d: +41.16 &bull; Worst: -6.00</div>
+          </div>
+          <div class="kpi-card card-hover">
+            <div class="kpi-label">21-Fold Disjoint Earlier OOS</div>
+            <div class="kpi-value" style="color: var(--accent-cyan);">+10.10 SOL</div>
+            <div class="kpi-sub">2026-08-30..09-19 &bull; 4 takes &bull; 3 hits (75.0%) &bull; Worst: -1.00</div>
+          </div>
+          <div class="kpi-card card-hover">
+            <div class="kpi-label">Public LB (1d) vs. Live Bot (5d)</div>
+            <div class="kpi-value" style="color: var(--accent-amber); font-size: 1.5rem;">+9.10 / 0.00 SOL</div>
+            <div class="kpi-sub">Ref #57863033 &bull; Live bot: 0 takes on 5 cold days (Dormancy R1)</div>
+          </div>
+          <div class="kpi-card card-hover">
+            <div class="kpi-label">Top-5 Target Cutoff</div>
+            <div class="kpi-value" style="color: var(--accent-purple); font-size: 1.5rem;">&gt; +63.61 / +40 SOL</div>
+            <div class="kpi-sub">Public LB #5: +63.61 (Quant) &bull; Bot League Top-3: +50.10 (zabojeb)</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 01. PROJECT MECHANICS & METRIC PHYSICS -->
+      <section id="sec-01">
+        <div class="section-header">
+          <div class="section-num">01</div>
+          <h2 class="section-title">Project Overview, Token Lifecycle &amp; Payoff Physics</h2>
+        </div>
+
+        <div class="grid-2" style="margin-bottom: 18px;">
+          <div class="card" style="border-left: 4px solid var(--accent-cyan);">
+            <div style="font-weight: 700; color: var(--accent-cyan); font-size: 0.82rem; text-transform: uppercase; margin-bottom: 6px;">
+              💡 The Core Problem: 60 Seconds After AMM Migration
+            </div>
+            <p style="color: var(--text-primary); font-size: 0.92rem; line-height: 1.65;">
+              Every Solana memecoin on <strong>Pump.fun</strong> starts inside an internal bonding curve (<code>ts_rel &lt; 0</code>). Once ~85 SOL flows into the curve, the token <strong>graduates (migrates)</strong> to a constant-product AMM pool (<strong>PumpSwap</strong>) at timestamp <code>mt</code>. You observe all bonding-curve swaps plus the <strong>first 60 seconds of AMM trading</strong> (<code>0 &le; ts_rel &le; 60</code>). At <code>mt + 60s</code>, your model must output a single take-profit multiple <code>tp &in; {0} &cup; [3, 100]</code> for that token independently of all future or concurrent tokens.
+            </p>
+          </div>
+
+          <div class="card" style="border-left: 4px solid var(--accent-emerald);">
+            <div style="font-weight: 700; color: var(--accent-emerald); font-size: 0.82rem; text-transform: uppercase; margin-bottom: 6px;">
+              🎯 Exact Payoff Equation &amp; Break-Even Arithmetic
+            </div>
+            <p style="color: var(--text-secondary); font-size: 0.9rem; line-height: 1.62; margin-bottom: 8px;">
+              Over the next 60 minutes (<code>mt + 60s</code> to <code>mt + 3660s</code>), the organizer trims the top <code>max(1%, 1)</code> highest-priced trades to compute the sustained peak multiple <code>max_x</code> and terminal 60-minute multiple <code>final_x</code> relative to <code>entry</code>:
+            </p>
+            <pre>PnL(tp, max_x, final_x) =
+  0.00                         if tp == 0 (Skip)
+  tp - 1.30                    if max_x >= tp (Hit: 1.0 principal + 0.30 fee)
+  max(final_x - 1.30, -1.00)   if max_x < tp  (Miss: floored at -1.00 SOL)</pre>
+          </div>
+        </div>
+
+        <div class="diagram-container" style="margin-bottom: 18px;">
+          <svg class="svg-diagram" viewBox="0 0 980 195" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <marker id="arrowhead" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+                <polygon points="0 0, 8 3, 0 6" fill="#38bdf8" />
+              </marker>
+              <marker id="arrowhead-emerald" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+                <polygon points="0 0, 8 3, 0 6" fill="#34d399" />
+              </marker>
+              <marker id="arrowhead-amber" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+                <polygon points="0 0, 8 3, 0 6" fill="#f59e0b" />
+              </marker>
+            </defs>
+
+            <rect x="15" y="35" width="170" height="95" class="svg-box" />
+            <text x="100" y="65" class="svg-text">1. Genesis Creation</text>
+            <text x="100" y="85" class="svg-subtext">created_ts (Block 0)</text>
+            <text x="100" y="102" class="svg-subtext">dev_balance, bundled_buys</text>
+            <text x="100" y="118" class="svg-subtext">pumpfun_token_creation.csv</text>
+
+            <line x1="185" y1="82" x2="220" y2="82" class="svg-arrow" />
+
+            <rect x="220" y="35" width="175" height="95" class="svg-box" />
+            <text x="307" y="65" class="svg-text">2. Bonding Curve</text>
+            <text x="307" y="85" class="svg-subtext">ts_rel &lt; 0 (~85 SOL grad)</text>
+            <text x="307" y="102" class="svg-subtext">failed==0 vs failed==1</text>
+            <text x="307" y="118" class="svg-subtext">pumpfun_all_swaps.parquet</text>
+
+            <line x1="395" y1="82" x2="430" y2="82" class="svg-arrow" />
+
+            <rect x="430" y="35" width="185" height="95" class="svg-box-cyan" />
+            <text x="522" y="65" class="svg-text">3. AMM Window (60s)</text>
+            <text x="522" y="85" class="svg-subtext">0 &le; ts_rel &le; 60 (at mt)</text>
+            <text x="522" y="102" class="svg-subtext">Reserves, OBI, Curve Exits</text>
+            <text x="522" y="118" class="svg-subtext">pumpswap_all_swaps.parquet</text>
+
+            <line x1="615" y1="82" x2="650" y2="82" class="svg-arrow" />
+
+            <rect x="650" y="35" width="145" height="95" class="svg-box-purple" />
+            <text x="722" y="65" class="svg-text">4. Decision @ +60s</text>
+            <text x="722" y="85" class="svg-subtext">1 Token = 1 Decision</text>
+            <text x="722" y="102" class="svg-subtext">tp=0 or tp &in; [3,100]</text>
+            <text x="722" y="118" class="svg-subtext">F-08 Batch Invariant</text>
+
+            <line x1="795" y1="82" x2="830" y2="82" class="svg-arrow-emerald" />
+
+            <rect x="830" y="35" width="135" height="95" class="svg-box-emerald" />
+            <text x="897" y="65" class="svg-text">5. 1h Resolution</text>
+            <text x="897" y="85" class="svg-subtext">mt+60s &rarr; mt+3660s</text>
+            <text x="897" y="102" class="svg-subtext">Top 1% Trim &rarr; max_x</text>
+            <text x="897" y="118" class="svg-subtext">Hit: tp-1.3 | Miss: &ge;-1</text>
+
+            <path d="M 897 130 L 897 172 L 307 172 L 307 130" class="svg-arrow-amber" />
+            <text x="600" y="164" class="svg-subtext" style="fill: #f59e0b;">Strict Causal Embargo: Outcomes resolve at mt+3600s &amp; enter Wallet Reputation Bank only if mt &le; day_start - 7200s (2h gap)</text>
+          </svg>
+        </div>
+
+        <div class="table-container">
+          <table>
+            <thead>
+              <tr>
+                <th>Barrier Level (tp)</th>
+                <th>Net Win Payoff (tp - 1.30)</th>
+                <th>Cold-Day Miss Loss</th>
+                <th>Cold Break-Even Precision</th>
+                <th>Base Empirical Hit Rate (38.8k Tokens)</th>
+                <th>Required Lift Over Base Rate</th>
+                <th>Strategic Role in EXP-028</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td style="font-family: var(--font-mono); font-weight: 700; color: var(--text-primary);">tp = 5.0x</td>
+                <td style="font-family: var(--font-mono); color: var(--accent-emerald);">+3.70 SOL</td>
+                <td style="font-family: var(--font-mono); color: var(--accent-rose);">-1.00 SOL</td>
+                <td style="font-family: var(--font-mono); font-weight: 700;">21.28% (14.7% warm)</td>
+                <td style="font-family: var(--font-mono);">4.98%</td>
+                <td><span class="pill pill-cyan">4.27x Lift</span></td>
+                <td>Base Tier 1, Tier 2 fallback, and borderline-regime (`0.03 &le; rec_r &lt; 0.04`) safety target.</td>
+              </tr>
+              <tr>
+                <td style="font-family: var(--font-mono); font-weight: 700; color: var(--text-primary);">tp = 8.0x</td>
+                <td style="font-family: var(--font-mono); color: var(--accent-emerald);">+6.70 SOL</td>
+                <td style="font-family: var(--font-mono); color: var(--accent-rose);">-1.00 SOL</td>
+                <td style="font-family: var(--font-mono); font-weight: 700;">12.99%</td>
+                <td style="font-family: var(--font-mono);">2.10%</td>
+                <td><span class="pill pill-cyan">6.18x Lift</span></td>
+                <td>Mega-pool saturation target (<code>a_sol &gt; 550</code>), Tier-2 High-OBI step-up, Track-C base target.</td>
+              </tr>
+              <tr>
+                <td style="font-family: var(--font-mono); font-weight: 700; color: var(--text-primary);">tp = 11.0x / 12.0x</td>
+                <td style="font-family: var(--font-mono); color: var(--accent-emerald);">+9.70 / +10.70 SOL</td>
+                <td style="font-family: var(--font-mono); color: var(--accent-rose);">-1.00 SOL</td>
+                <td style="font-family: var(--font-mono); font-weight: 700;">9.35% / 8.55%</td>
+                <td style="font-family: var(--font-mono);">1.37%</td>
+                <td><span class="pill pill-indigo">6.82x Lift</span></td>
+                <td>Goldilocks Low-OBI (<code>tp=11</code>) and Track-C Pure Ballistic High-OBI (<code>tp=12</code> when <code>OBI &ge; 0.85</code>).</td>
+              </tr>
+              <tr>
+                <td style="font-family: var(--font-mono); font-weight: 700; color: var(--text-primary);">tp = 15.0x</td>
+                <td style="font-family: var(--font-mono); color: var(--accent-emerald);">+13.70 SOL</td>
+                <td style="font-family: var(--font-mono); color: var(--accent-rose);">-1.00 SOL</td>
+                <td style="font-family: var(--font-mono); font-weight: 700;">6.80%</td>
+                <td style="font-family: var(--font-mono);">0.82%</td>
+                <td><span class="pill pill-indigo">8.29x Lift</span></td>
+                <td>Simons Hawkes-Breadth Breakout (<code>OBI &ge; 0.75</code>, <code>a_wallets &ge; 120</code>, <code>exit &le; 0.05</code>).</td>
+              </tr>
+              <tr>
+                <td style="font-family: var(--font-mono); font-weight: 700; color: var(--text-primary);">tp &in; [25.0x, 28.0x]</td>
+                <td style="font-family: var(--font-mono); color: var(--accent-emerald);">+23.70 to +26.70 SOL</td>
+                <td style="font-family: var(--font-mono); color: var(--accent-rose);">-1.00 SOL</td>
+                <td style="font-family: var(--font-mono); font-weight: 700;">4.05% to 3.61%</td>
+                <td style="font-family: var(--font-mono);">0.31%</td>
+                <td><span class="pill pill-emerald">EXP-028 Goldilocks High-OBI</span></td>
+                <td>Raised floor from <code>21.0</code> to <code>25.0</code> in EXP-028 (+4.00 SOL/hit) with continuous ballistic scaling to <code>28.0</code>.</td>
+              </tr>
+              <tr>
+                <td style="font-family: var(--font-mono); font-weight: 700; color: var(--text-primary);">tp &in; [32.0x, 38.0x]</td>
+                <td style="font-family: var(--font-mono); color: var(--accent-emerald);">+30.70 to +36.70 SOL</td>
+                <td style="font-family: var(--font-mono); color: var(--accent-rose);">-1.00 SOL</td>
+                <td style="font-family: var(--font-mono); font-weight: 700;">3.15% to 2.65%</td>
+                <td style="font-family: var(--font-mono);">0.14%</td>
+                <td><span class="pill pill-purple">Super-Goldilocks Apex</span></td>
+                <td>Top <code>0.04%</code> setups (<code>q &ge; 0.9996</code>, <code>200 &le; a_sol &le; 420</code>, <code>OBI &ge; 0.72</code>, <code>a_wallets &ge; 110</code>).</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- 02. COMPLETE DATA TAXONOMY & SCHEMA FORENSICS -->
+      <section id="sec-02">
+        <div class="section-header">
+          <div class="section-num" style="background: rgba(129, 140, 248, 0.15); color: var(--accent-indigo);">02</div>
+          <h2 class="section-title">Data Taxonomy, Table Schemas &amp; Forensics (18.53 GB / 145 Files)</h2>
+        </div>
+
+        <div class="table-container" style="margin-bottom: 20px;">
+          <table>
+            <thead>
+              <tr>
+                <th>Dataset File / Pattern</th>
+                <th>Size &amp; Rows</th>
+                <th>Primary Key &amp; Time Axis</th>
+                <th>Core Columns</th>
+                <th>Critical Forensics &amp; Pitfall Rules</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td style="font-family: var(--font-mono); font-weight: 700; color: var(--accent-cyan);">train.csv + train_archive.csv</td>
+                <td style="font-family: var(--font-mono);">38,828 tokens<br>(18.3k + 20.5k)</td>
+                <td style="font-family: var(--font-mono);">mint, mt (Unix sec)</td>
+                <td><code>mint, mt, entry, max_x, final_x, pre_total, pre_failed</code></td>
+                <td>Must deduplicate on <code>mint</code> (<code>keep="last"</code>) and alias <code>finalx &rarr; final_x</code>. Raw cached parquet stored every token twice (<code>F-08/EXP-008</code>).</td>
+              </tr>
+              <tr>
+                <td style="font-family: var(--font-mono); font-weight: 700; color: var(--accent-cyan);">test.csv &amp; sample_submission.csv</td>
+                <td style="font-family: var(--font-mono);">292–492 rows<br>(Rotates daily!)</td>
+                <td style="font-family: var(--font-mono);">mint, mt</td>
+                <td><code>mint, mt, entry, pre_total, pre_failed</code> &rarr; output <code>mint, tp</code></td>
+                <td>Rotates daily! Never hardcode row count; always align output rows strictly to <code>sample_submission.csv</code> and write atomically via <code>submission.csv.tmp</code>.</td>
+              </tr>
+              <tr>
+                <td style="font-family: var(--font-mono); font-weight: 700; color: var(--accent-cyan);">pumpfun_token_creation.csv</td>
+                <td style="font-family: var(--font-mono);">~28 MB</td>
+                <td style="font-family: var(--font-mono);">mint, created_ts</td>
+                <td><code>mint, creator, created_ts, dev_balance, bundled_buys, bundled_buys_count, bundle_size, bundle_structure, gas_used</code></td>
+                <td>82% of creators are 1-time burner deployers. High <code>dev_balance &gt; 5 SOL</code> and <code>bundled_buys_count &gt; 2</code> signal automated Jito rug factories (<a href="https://arxiv.org/abs/2608.20271" target="_blank">Li et al., 2026</a>).</td>
+              </tr>
+              <tr>
+                <td style="font-family: var(--font-mono); font-weight: 700; color: var(--accent-cyan);">pfamm_migrations.csv</td>
+                <td style="font-family: var(--font-mono);">~28 MB</td>
+                <td style="font-family: var(--font-mono);">mint, slot</td>
+                <td><code>mint, slot, sol_amount, mint_amount, pool_migration_fee</code></td>
+                <td>Provides initial migration reserve depth (~85 SOL standard graduation floor) and migration price baseline.</td>
+              </tr>
+              <tr>
+                <td style="font-family: var(--font-mono); font-weight: 700; color: var(--accent-cyan);">day_*_pumpfun_all_swaps.parquet</td>
+                <td style="font-family: var(--font-mono);">46–240 MB/day<br>(66+ days)</td>
+                <td style="font-family: var(--font-mono);">mint, ts_rel &lt; 0</td>
+                <td><code>mint, ts_rel, direction, sol, tok, wallet, failed, provided_gas_fee</code></td>
+                <td><strong>Unsigned <code>sol</code> trap:</strong> <code>sol &ge; 0</code> always; use <code>direction.str.starts_with("b")</code>. Filter <code>failed == 0</code> for volume/holders; use <code>failed == 1</code> as slippage-exhaustion demand.</td>
+              </tr>
+              <tr>
+                <td style="font-family: var(--font-mono); font-weight: 700; color: var(--accent-cyan);">day_*_pumpswap_all_swaps.parquet</td>
+                <td style="font-family: var(--font-mono);">46–240 MB/day<br>(66+ days)</td>
+                <td style="font-family: var(--font-mono);">mint, 0 &le; ts_rel &le; 60</td>
+                <td><code>mint, ts_rel, direction, base_token, sol, tok, signing_wallet, new_price, pool_quote_token_reserves_after</code></td>
+                <td><strong>WSOL Inversion Rule:</strong> When <code>base_token == "So11111111111111111111111111111111111111112"</code>, <code>direction == "B"</code> means buying WSOL (selling the token!). Must invert <code>is_buy</code>.</td>
+              </tr>
+              <tr>
+                <td style="font-family: var(--font-mono); font-weight: 700; color: var(--accent-cyan);">ranking_history.csv</td>
+                <td style="font-family: var(--font-mono);">3,255 rows<br>(39 days, 153 bots)</td>
+                <td style="font-family: var(--font-mono);">day, participant</td>
+                <td><code>day, participant, takes, pnl, rank</code></td>
+                <td>79.1% of bot-league teams are net negative (-2,405.62 SOL combined). Reveals top contenders' exact daily take rates and barrier hits.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="grid-3">
+          <div class="card card-hover" style="border-top: 3px solid var(--accent-emerald);">
+            <div class="pill pill-emerald" style="margin-bottom: 8px;">Microstructure Law 1</div>
+            <h4 style="font-size: 0.96rem; font-weight: 700; color: var(--text-primary); margin-bottom: 6px;">Cross-Venue Curve-to-AMM Inventory Exit</h4>
+            <p style="color: var(--text-secondary); font-size: 0.84rem; line-height: 1.58;">
+              Tracking each wallet's net token accumulation on the bonding curve (<code>curve_held_tok</code>) against its sells during the first 60s on PumpSwap (<code>amm_sell_tok</code>) gives <code>curve_inventory_exit_share</code>. When curve insiders dump &gt;25% of their inventory in minute 1 (unabsorbed by &lt;700 SOL volume), the token collapses to -1.00 SOL over 91% of the time.
+            </p>
+          </div>
+          <div class="card card-hover" style="border-top: 3px solid var(--accent-cyan);">
+            <div class="pill pill-cyan" style="margin-bottom: 8px;">Microstructure Law 2</div>
+            <h4 style="font-size: 0.96rem; font-weight: 700; color: var(--text-primary); margin-bottom: 6px;">Sniper Bait-and-Dump vs. Net Holding Ratio</h4>
+            <p style="color: var(--text-secondary); font-size: 0.84rem; line-height: 1.58;">
+              Per <a href="https://arxiv.org/html/2601.08641v2" target="_blank">Luo et al. (WWW 2026)</a>, high-reputation sniper bots often buy large SOL in seconds 0–5 to bait copy-traders and dump at second 40. Filtering <code>build_roster()</code> to require <code>net_hold_ratio = (buy_sol - sell_sol) / buy_sol &ge; 0.70</code> at <code>t = 60s</code> ensures our reputation engine only credits buyers who actually hold through the snapshot.
+            </p>
+          </div>
+          <div class="card card-hover" style="border-top: 3px solid var(--accent-purple);">
+            <div class="pill pill-purple" style="margin-bottom: 8px;">Microstructure Law 3</div>
+            <h4 style="font-size: 0.96rem; font-weight: 700; color: var(--text-primary); margin-bottom: 6px;">Mega-Pool Early Volatility vs. Standard Exhaustion</h4>
+            <p style="color: var(--text-secondary); font-size: 0.84rem; line-height: 1.58;">
+              Discovered in <strong>EXP-028</strong>: in standard pools (<code>a_sol &lt; 550 SOL</code>), a first-minute price drawdown <code>a_dd = p_last / p_max &lt; 0.75</code> indicates a terminal exhaustion dump. However, in mega-pools (<code>a_sol &ge; 550 SOL</code>, like the 2026-09-02 winner with 2,123.8 SOL and <code>a_dd = 0.5517</code>), violent early two-way turnover is absorbed before trending to 5.46x+.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <!-- 03. SYSTEM ARCHITECTURE (EXP-028 GRAND COUNCIL + 5 BASINS) -->
+      <section id="sec-03">
+        <div class="section-header">
+          <div class="section-num" style="background: rgba(52, 211, 153, 0.15); color: var(--accent-emerald);">03</div>
+          <h2 class="section-title">Production System Architecture: Grand Council Apex (EXP-028) &amp; 5-Basin Harness</h2>
+        </div>
+
+        <div class="diagram-container" style="margin-bottom: 20px;">
+          <svg class="svg-diagram" viewBox="0 0 1020 430" xmlns="http://www.w3.org/2000/svg">
+            <!-- Top Row: Inputs & Causal Roster -->
+            <rect x="20" y="20" width="290" height="85" class="svg-box" />
+            <text x="165" y="48" class="svg-text">1. Causal 60-Day Full-Breadth Roster</text>
+            <text x="165" y="68" class="svg-subtext">TOP_AMM_BUYERS=32, TOP_CURVE=15, sqrt(sol)</text>
+            <text x="165" y="85" class="svg-subtext">net_hold_ratio &ge; 0.70 (Luo WWW '26) + mt &le; T_0 - 7200s</text>
+
+            <rect x="355" y="20" width="310" height="85" class="svg-box-cyan" />
+            <text x="510" y="48" class="svg-text">2. 1-Hop Burner Propagation &amp; Conviction Score</text>
+            <text x="510" y="68" class="svg-subtext">Warm (n&ge;3) &rarr; Burner (n&lt;3) Co-Buy Graph (Losavio '26)</text>
+            <text x="510" y="85" class="svg-subtext">score = rate5 + 0.22*best5 + 0.05*rate12 + 0.015*curve_grad</text>
+
+            <rect x="710" y="20" width="290" height="85" class="svg-box-amber" />
+            <text x="855" y="48" class="svg-text">3. Druckenmiller 24h Macro Regime Gate</text>
+            <text x="855" y="68" class="svg-subtext">Resolved 24h 5x base rate: rec_r (mt &in; [T_0-26h, T_0-2h])</text>
+            <text x="855" y="85" class="svg-subtext">Active: rec_r &ge; 0.04 | Borderline: [0.03, 0.04) | Cold: &lt;0.03</text>
+
+            <line x1="310" y1="62" x2="355" y2="62" class="svg-arrow" />
+            <line x1="510" y1="105" x2="510" y2="145" class="svg-arrow" />
+            <line x1="855" y1="105" x2="620" y2="145" class="svg-arrow-amber" />
+
+            <!-- Middle Row: Safety Gates -->
+            <rect x="160" y="145" width="700" height="90" class="svg-box-purple" />
+            <text x="510" y="172" class="svg-text">4. Graham, Munger, Burry &amp; EXP-028 Conjunctive Safety Gates (Per-Token Batch Invariant)</text>
+            <text x="510" y="193" class="svg-subtext">&bull; Graham Reserve Floor: a_sol &ge; 85 SOL &amp; Late Momentum: a_late_buy_share &ge; 0.35 &bull; Anti-Sybil: bundled_buys_count &le; 2.0</text>
+            <text x="510" y="211" class="svg-subtext">&bull; Burry Exit-Absorption: curve_exit &le; 0.25 OR (exit &le; 0.40 &amp; a_sol &ge; 700 &amp; a_dd &ge; 0.97) &bull; EXP-028 Guard: (a_dd &ge; 0.75) OR (a_sol &ge; 550.0)</text>
+
+            <line x1="320" y1="235" x2="180" y2="280" class="svg-arrow-emerald" />
+            <line x1="510" y1="235" x2="510" y2="280" class="svg-arrow" />
+            <line x1="700" y1="235" x2="840" y2="280" class="svg-arrow" />
+
+            <!-- Bottom Row: 3 Disjunctive Execution Tracks -->
+            <rect x="20" y="280" width="320" height="130" class="svg-box-emerald" />
+            <text x="180" y="306" class="svg-text">Track 1: Grand Council Convex Step-Up</text>
+            <text x="180" y="326" class="svg-subtext">Requires score &ge; Q_99.75 (30d train)</text>
+            <text x="180" y="344" class="svg-subtext">&bull; Super-Goldilocks (q&ge;.9996): tp &in; [32.0, 38.0]</text>
+            <text x="180" y="361" class="svg-subtext">&bull; Goldilocks High-OBI (q&ge;.9992, OBI&ge;.55): tp &in; [25.0, 28.0]</text>
+            <text x="180" y="378" class="svg-subtext">&bull; Goldilocks Low-OBI: tp=11 | Hawkes: tp=15</text>
+            <text x="180" y="395" class="svg-subtext">&bull; Mega-Pool (&gt;550 SOL): tp=8 | Base: tp=5.0</text>
+
+            <rect x="360" y="280" width="300" height="130" class="svg-box-cyan" />
+            <text x="510" y="306" class="svg-text">Track 2: Per-Token Adaptive Catch</text>
+            <text x="510" y="326" class="svg-subtext">Disjunctive (if mint not in tp_map) — F-08 Safe</text>
+            <text x="510" y="344" class="svg-subtext">&bull; (score&ge;0.125) OR (score&ge;0.10 &amp; a_sol&ge;250 &amp; late&ge;0.60)</text>
+            <text x="510" y="361" class="svg-subtext">&bull; a_sol &ge; 180, bundle &le; 2.0, curve_exit &le; 0.05</text>
+            <text x="510" y="378" class="svg-subtext">&bull; EXP-028 Guard: (a_dd &ge; 0.75) | (a_sol &ge; 550)</text>
+            <text x="510" y="395" class="svg-subtext">&bull; Goldilocks + OBI&ge;0.70 + w&ge;120: tp=8.0 else tp=5.0</text>
+
+            <rect x="680" y="280" width="320" height="130" class="svg-box-amber" />
+            <text x="840" y="306" class="svg-text">Track 3: Track-C Pure Ballistic Physics</text>
+            <text x="840" y="326" class="svg-subtext">Zero-Reputation Grassroots Catch (score == 0 OK!)</text>
+            <text x="840" y="344" class="svg-subtext">&bull; rec_r &ge; 0.05, bundle == 0, curve_exit &le; 0.03</text>
+            <text x="840" y="361" class="svg-subtext">&bull; 200 &le; a_sol &le; 500, a_top1 &le; 0.08, late &ge; 0.60</text>
+            <text x="840" y="378" class="svg-subtext">&bull; OBI &ge; 0.78, ballistic_arrival_ratio_5x &ge; 0.80</text>
+            <text x="840" y="395" class="svg-subtext">&bull; OBI &ge; 0.85: tp = 12.0 | Else: tp = 8.0</text>
+          </svg>
+        </div>
+
+        <h3 style="font-size: 1.02rem; font-weight: 700; margin-bottom: 12px; color: var(--text-primary);">The 5 Non-Collapsing Orthogonal Exploration Basins (<a href="file:///Users/vijaikm/Documents/Other-AI-stuff/3-kaggle/memecoins-pump-or-dump/src/qaggle/harness/global_leap.py"><code>src/qaggle/harness/global_leap.py</code></a>)</h3>
+        <div class="table-container">
+          <table>
+            <thead>
+              <tr>
+                <th>Basin ID</th>
+                <th>Orthogonal Alpha Mechanism</th>
+                <th>Key Parameters &amp; Constraints</th>
+                <th>Verified Impact</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td style="font-family: var(--font-mono); font-weight: 700; color: var(--accent-cyan);">Basin 1: SYBIL_BUNDLE_GATE</td>
+                <td>Anti-Jito creation bundle exclusion + Burry/Munger cross-venue curve inventory exit absorption + Luo WWW '26 anti-flip filter + EXP-028 conjunctive drawdown guard.</td>
+                <td><code>bundled_buys_count &le; 2.0</code>, <code>curve_exit &le; 0.25</code> (or <code>0.40</code> if <code>a_sol &ge; 700 &amp; a_dd &ge; 0.97</code>), <code>(a_dd &ge; 0.75) | (a_sol &ge; 550)</code></td>
+                <td><span class="pill pill-emerald">Eliminates 10 false-breakout dumps</span></td>
+              </tr>
+              <tr>
+                <td style="font-family: var(--font-mono); font-weight: 700; color: var(--accent-cyan);">Basin 2: MULTI_BARRIER_STEPUP</td>
+                <td>Continuous Ballistic GPD &amp; constant-product reserve elasticity scaling across 6 conviction tiers instead of flat <code>tp = 5.0</code>.</td>
+                <td><code>tp &in; {5.0, 8.0, 11.0, 15.0, [25.0..28.0], [32.0..38.0]}</code></td>
+                <td><span class="pill pill-emerald">Lifted 37f CV from +26.06 to +140.62 SOL</span></td>
+              </tr>
+              <tr>
+                <td style="font-family: var(--font-mono); font-weight: 700; color: var(--accent-cyan);">Basin 3: REGIME_ADAPTIVE</td>
+                <td>Causal 24h resolved market 5x base-rate gate + borderline Super-Goldilocks bypass + late-minute order-flow acceleration.</td>
+                <td><code>rec_r &ge; 0.04</code> (normal), <code>0.03 &le; rec_r &lt; 0.04</code> (Super-Goldilocks bypass at <code>tp=5</code>), <code>a_late_buy_share &ge; 0.35</code></td>
+                <td><span class="pill pill-emerald">Flipped disjoint OOS from -31.29 to +10.10 SOL</span></td>
+              </tr>
+              <tr>
+                <td style="font-family: var(--font-mono); font-weight: 700; color: var(--accent-cyan);">Basin 4: REPUTATION_BREADTH</td>
+                <td>60-day full-breadth roster (top-32 AMM buyers + top-15 curve buyers) weighted by <code>sqrt(sol)</code> + 1-hop burner co-buy propagation + curve fast-grad bonus.</td>
+                <td><code>TOP_AMM=32</code>, <code>TOP_CURVE=15</code>, <code>ROSTER_HISTORY_DAYS=60</code>, <code>BURNER_SHRINKAGE_N=5.0</code>, <code>CURVE_GRAD_BONUS=0.015</code></td>
+                <td><span class="pill pill-emerald">Unmasks rotating burner cabals &amp; ranks 9..32</span></td>
+              </tr>
+              <tr>
+                <td style="font-family: var(--font-mono); font-weight: 700; color: var(--accent-cyan);">Basin 5: ORTHOGONAL_CONSENSUS</td>
+                <td>3-Track disjunctive execution: Tier 1 Reputation Step-Up + Tier 2 Adaptive Liquidity Catch + Track-C Zero-Reputation Pure Ballistic Physics.</td>
+                <td><code>ballistic_arrival_ratio_5x &ge; 0.80</code>, <code>hawkes_obi_60s &ge; 0.78</code>, 100% per-token <code>if m not in tp_map</code></td>
+                <td><span class="pill pill-emerald">100% F-08 Quarter-Cut Batch Invariant</span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- 04. END-TO-END PIPELINE & CODEBASE MODULE MAP -->
+      <section id="sec-04">
+        <div class="section-header">
+          <div class="section-num">04</div>
+          <h2 class="section-title">End-to-End Execution Pipeline &amp; Repository Module Map</h2>
+        </div>
+
+        <p style="color: var(--text-secondary); font-size: 0.92rem; margin-bottom: 16px;">
+          The repository separates the <strong>self-contained Kaggle production kernel</strong> (<a href="file:///Users/vijaikm/Documents/Other-AI-stuff/3-kaggle/memecoins-pump-or-dump/notebooks/kernels/reputation_policy.py"><code>notebooks/kernels/reputation_policy.py</code></a>, synced byte-for-byte with <a href="file:///Users/vijaikm/Documents/Other-AI-stuff/3-kaggle/memecoins-pump-or-dump/notebooks/published/reputation_policy_cascade.ipynb"><code>notebooks/published/reputation_policy_cascade.ipynb</code></a>) from the <strong>shared research &amp; verification library</strong> (<a href="file:///Users/vijaikm/Documents/Other-AI-stuff/3-kaggle/memecoins-pump-or-dump/src/qaggle/"><code>src/qaggle/</code></a>) and <strong>automated gate suite</strong> (<a href="file:///Users/vijaikm/Documents/Other-AI-stuff/3-kaggle/memecoins-pump-or-dump/tools/checks/"><code>tools/checks/</code></a>).
+        </p>
+
+        <div class="table-container" style="margin-bottom: 20px;">
+          <table>
+            <thead>
+              <tr>
+                <th>Subsystem / File Path</th>
+                <th>Primary Role &amp; Key Functions</th>
+                <th>Runtime / Budget</th>
+                <th>Invariants Enforced</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td style="font-family: var(--font-mono); font-weight: 700;"><a href="file:///Users/vijaikm/Documents/Other-AI-stuff/3-kaggle/memecoins-pump-or-dump/notebooks/kernels/reputation_policy.py">notebooks/kernels/reputation_policy.py</a></td>
+                <td>Production standalone kernel: <code>build_roster()</code>, <code>reputation_by_day()</code>, <code>compute_continuous_ballistic_tp()</code>, and 3-track disjunctive decision engine.</td>
+                <td style="font-family: var(--font-mono); color: var(--accent-emerald);">32s on 4-core CPU<br>(Limit: 3,600s)</td>
+                <td>Zero internet, no pre-trained weights, atomic <code>submission.csv.tmp</code> write + all-zero exception fallback.</td>
+              </tr>
+              <tr>
+                <td style="font-family: var(--font-mono); font-weight: 700;"><a href="file:///Users/vijaikm/Documents/Other-AI-stuff/3-kaggle/memecoins-pump-or-dump/src/qaggle/policy.py">src/qaggle/policy.py</a></td>
+                <td>Unified library policy: <code>ReputationPolicyConfig</code>, <code>compute_reputation_score()</code>, <code>calibrate_policy_thresholds()</code>, <code>apply_reputation_policy()</code>.</td>
+                <td style="font-family: var(--font-mono); color: var(--accent-emerald);">&lt; 50 ms / fold</td>
+                <td>Exact parity with production kernel; 1/4, 2/4, 3/4, 4/4 partial-day cut invariance tested.</td>
+              </tr>
+              <tr>
+                <td style="font-family: var(--font-mono); font-weight: 700;"><a href="file:///Users/vijaikm/Documents/Other-AI-stuff/3-kaggle/memecoins-pump-or-dump/src/qaggle/reputation.py">src/qaggle/reputation.py</a></td>
+                <td>Streaming Empirical-Bayes wallet &amp; creator reputation engine + 1-hop burner co-buy propagation + PPMI <code>TruncatedSVD</code> cabal embeddings.</td>
+                <td style="font-family: var(--font-mono); color: var(--accent-emerald);">~8s across 66 days</td>
+                <td>Strict two-pointer causal guard: <code>mt_prior &le; day_start - 7200</code>; verifies <code>rep_known_share &gt; 0</code> (<code>F-20</code>).</td>
+              </tr>
+              <tr>
+                <td style="font-family: var(--font-mono); font-weight: 700;"><a href="file:///Users/vijaikm/Documents/Other-AI-stuff/3-kaggle/memecoins-pump-or-dump/src/qaggle/features.py">src/qaggle/features.py</a></td>
+                <td>Polars snapshot feature builder: curve swaps, failed-swap shadow demand, AMM sub-windows (0–15s, 15–30s, 30–60s, 45–60s), Hawkes OBI, constant-product physics.</td>
+                <td style="font-family: var(--font-mono); color: var(--accent-emerald);">~35 ms / token batch</td>
+                <td>WSOL-normalized buy/sell direction; closed-form self-exclusion on ties (<code>F-21</code>); drops raw timestamps.</td>
+              </tr>
+              <tr>
+                <td style="font-family: var(--font-mono); font-weight: 700;"><a href="file:///Users/vijaikm/Documents/Other-AI-stuff/3-kaggle/memecoins-pump-or-dump/src/qaggle/ev_engine.py">src/qaggle/ev_engine.py</a> &amp; <a href="file:///Users/vijaikm/Documents/Other-AI-stuff/3-kaggle/memecoins-pump-or-dump/src/qaggle/model_engine.py">model_engine.py</a></td>
+                <td>Logistic log-loss Platt calibration (<code>fit_platt</code>), conditional miss-recovery regression, competing-risks hazard cascade, and SCRC-I conformal gate.</td>
+                <td style="font-family: var(--font-mono); color: var(--accent-emerald);">~4s / walk-forward</td>
+                <td>Enforces monotone survival curve <code>P(max_x &ge; L_1) &ge; P(max_x &ge; L_2)</code>; bans least-squares Platt fitting.</td>
+              </tr>
+              <tr>
+                <td style="font-family: var(--font-mono); font-weight: 700;"><a href="file:///Users/vijaikm/Documents/Other-AI-stuff/3-kaggle/memecoins-pump-or-dump/src/qaggle/dataset.py">src/qaggle/dataset.py</a> &amp; <a href="file:///Users/vijaikm/Documents/Other-AI-stuff/3-kaggle/memecoins-pump-or-dump/src/qaggle/windows.py">windows.py</a></td>
+                <td>Sanctioned dataset loader (deduplicates on <code>mint, mt</code>) and canonical window splitter (37f primary <code>2026-09-20..10-26</code> vs 21f disjoint <code>2026-08-30..09-19</code>).</td>
+                <td style="font-family: var(--font-mono); color: var(--accent-emerald);">&lt; 0.5s</td>
+                <td>Prevents the 2x duplicate-row PnL inflation bug (<code>EXP-008</code>) and unlabeled test-day window shift (<code>F-27</code>).</td>
+              </tr>
+              <tr>
+                <td style="font-family: var(--font-mono); font-weight: 700;"><a href="file:///Users/vijaikm/Documents/Other-AI-stuff/3-kaggle/memecoins-pump-or-dump/tools/checks/">tools/checks/*.py</a></td>
+                <td><code>check_submission.py</code>, <code>check_pitfalls.py</code>, <code>check_batch_invariance.py</code>, <code>two_window_gate.py</code>, <code>promotion_gate.py</code>.</td>
+                <td style="font-family: var(--font-mono); color: var(--accent-emerald);">~15s full suite</td>
+                <td>144 unit &amp; integration tests green via <code>uv run pytest</code>.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- 05. MATHEMATICAL ENGINE & EXP-028 POLICY RULES -->
+      <section id="sec-05">
+        <div class="section-header">
+          <div class="section-num" style="background: rgba(192, 132, 252, 0.15); color: var(--accent-purple);">05</div>
+          <h2 class="section-title">Mathematical Formulation of the EXP-028 Champion Engine</h2>
+        </div>
+
+        <div class="grid-2">
+          <div class="card card-hover">
+            <span class="pill pill-cyan" style="margin-bottom: 8px;">Formula 1 &bull; Full-Breadth Bayesian Reputation + 1-Hop Burner Transfer</span>
+            <h4 style="font-size: 0.98rem; font-weight: 700; color: var(--text-primary); margin-bottom: 8px;">Sqrt-SOL Weighted Participant Score with Curve Graduation Bonus</h4>
+            <p style="color: var(--text-secondary); font-size: 0.85rem; line-height: 1.6; margin-bottom: 10px;">
+              For evaluation day $d$ starting at $T_d$, only resolved tokens in the trailing 60 days satisfying $\text{mt} \le T_d - 7200$ are visible. Each buyer $w$ in the top-32 AMM buyers ($\text{net\_hold\_ratio} \ge 0.70$) and top-15 curve buyers receives Empirical-Bayes rate $r_{w,L} = \frac{h_{w,L} + 10 \cdot \bar{p}_L}{n_w + 10}$ for $L \in \{5, 12\}$ if $n_w \ge 3$, or inherits 1-hop co-buy reputation $r_{w,L}^{\text{prop}} = \frac{c_w \bar{r}_{\text{warm}, L} + 5 \cdot \bar{p}_L}{c_w + 5}$ (<a href="https://arxiv.org/abs/2604.24590" target="_blank">Losavio et al., 2026</a>):
+            </p>
+            <pre>rep_buyer_rateL(m) = sum_{w != creator} (r_{w,L} * I[known_w] * sqrt(sol_w))
+                     / (sum_{w != creator} sqrt(sol_w) + 1e-9)
+
+score(m) = rep_buyer_rate5(m)
+         + 0.22 * max_{w != creator} r_{w,5}
+         + 0.05 * rep_buyer_rate12(m)
+         + 0.015 * I[60 <= c_dur <= 300 & c_wallets >= 100 & c_top1 <= 0.15 & exit <= 0.05]</pre>
+          </div>
+
+          <div class="card card-hover">
+            <span class="pill pill-emerald" style="margin-bottom: 8px;">Formula 2 &bull; Constant-Product Ballistic TP &amp; Hawkes OBI</span>
+            <h4 style="font-size: 0.98rem; font-weight: 700; color: var(--text-primary); margin-bottom: 8px;">Continuous Reserve Elasticity Scaling (Multiplier 5 &amp; EXP-028)</h4>
+            <p style="color: var(--text-secondary); font-size: 0.85rem; line-height: 1.6; margin-bottom: 10px;">
+              Under constant-product AMM conservation ($R_{\text{SOL}} \cdot R_{\text{TOK}} = k$, <a href="https://arxiv.org/abs/2602.14860" target="_blank">Marino et al., 2026</a>), pushing price to multiple $M$ requires net inflow $R_{\text{SOL}} (\sqrt{M} - 1)$. Using slow Hawkes order-book imbalance $\text{OBI}_{60} = \frac{\sum e^{0.05(t_k - 60)} \text{buy}_k - \sum e^{0.05(t_k - 60)} \text{sell}_k}{\sum e^{0.05(t_k - 60)}}$ (<a href="https://arxiv.org/pdf/2503.14814" target="_blank">arXiv:2503.14814</a>), continuous target $\text{tp}^*$ is:
+            </p>
+            <pre>inflow_ratio = (1.35 * max(a_net_sol, 0) * (1 + max(OBI_60, 0))) / max(pool_sol_60s, 25.0)
+m_star       = (1.0 + inflow_ratio)^2
+tp_star      = round(clip(m_star, floor_tp, ceil_tp), 1)
+
+# EXP-028 Goldilocks High-OBI: floor_tp = 25.0, ceil_tp = 28.0
+# EXP-026 Super-Goldilocks:    floor_tp = 32.0, ceil_tp = 38.0</pre>
+          </div>
+        </div>
+      </section>
+
+      <!-- 06. INTERACTIVE SIMULATOR -->
+      <section id="sec-06">
+        <div class="section-header">
+          <div class="section-num" style="background: rgba(56, 189, 248, 0.15); color: var(--accent-cyan);">06</div>
+          <h2 class="section-title">Interactive EXP-028 Decision &amp; Leaderboard Trajectory Simulator</h2>
+        </div>
+
+        <div class="card">
+          <p style="color: var(--text-secondary); font-size: 0.9rem; margin-bottom: 18px;">
+            Test how the <strong>EXP-028 Grand Council Policy</strong> assigns take-profit barriers <code>tp*</code> and how adjusting the <strong>daily take rate</strong> affects expected 14-day Bot League PnL:
+          </p>
+          <div class="grid-2">
+            <div>
+              <div class="slider-group">
+                <div class="slider-label">
+                  <span>First-60s AMM Volume (a_sol)</span>
+                  <span id="sim-asol-val" style="color: var(--accent-cyan); font-weight: 700;">310 SOL</span>
+                </div>
+                <input type="range" id="sim-asol" min="40" max="900" value="310" step="10" oninput="updateArchSim()">
+              </div>
+
+              <div class="slider-group">
+                <div class="slider-label">
+                  <span>First-60s Retention Ratio (a_dd = p_last / p_max)</span>
+                  <span id="sim-add-val" style="color: var(--accent-emerald); font-weight: 700;">0.92</span>
+                </div>
+                <input type="range" id="sim-add" min="0.40" max="1.00" value="0.92" step="0.02" oninput="updateArchSim()">
+              </div>
+
+              <div class="slider-group">
+                <div class="slider-label">
+                  <span>Hawkes Order-Book Imbalance (hawkes_obi_60s)</span>
+                  <span id="sim-obi-val" style="color: var(--accent-indigo); font-weight: 700;">0.68</span>
+                </div>
+                <input type="range" id="sim-obi" min="0.10" max="0.95" value="0.68" step="0.02" oninput="updateArchSim()">
+              </div>
+
+              <div class="slider-group">
+                <div class="slider-label">
+                  <span>Curve Insider Exit Share (curve_inventory_exit_share)</span>
+                  <span id="sim-exit-val" style="color: var(--accent-amber); font-weight: 700;">0.08</span>
+                </div>
+                <input type="range" id="sim-exit" min="0.00" max="0.50" value="0.08" step="0.01" oninput="updateArchSim()">
+              </div>
+
+              <div class="slider-group">
+                <div class="slider-label">
+                  <span>Target Active Daily Take Rate (Top-5 Lever)</span>
+                  <span id="sim-takes-val" style="color: var(--accent-purple); font-weight: 700;">6.0 takes/day</span>
+                </div>
+                <input type="range" id="sim-takes" min="0.5" max="20.0" value="6.0" step="0.5" oninput="updateArchSim()">
+              </div>
+            </div>
+
+            <div class="sim-panel">
+              <div style="font-family: var(--font-mono); font-size: 0.74rem; text-transform: uppercase; color: var(--text-muted); margin-bottom: 8px;">
+                Live EXP-028 Gate Audit &amp; Assigned Take-Profit (tp*)
+              </div>
+              <div style="padding: 14px; background: rgba(52, 211, 153, 0.08); border: 1px solid rgba(52, 211, 153, 0.28); border-radius: 8px; margin-bottom: 12px;">
+                <div style="font-size: 0.82rem; color: var(--text-secondary);">Assigned Action &amp; Tier:</div>
+                <div id="sim-decision-tier" style="font-size: 1.55rem; font-weight: 800; font-family: var(--font-mono); color: var(--accent-emerald); margin: 4px 0;">
+                  BUY @ tp = 25.4x (Goldilocks High-OBI)
+                </div>
+                <div id="sim-gate-reason" style="font-size: 0.8rem; color: var(--accent-cyan);">
+                  ✔ Passed Graham 85 SOL floor, Burry Exit-Absorption, and EXP-028 Conjunctive DD Guard.
+                </div>
+              </div>
+              <div style="font-family: var(--font-mono); font-size: 0.8rem; color: var(--text-secondary); line-height: 1.85;">
+                <div>Net Profit on Hit (<code>tp - 1.30</code>): <span id="sim-hit-payoff" style="color: var(--accent-emerald); font-weight: 700;">+24.10 SOL</span></div>
+                <div>Cold Break-Even Hit Rate: <span id="sim-breakeven" style="color: var(--accent-amber); font-weight: 700;">3.98%</span></div>
+                <div style="margin-top: 8px; border-top: 1px solid var(--border-color); padding-top: 8px;">
+                  Projected 14-Day Bot League Score (at <span id="sim-takes-inline">6.0</span> takes/day):
+                  <div id="sim-14d-proj" style="font-size: 1.25rem; font-weight: 800; color: var(--accent-cyan); margin-top: 2px;">+42.80 SOL (Projected Rank: Top 3–5)</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 07. CURRENT ROADBLOCKS & ADVERSARIAL AUDIT (R1-R5) -->
+      <section id="sec-07">
+        <div class="section-header">
+          <div class="section-num" style="background: rgba(244, 63, 94, 0.15); color: var(--accent-rose);">07</div>
+          <h2 class="section-title">Current Roadblocks: Why the Leaderboard Is at +9.10 While CV Is +140.62 SOL</h2>
+        </div>
+
+        <div class="card" style="border-left: 4px solid var(--accent-rose); margin-bottom: 18px;">
+          <div style="font-weight: 700; color: var(--accent-rose); font-size: 0.84rem; text-transform: uppercase; margin-bottom: 6px;">
+            🚨 Executive Diagnosis from <a href="file:///Users/vijaikm/Documents/Other-AI-stuff/3-kaggle/memecoins-pump-or-dump/docs/research/LEADERBOARD_GAP_ADVERSARIAL_AUDIT.md">LEADERBOARD_GAP_ADVERSARIAL_AUDIT.md</a>
+          </div>
+          <p style="color: var(--text-primary); font-size: 0.94rem; line-height: 1.65;">
+            The gap between our <strong>+140.62 SOL 37-fold CV sum</strong> and our <strong>+9.10 SOL Kaggle Public Leaderboard score</strong> (with recent bot rotations scoring <code>0.000</code> and <code>-1.000</code>) is caused by <strong>five concrete structural roadblocks (R1–R5)</strong>—not a syntax bug. Understanding and fixing these five roadblocks is the exact bridge from Top 20 to the <strong>Top 5</strong>.
+          </p>
+        </div>
+
+        <div class="table-container" style="margin-bottom: 18px;">
+          <table>
+            <thead>
+              <tr>
+                <th>Rank</th>
+                <th>Roadblock ID &amp; Name</th>
+                <th>Measured Empirical Evidence</th>
+                <th>Why It Blocks Leaderboard Movement</th>
+                <th>Engineering Fix Required</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><span class="pill pill-rose">R1</span></td>
+                <td style="font-weight: 700; color: var(--text-primary);">Live Bot League Near-Dormancy (0 Takes on 5 Consecutive Scored Days)</td>
+                <td style="font-family: var(--font-mono);"><code>vijaikm</code>: 0 takes across 5 scored days (<code>0.00 SOL</code>) vs. <code>quantative</code>: 694 takes across 36 days (<code>19.3/day</code>, <code>+146.52 SOL</code>). On <code>2026-11-08</code> (292 rows), trailing 24h <code>rec_r = 0.033</code> &lt; <code>0.04</code> &rarr; 0 takes.</td>
+                <td>Multiplicative gate stacking (<code>rec_r &ge; 0.04</code> &times; <code>99.75th pct</code> &times; <code>bundled &le; 2</code> &times; <code>exit &le; 0.25</code> &times; <code>late &ge; 0.35</code>) zeroes out entire weeks when market base rate hovers at <code>3.0%–3.9%</code>. Zero trades = zero PnL movement.</td>
+                <td>Lower borderline regime threshold or widen the <code>0.03 &le; rec_r &lt; 0.04</code> active tier using calibrated EV + miss-recovery critic so the bot takes <strong>3–8 high-EV trades/day</strong> instead of 0.</td>
+              </tr>
+              <tr>
+                <td><span class="pill pill-rose">R2</span></td>
+                <td style="font-weight: 700; color: var(--text-primary);">Single-Day Concentration (71% of 37f CV Comes From 1 Outlier Day)</td>
+                <td style="font-family: var(--font-mono);">37f CV total = <code>+140.62 SOL</code>, Ex-Best-1-Day = <code>+41.16 SOL</code> &rarr; Single best day = <strong>+99.46 SOL (70.7% of total)</strong>. 12 zero-take days out of 37.</td>
+                <td>Our current policy is a sparse right-tail lottery ticket: on a random single day, the modal outcome is <code>0.00 SOL</code> (no trade) or <code>-1.00 SOL</code> (1 miss), while 1 day in 37 prints <code>+99.46 SOL</code>.</td>
+                <td>Optimize <strong>Ex-Best-1-Day PnL</strong> and <strong>Median Active-Day PnL</strong> alongside total CV, and enforce <code>dormancy_verdict</code> (<code>active_day_fraction &ge; 0.50</code>, <code>takes_per_active_day &ge; 3.0</code>).</td>
+              </tr>
+              <tr>
+                <td><span class="pill pill-amber">R3</span></td>
+                <td style="font-weight: 700; color: var(--text-primary);">Unit Mismatch: 37-Day Sum vs. 1-Day Public Leaderboard</td>
+                <td style="font-family: var(--font-mono);">37-day sum (<code>+140.62</code>) = <code>+3.80 SOL/day</code> mean (<code>+1.14 SOL/day</code> ex-best-1d). Disjoint 21f OOS = <code>+10.10 SOL</code> (<code>+0.48 SOL/day</code>, 4 takes total).</td>
+                <td>The Kaggle Public LB scores <strong>one single rotating day</strong> (~292–478 tokens) and retains your historical max (<code>+9.10 SOL</code> from Nov 2). A policy averaging 1–2 takes/day will rarely beat <code>+9.10</code> on a single day unless it hits a <code>tp &ge; 11</code> runner or takes multiple winners.</td>
+                <td>Track per-day expected value and 14-day projected sum via <a href="file:///Users/vijaikm/Documents/Other-AI-stuff/3-kaggle/memecoins-pump-or-dump/tools/eval/leaderboard_gap_audit.py"><code>tools/eval/leaderboard_gap_audit.py</code></a> rather than comparing a 37-day sum to a 1-day snapshot.</td>
+              </tr>
+              <tr>
+                <td><span class="pill pill-amber">R4</span></td>
+                <td style="font-weight: 700; color: var(--text-primary);">Unshipped Two-Stage GBDT + Miss-Recovery Critic in Live Kernel</td>
+                <td style="font-family: var(--font-mono);"><a href="file:///Users/vijaikm/Documents/Other-AI-stuff/3-kaggle/memecoins-pump-or-dump/src/qaggle/ev_engine.py"><code>src/qaggle/ev_engine.py</code></a> &amp; <a href="file:///Users/vijaikm/Documents/Other-AI-stuff/3-kaggle/memecoins-pump-or-dump/src/qaggle/model_engine.py"><code>model_engine.py</code></a> exist in <code>src/qaggle/</code>, but <a href="file:///Users/vijaikm/Documents/Other-AI-stuff/3-kaggle/memecoins-pump-or-dump/notebooks/kernels/reputation_policy.py"><code>reputation_policy.py</code></a> uses only rule-based reputation + heuristics.</td>
+                <td>Because the standalone kernel only scores wallet reputation + hard rules, 98.5% of tokens with unknown/fresh wallets get <code>score = 0</code>. If they miss Track-C's strict 10-way conjunction, they are skipped even when AMM microstructure + high <code>final_x</code> recovery make them +EV.</td>
+                <td>Embed the fast CPU <strong>Conditional Miss-Recovery Regressor</strong> $\hat{h}(x) = \mathbb{E}[\max(\text{final}_x - 1.3, -1) \mid \text{miss}]$ and <strong>Calibrated Multi-Barrier EV Critic</strong> directly into <code>reputation_policy.py</code> (32s &rarr; ~180s, well inside 3,600s limit).</td>
+              </tr>
+              <tr>
+                <td><span class="pill pill-cyan">R5</span></td>
+                <td style="font-weight: 700; color: var(--text-primary);">Bot Pin Lag: Telegram Bot Pinned at v7 (EXP-026) vs. Local EXP-028 (v23)</td>
+                <td style="font-family: var(--font-mono);"><a href="file:///Users/vijaikm/Documents/Other-AI-stuff/3-kaggle/memecoins-pump-or-dump/CHAMPION.json"><code>CHAMPION.json</code></a> shows <code>bot_pinned: "v7"</code> (uploaded Nov 5, EXP-026), while EXP-028 (+11.17 SOL leap) was promoted Nov 8–10.</td>
+                <td>The Telegram bot (<code>@pumpfun_competition_bot</code>) only scores the version explicitly pinned via <code>/use &lt;version&gt;</code>. Until EXP-028 is uploaded and pinned as <code>v8</code>, live bot rotations do not benefit from the EXP-028 conjunctive drawdown guard or <code>tp = 25.0</code> step-up.</td>
+                <td>Upload the synchronized <a href="file:///Users/vijaikm/Documents/Other-AI-stuff/3-kaggle/memecoins-pump-or-dump/notebooks/published/reputation_policy_cascade.ipynb"><code>reputation_policy_cascade.ipynb</code></a> to <code>@pumpfun_competition_bot</code> and send <code>/use v8</code>.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- 08. BUG & FAILURE ATLAS (F-01 TO F-29) -->
+      <section id="sec-08">
+        <div class="section-header">
+          <div class="section-num" style="background: rgba(245, 158, 11, 0.15); color: var(--accent-amber);">08</div>
+          <h2 class="section-title">The Failure Graveyard &amp; Codebase Bug Post-Mortems (F-01 &rarr; F-29)</h2>
+        </div>
+
+        <div class="grid-3">
+          <div class="card card-hover" style="border-top: 3px solid var(--accent-rose);">
+            <div style="display: flex; justify-content: space-between; margin-bottom: 6px;">
+              <span class="pill pill-rose">EXP-003 / EXP-007 Bug</span>
+              <span style="font-family: var(--font-mono); font-size: 0.75rem; color: var(--accent-rose);">Corrupted All Flow Features</span>
+            </div>
+            <h4 style="font-size: 0.95rem; font-weight: 700; color: var(--text-primary); margin-bottom: 6px;">Unsigned <code>sol &gt; 0</code> &amp; WSOL Base-Token Inversion</h4>
+            <p style="color: var(--text-secondary); font-size: 0.83rem; line-height: 1.55;">
+              In raw swap parquets, <code>sol</code> is unsigned (<code>sol &ge; 0</code>). Checking <code>sol &gt; 0</code> labeled every sell as a buy and ranked AMM dumpers as "top buyers". Fixed by parsing <code>direction</code> and inverting when <code>base_token == WSOL</code>.
+            </p>
+          </div>
+
+          <div class="card card-hover" style="border-top: 3px solid var(--accent-rose);">
+            <div style="display: flex; justify-content: space-between; margin-bottom: 6px;">
+              <span class="pill pill-rose">EXP-008 Bug</span>
+              <span style="font-family: var(--font-mono); font-size: 0.75rem; color: var(--accent-rose);">2x Fake PnL Inflation</span>
+            </div>
+            <h4 style="font-size: 0.95rem; font-weight: 700; color: var(--text-primary); margin-bottom: 6px;">Duplicate Token Rows in Cached Feature Parquet</h4>
+            <p style="color: var(--text-secondary); font-size: 0.83rem; line-height: 1.55;">
+              The cached feature parquet had 77,656 rows for 38,828 unique tokens (every token stored twice). Fixed by enforcing <a href="file:///Users/vijaikm/Documents/Other-AI-stuff/3-kaggle/memecoins-pump-or-dump/src/qaggle/dataset.py"><code>qaggle.dataset.load_dataset()</code></a> which deduplicates on <code>(mint, mt)</code>.
+            </p>
+          </div>
+
+          <div class="card card-hover" style="border-top: 3px solid var(--accent-rose);">
+            <div style="display: flex; justify-content: space-between; margin-bottom: 6px;">
+              <span class="pill pill-rose">F-08 / EXP-024 Bug</span>
+              <span style="font-family: var(--font-mono); font-size: 0.75rem; color: var(--accent-rose);">Bot Disqualification Risk</span>
+            </div>
+            <h4 style="font-size: 0.95rem; font-weight: 700; color: var(--text-primary); margin-bottom: 6px;">Batch-Dependent Fallback (<code>if len(tp_map) == 0</code>)</h4>
+            <p style="color: var(--text-secondary); font-size: 0.83rem; line-height: 1.55;">
+              Triggering Tier 2 only when <code>len(tp_map) == 0</code> violated Rule 3 (One-Token-One-Decision) because removing a Tier-1 token changed whether Tier-2 tokens were bought on the bot's 1/4, 2/4, 3/4 cuts. Fixed via per-token <code>if m not in tp_map:</code>.
+            </p>
+          </div>
+
+          <div class="card card-hover" style="border-top: 3px solid var(--accent-amber);">
+            <div style="display: flex; justify-content: space-between; margin-bottom: 6px;">
+              <span class="pill pill-amber">F-27 / F-28 Bug</span>
+              <span style="font-family: var(--font-mono); font-size: 0.75rem; color: var(--accent-amber);">-22.79 SOL OOS Collapse</span>
+            </div>
+            <h4 style="font-size: 0.95rem; font-weight: 700; color: var(--text-primary); margin-bottom: 6px;">Within-Window OOS Illusion &amp; Silent CLI Flag Fallthrough</h4>
+            <p style="color: var(--text-secondary); font-size: 0.83rem; line-height: 1.55;">
+              <code>all_days[-37:-16]</code> overlapped the primary 37-fold window (+31.86), hiding a <code>-22.79 SOL</code> collapse on the truly disjoint <code>2026-08-30..09-19</code> window. Fixed via <a href="file:///Users/vijaikm/Documents/Other-AI-stuff/3-kaggle/memecoins-pump-or-dump/tools/checks/two_window_gate.py"><code>two_window_gate.py</code></a> and <code>rec_r &ge; 0.04</code>.
+            </p>
+          </div>
+
+          <div class="card card-hover" style="border-top: 3px solid var(--accent-amber);">
+            <div style="display: flex; justify-content: space-between; margin-bottom: 6px;">
+              <span class="pill pill-amber">F-20 / F-21 Bug</span>
+              <span style="font-family: var(--font-mono); font-size: 0.75rem; color: var(--accent-amber);">Zero Reputation / Tie Leak</span>
+            </div>
+            <h4 style="font-size: 0.95rem; font-weight: 700; color: var(--text-primary); margin-bottom: 6px;">Single-Day Roster Wiring &amp; <code>.shift(1)</code> Tie Order</h4>
+            <p style="color: var(--text-secondary); font-size: 0.83rem; line-height: 1.55;">
+              Passing a single day's roster instead of the trailing 30/60d window made <code>rep_known_share == 0</code> (<code>F-20</code>). Using <code>.shift(1)</code> on <code>ts_rel == 0.0</code> broke future-deletion invariance (<code>F-21</code>); replaced with closed-form <code>cum_sum() - own_term</code>.
+            </p>
+          </div>
+
+          <div class="card card-hover" style="border-top: 3px solid var(--accent-amber);">
+            <div style="display: flex; justify-content: space-between; margin-bottom: 6px;">
+              <span class="pill pill-amber">EXP-027 Lesson</span>
+              <span style="font-family: var(--font-mono); font-size: 0.75rem; color: var(--accent-amber);">Lost +3.70 OOS Winner</span>
+            </div>
+            <h4 style="font-size: 0.95rem; font-weight: 700; color: var(--text-primary); margin-bottom: 6px;">Unconditional Drawdown Floor (<code>min_a_dd &ge; 0.80</code>)</h4>
+            <p style="color: var(--text-secondary); font-size: 0.83rem; line-height: 1.55;">
+              An unconditional <code>a_dd &ge; 0.80</code> veto killed the <code>2026-09-02</code> disjoint winner (<code>a_dd = 0.5517</code>, <code>a_sol = 2123.8</code>). Solved in <strong>EXP-028</strong> via the conjunctive mega-pool exemption <code>(a_dd &ge; 0.75) | (a_sol &ge; 550.0)</code>.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <!-- 09. COMPETITOR INTELLIGENCE: REVERSE-ENGINEERING THE TOP 5 -->
+      <section id="sec-09">
+        <div class="section-header">
+          <div class="section-num" style="background: rgba(52, 211, 153, 0.15); color: var(--accent-emerald);">09</div>
+          <h2 class="section-title">Competitor Forensics: How the Top 5 on the Leaderboard Actually Trade</h2>
+        </div>
+
+        <p style="color: var(--text-secondary); font-size: 0.92rem; margin-bottom: 16px;">
+          From our forensic analysis of <a href="file:///Users/vijaikm/Documents/Other-AI-stuff/3-kaggle/memecoins-pump-or-dump/data/competition/ranking_history.csv"><code>data/competition/ranking_history.csv</code></a> (3,255 daily records across 39 test days) and <a href="file:///Users/vijaikm/Documents/Other-AI-stuff/3-kaggle/memecoins-pump-or-dump/docs/research/2026-11-05_TOP_3_LEADERBOARD_DEEP_RESEARCH.md"><code>2026-11-05_TOP_3_LEADERBOARD_DEEP_RESEARCH.md</code></a>, here is the exact breakdown of the Top 5 contenders across the 1-Day Public Leaderboard and the Cumulative Bot League:
+        </p>
+
+        <div class="table-container">
+          <table>
+            <thead>
+              <tr>
+                <th>Rank</th>
+                <th>Competitor / Handle</th>
+                <th>1d Public LB</th>
+                <th>32d / 39d Bot League</th>
+                <th>Daily Take Rate</th>
+                <th>PnL / Take</th>
+                <th>Reverse-Engineered Mechanism &amp; Vulnerability</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><span class="pill pill-emerald">#1 Bot / #5 Public</span></td>
+                <td style="font-weight: 700; color: var(--text-primary);"><code>quantative</code> (Team Quant)</td>
+                <td style="font-family: var(--font-mono);">+63.61 SOL<br>(29 subs)</td>
+                <td style="font-family: var(--font-mono); font-weight: 700; color: var(--accent-emerald);">+146.52 SOL (39d)<br>+126.91 SOL (32d)</td>
+                <td style="font-family: var(--font-mono);">19.3 takes/day<br>(694 takes / 36d)</td>
+                <td style="font-family: var(--font-mono);">+0.211 SOL</td>
+                <td><strong>High-Volume Multi-Barrier EV Grid:</strong> Trades 34/36 days using calibrated survival probabilities across <code>tp &in; [5..50]</code>. Captured <code>+55.61 SOL</code> on Oct 4 (55 takes), <code>+27.60</code> on Oct 6, <code>+20.10</code> on Oct 11 (14 takes). <em>Vulnerability:</em> Lost <code>-37.41 SOL</code> on Oct 13 crash day (39 takes, no regime shutoff).</td>
+              </tr>
+              <tr>
+                <td><span class="pill pill-emerald">#1 Public / #3 Bot / #1 14d</span></td>
+                <td style="font-weight: 700; color: var(--text-primary);">Yaroslav Voropaev (<a href="https://github.com/zabojeb" target="_blank"><code>zabojeb</code></a> / <code>@voropaew</code>)</td>
+                <td style="font-family: var(--font-mono); font-weight: 700; color: var(--accent-emerald);">+199.27 SOL<br>(57 subs)</td>
+                <td style="font-family: var(--font-mono); font-weight: 700; color: var(--accent-cyan);">+50.10 SOL (32d)<br>+32.26 SOL (14d #1)</td>
+                <td style="font-family: var(--font-mono);">11.8 takes/day<br>(6–19 on active days)</td>
+                <td style="font-family: var(--font-mono);">+0.240 SOL</td>
+                <td><strong>Continuous MBR EV + Terminal <code>final_x</code> Residual Head:</strong> Fractional daily PnLs (<code>+8.01, +18.39, +9.91, +11.54</code>) prove non-integer <code>tp</code> optimization and/or high-residual misses (<code>final_x &gt; 0.30</code>). Scored <code>+11.10 SOL</code> on Oct 8 when <code>quantative</code> and <code>wukiwi</code> lost heavily.</td>
+              </tr>
+              <tr>
+                <td><span class="pill pill-cyan">#2 Bot League</span></td>
+                <td style="font-weight: 700; color: var(--text-primary);"><code>wukiwi</code></td>
+                <td style="font-family: var(--font-mono);">—</td>
+                <td style="font-family: var(--font-mono); font-weight: 700; color: var(--accent-emerald);">+59.72 SOL (32d)</td>
+                <td style="font-family: var(--font-mono);">9.1 takes/day<br>(10 zero-trade days!)</td>
+                <td style="font-family: var(--font-mono); font-weight: 700; color: var(--accent-emerald);">+0.470 SOL</td>
+                <td><strong>Regime-Switched <code>tp = 10.0</code> Sniper Ladder:</strong> Sits out 42% of days (0 takes). On Oct 10 scored <code>+8.70 SOL</code> on 1 take (= exact <code>tp = 10.0</code> hit!). On Oct 11 &amp; Oct 15 scored <code>+15.40 SOL</code> on 4 takes (2 hits at <code>tp=10</code>, 2 misses at <code>-1.0</code>).</td>
+              </tr>
+              <tr>
+                <td><span class="pill pill-cyan">#2 Public LB</span></td>
+                <td style="font-weight: 700; color: var(--text-primary);">Misha Shikhov (<a href="https://github.com/delliriumL" target="_blank"><code>mishashikhov</code></a>)</td>
+                <td style="font-family: var(--font-mono); font-weight: 700; color: var(--accent-emerald);">+117.20 SOL<br>(5 subs!)</td>
+                <td style="font-family: var(--font-mono);">+5.45 SOL on Oct 30<br>(Rank #3 daily, 15 takes)</td>
+                <td style="font-family: var(--font-mono);">~12–15 takes/day</td>
+                <td style="font-family: var(--font-mono);">+0.363 SOL</td>
+                <td><strong>Deep Tabular (TabM) + GBDT Drift-Calibrated Ensemble:</strong> Reached +117.20 SOL in only 5 public submissions (genuine high-multiple model, not 50-sub probing) using online drift calibration and multi-barrier step-ups.</td>
+              </tr>
+              <tr>
+                <td><span class="pill pill-indigo">#3 Public LB</span></td>
+                <td style="font-weight: 700; color: var(--text-primary);">Roman Pakhomov (<a href="https://github.com/mjjsty" target="_blank"><code>mjjsty</code></a>, <a href="https://arxiv.org/abs/2508.10177" target="_blank">KompeteAI</a>)</td>
+                <td style="font-family: var(--font-mono); font-weight: 700; color: var(--accent-cyan);">+80.16 SOL<br>(15 subs)</td>
+                <td style="font-family: var(--font-mono);">+11.10 SOL on Oct 12<br>(Rank #3 daily, 13 takes)</td>
+                <td style="font-family: var(--font-mono);">~10–14 takes/day</td>
+                <td style="font-family: var(--font-mono);">+0.310 SOL</td>
+                <td><strong>Two-Stage Open-Set Exclusion + Minimum Bayes Risk (MBR) Reranking:</strong> Filters out rug-pull noise first, then selects metric-optimal <code>tp*</code> across survival quantiles.</td>
+              </tr>
+              <tr style="background: rgba(56, 189, 248, 0.06);">
+                <td><span class="pill pill-purple">OUR TEAM</span></td>
+                <td style="font-weight: 700; color: var(--accent-cyan);"><code>zoro-in-action</code> (<code>vijaikm</code> — EXP-028)</td>
+                <td style="font-family: var(--font-mono);">+9.10 SOL<br>(Ref #57863033)</td>
+                <td style="font-family: var(--font-mono); font-weight: 700; color: var(--accent-cyan);">37f CV: +140.62 SOL<br>21f OOS: +10.10 SOL</td>
+                <td style="font-family: var(--font-mono); color: var(--accent-rose);">2.9/day on CV<br>0.19/day on OOS<br>0/day on 5d live</td>
+                <td style="font-family: var(--font-mono); font-weight: 700; color: var(--accent-emerald);">+1.30 SOL (CV)<br>+2.52 SOL (OOS)</td>
+                <td><strong>Ultra-High Precision &amp; Convexity, But Starved of Volume:</strong> Our per-take expectancy (+1.30 to +2.52 SOL/take) and drawdown defense (-6.00 worst CV day, -1.00 OOS) beat the leaders, but our <strong>take frequency (0–2.9/day vs. 9–20/day for Top 5)</strong> is 4x–8x too low!</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- 10. HOW TO REACH THE TOP 5 IN THE LEADERBOARD -->
+      <section id="sec-10">
+        <div class="section-header">
+          <div class="section-num" style="background: rgba(56, 189, 248, 0.15); color: var(--accent-cyan);">10</div>
+          <h2 class="section-title">Master Blueprint: How to Reach the Top 5 on the Leaderboard</h2>
+        </div>
+
+        <p style="color: var(--text-secondary); font-size: 0.94rem; margin-bottom: 18px;">
+          Every Top-5 team (<code>quantative</code> at 19.3 takes/day, <code>zabojeb</code> at 11.8 takes/day, <code>wukiwi</code> at 9.1 takes/day with <code>tp=10</code> snipers, <code>mishashikhov</code> at 15 takes/day, <code>mjjsty</code> at 13 takes/day) operates in the <strong>6 to 15 high-quality takes/day zone</strong> with multi-barrier step-ups (<code>tp &ge; 10</code>). Our <strong>EXP-028</strong> policy already has the multi-barrier step-ups (<code>tp &in; {5, 8, 11, 15, [25..28], [32..38]}</code>) and anti-rug gates, but only takes <code>0–2.9 tokens/day</code>. Here are the <strong>5 concrete engineering steps</strong> to reach the Top 5:
+        </p>
+
+        <div style="display: flex; flex-direction: column; gap: 14px;">
+          <div class="card card-hover" style="border-left: 4px solid var(--accent-emerald);">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; flex-wrap: wrap; gap: 8px;">
+              <h4 style="font-size: 1.02rem; font-weight: 700; color: var(--text-primary);">Step 1: Pin EXP-028 (v8) on Telegram Bot &amp; Verify Active Test-Day Rotation</h4>
+              <span class="pill pill-emerald">Immediate Operational Gain (+11.17 SOL CV Lift Already Built)</span>
+            </div>
+            <p style="color: var(--text-secondary); font-size: 0.87rem; line-height: 1.6;">
+              Your local <a href="file:///Users/vijaikm/Documents/Other-AI-stuff/3-kaggle/memecoins-pump-or-dump/notebooks/published/reputation_policy_cascade.ipynb"><code>notebooks/published/reputation_policy_cascade.ipynb</code></a> already contains <strong>EXP-028</strong> (<code>MIN_A_DD_FLOOR = 0.75</code> with <code>MIN_A_DD_MEGA_SOL = 550.0</code> exemption + <code>GOLDILOCKS_TP_HIGH_OBI = 25.0</code>), which lifted 37-fold CV from <code>+129.45</code> to <code>+140.62 SOL</code>, yet <code>CHAMPION.json</code> shows <code>@pumpfun_competition_bot</code> is still pinned at <code>v7</code> (from Nov 5). Upload the EXP-028 notebook to <code>@pumpfun_competition_bot</code> and send <code>/use v8</code> immediately so daily bot scoring runs EXP-028.
+            </p>
+          </div>
+
+          <div class="card card-hover" style="border-left: 4px solid var(--accent-cyan);">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; flex-wrap: wrap; gap: 8px;">
+              <h4 style="font-size: 1.02rem; font-weight: 700; color: var(--text-primary);">Step 2: Expand Active Daily Take Frequency from ~1.5/day to 6–10/day via Track-D Calibrated GBDT EV Critic</h4>
+              <span class="pill pill-cyan">+25 to +45 SOL Expected 14-Day Lift (Solves Roadblock R1 &amp; R4)</span>
+            </div>
+            <p style="color: var(--text-secondary); font-size: 0.87rem; line-height: 1.6;">
+              Why did <code>zabojeb</code> (+11.10 SOL on 17 takes) and <code>mishashikhov</code> (+5.45 SOL on 15 takes) score on days where our bot took 0 trades? Because when known top-32 wallets are absent (<code>score == 0</code>), our Track-C fallback requires 10 simultaneous hard thresholds (<code>a_wallets &ge; 140</code>, <code>OBI &ge; 0.78</code>, <code>a_dd &ge; 0.96</code>, <code>ballistic_5x &ge; 0.80</code>). By wiring <a href="file:///Users/vijaikm/Documents/Other-AI-stuff/3-kaggle/memecoins-pump-or-dump/src/qaggle/ev_engine.py"><code>src/qaggle/ev_engine.py</code></a>'s <strong>Platt-calibrated LightGBM Multi-Barrier Reach Classifiers</strong> ($L \in \{5, 8, 10, 15, 25\}$) + <strong>Conditional Miss-Recovery Regressor</strong> $\hat{h}(x) = \mathbb{E}[\max(\text{final}_x - 1.3, -1) \mid \text{miss}]$ as <strong>Track-D</strong> inside <code>reputation_policy.py</code>, tokens with high terminal retention ($\hat{h}(x) \approx -0.55\text{ SOL}$) only need <strong>13.0% precision at <code>tp = 5</code></strong> or <strong>6.0% precision at <code>tp = 10</code></strong> to be strictly +EV!
+            </p>
+          </div>
+
+          <div class="card card-hover" style="border-left: 4px solid var(--accent-indigo);">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; flex-wrap: wrap; gap: 8px;">
+              <h4 style="font-size: 1.02rem; font-weight: 700; color: var(--text-primary);">Step 3: Add the <code>wukiwi</code> <code>tp = 10.0</code> (+8.70 SOL) Mid-Tier Sniper Rung</h4>
+              <span class="pill pill-indigo">+8 to +18 SOL Lift on Moderate Active Days (Solves Roadblock R2)</span>
+            </div>
+            <p style="color: var(--text-secondary); font-size: 0.87rem; line-height: 1.6;">
+              In <code>reputation_policy.py</code>, Tier 1 currently jumps from <code>tp = 5.0</code> (+3.70 SOL) on base setups (<code>85 &le; a_sol &lt; 180</code> or <code>score &in; [Q_99.75, Q_99.92)</code>) straight to <code>tp = 11.0 / 25.0</code> at <code>Q_99.92</code>. Meanwhile, <code>wukiwi</code> (#2 Bot League, +59.72 SOL) makes its core money on <strong><code>tp = 10.0</code> (+8.70 SOL per hit, 10.3% break-even)</strong>. Adding a calibrated <code>tp = 10.0</code> rung for Tier-1 tokens clearing <code>Q_99.85</code> with <code>a_sol &ge; 130 SOL</code>, <code>OBI &ge; 0.50</code>, and <code>curve_exit &le; 0.15</code> doubles per-hit payoff (+8.70 vs +3.70 SOL) without requiring extreme <code>Q_99.96</code> rarity.
+            </p>
+          </div>
+
+          <div class="card card-hover" style="border-left: 4px solid var(--accent-purple);">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; flex-wrap: wrap; gap: 8px;">
+              <h4 style="font-size: 1.02rem; font-weight: 700; color: var(--text-primary);">Step 4: Replace Hard 24h Regime Shutoff in [0.028, 0.040) with Excess-Skill Hurdle</h4>
+              <span class="pill pill-purple">Prevents 5-Day Zero Streaks Without Trading Bear Crashes</span>
+            </div>
+            <p style="color: var(--text-secondary); font-size: 0.87rem; line-height: 1.6;">
+              On <code>2026-11-08</code>, the trailing 24h market 5x rate was <code>rec_r = 0.033</code>, which triggered the borderline block and took 0 trades. Instead of shutting off Tier 1 &amp; Tier 2 completely when <code>0.028 &le; rec_r &lt; 0.040</code>, gate on <strong>Wallet Skill Excess over Market Regime</strong> (<code>score - rec_r &ge; thr_excess</code>) combined with strict anti-rug filters (<code>bundled_buys_count == 0</code>, <code>curve_exit &le; 0.05</code>, <code>a_dd &ge; 0.85</code>) at <code>tp = 8.0 / 10.0</code>.
+            </p>
+          </div>
+
+          <div class="card card-hover" style="border-left: 4px solid var(--accent-amber);">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; flex-wrap: wrap; gap: 8px;">
+              <h4 style="font-size: 1.02rem; font-weight: 700; color: var(--text-primary);">Step 5: Enforce the Dormancy &amp; Ex-Best-1-Day Gate in Promotion (<a href="file:///Users/vijaikm/Documents/Other-AI-stuff/3-kaggle/memecoins-pump-or-dump/tools/eval/leaderboard_gap_audit.py"><code>leaderboard_gap_audit.py</code></a>)</h4>
+              <span class="pill pill-amber">Guarantees Multi-Day Consistency for Dec 1–14 Scoring</span>
+            </div>
+            <p style="color: var(--text-secondary); font-size: 0.87rem; line-height: 1.6;">
+              Require every candidate policy to pass <code>two_window_gate.py</code> AND <code>leaderboard_gap_audit.py</code> with <code>active_day_fraction &ge; 0.45</code> on the 37f primary window, <code>active_day_fraction &ge; 0.25</code> on the 21f disjoint window, and <code>ex_best_1_day &ge; +45.0 SOL</code> before promoting to <code>CHAMPION.json</code>.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <!-- 11. OPERATIONAL NEXT STEPS & PRE-FREEZE RUNBOOK -->
+      <section id="sec-11">
+        <div class="section-header">
+          <div class="section-num" style="background: rgba(52, 211, 153, 0.15); color: var(--accent-emerald);">11</div>
+          <h2 class="section-title">Concrete Next Steps &amp; Daily Operational Runbook (To Nov 30 Freeze)</h2>
+        </div>
+
+        <div class="card" style="margin-bottom: 18px;">
+          <h4 style="font-size: 0.96rem; font-weight: 700; color: var(--text-primary); margin-bottom: 10px;">Exact CLI Execution Checklist</h4>
+          <pre># 1. Refresh rotated daily competition files and newest missing swap parquets
+uv run python tools/datasets/day_tapes.py --newest-missing
+
+# 2. Run the EXP-028 production kernel locally against the fresh test day (~15-32s)
+COMP_DATA=data/competition uv run python notebooks/kernels/reputation_policy.py
+
+# 3. Run all 5 mechanical verification & batch-invariance gates
+uv run python tools/checks/check_submission.py --file submission.csv
+uv run python tools/checks/check_pitfalls.py --file notebooks/kernels/reputation_policy.py
+uv run python tools/checks/check_batch_invariance.py
+uv run python tools/checks/two_window_gate.py
+uv run pytest
+
+# 4. Audit daily take-rate distribution, best-day concentration & live bot dormancy
+uv run python tools/eval/leaderboard_gap_audit.py \
+  --wf-rows scratch/wf_repcut_rows.csv --q 0.002 --tp 5 \
+  --ranking-history data/competition/ranking_history.csv \
+  --participant vijaikm \
+  --out scratch/leaderboard_gap_audit.json
+
+# 5. Push updated notebook to Kaggle & pin on @pumpfun_competition_bot
+kaggle kernels push -p notebooks/published
+# Then upload notebooks/published/reputation_policy_cascade.ipynb to @pumpfun_competition_bot and send: /use v8</pre>
+        </div>
+
+        <div class="table-container">
+          <table>
+            <thead>
+              <tr>
+                <th>Priority</th>
+                <th>Action Item</th>
+                <th>Target File / Tool</th>
+                <th>Exit Criteria</th>
+                <th>Current Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><span class="pill pill-emerald">P0 (Today)</span></td>
+                <td style="font-weight: 700; color: var(--text-primary);">Upload &amp; Pin EXP-028 Notebook on Telegram Bot (<code>/use v8</code>)</td>
+                <td><a href="file:///Users/vijaikm/Documents/Other-AI-stuff/3-kaggle/memecoins-pump-or-dump/notebooks/published/reputation_policy_cascade.ipynb"><code>reputation_policy_cascade.ipynb</code></a></td>
+                <td><code>/status</code> on <code>@pumpfun_competition_bot</code> shows <code>Ranked: v8 (pinned via /use)</code> passing 1/4, 2/4, 3/4 lookahead cuts.</td>
+                <td><span class="pill pill-amber">Ready to Upload (Pinned at v7)</span></td>
+              </tr>
+              <tr>
+                <td><span class="pill pill-cyan">P1 (Days 1–3)</span></td>
+                <td style="font-weight: 700; color: var(--text-primary);">EXP-029: Mid-Tier <code>tp = 10.0</code> Sniper Rung + Borderline Excess-Skill Gate</td>
+                <td><a href="file:///Users/vijaikm/Documents/Other-AI-stuff/3-kaggle/memecoins-pump-or-dump/src/qaggle/policy.py"><code>src/qaggle/policy.py</code></a> &amp; <a href="file:///Users/vijaikm/Documents/Other-AI-stuff/3-kaggle/memecoins-pump-or-dump/notebooks/kernels/reputation_policy.py"><code>reputation_policy.py</code></a></td>
+                <td>Lifts active days from 25/37 to &ge;30/37 on CV and &ge;8/21 on disjoint OOS while keeping 21f OOS &ge; +12.0 SOL.</td>
+                <td><span class="pill pill-cyan">Next Experiment (EXP-029)</span></td>
+              </tr>
+              <tr>
+                <td><span class="pill pill-indigo">P2 (Days 4–7)</span></td>
+                <td style="font-weight: 700; color: var(--text-primary);">EXP-030: In-Kernel Calibrated GBDT Survival + <code>final_x</code> Miss-Recovery Critic (Track-D)</td>
+                <td><a href="file:///Users/vijaikm/Documents/Other-AI-stuff/3-kaggle/memecoins-pump-or-dump/src/qaggle/ev_engine.py"><code>src/qaggle/ev_engine.py</code></a> &rarr; <code>reputation_policy.py</code></td>
+                <td>Reaches 5–10 takes/day on active folds, Ex-Best-1-Day CV &ge; +55.0 SOL, Disjoint OOS &ge; +16.0 SOL, runtime &le; 240s CPU.</td>
+                <td><span class="pill pill-indigo">Scoped in Library</span></td>
+              </tr>
+              <tr>
+                <td><span class="pill pill-purple">P3 (Nov 25–30)</span></td>
+                <td style="font-weight: 700; color: var(--text-primary);">Pre-Freeze Lock &amp; Final Smoke Test Before 2026-11-30 23:59 UTC</td>
+                <td><a href="file:///Users/vijaikm/Documents/Other-AI-stuff/3-kaggle/memecoins-pump-or-dump/CHAMPION.json"><code>CHAMPION.json</code></a> &amp; Bot <code>/status</code></td>
+                <td>Zero code edits after Nov 28; final pinned bot version verified across at least 3 live daily rotations before Dec 1–14 window.</td>
+                <td><span class="pill pill-purple">Scheduled</span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- 12. EXPERIMENT PROGRESSION LEDGER (EXP-000 TO EXP-028) -->
+      <section id="sec-12">
+        <div class="section-header">
+          <div class="section-num">12</div>
+          <h2 class="section-title">Complete Experiment Ledger (EXP-000 &rarr; EXP-028) &amp; Verification Gates</h2>
+        </div>
+
+        <div class="filter-bar">
+          <button class="filter-btn active" onclick="filterExp('all', this)">All Key Experiments</button>
+          <button class="filter-btn" onclick="filterExp('promoted', this)">Promoted Champions</button>
+          <button class="filter-btn" onclick="filterExp('rejected', this)">Falsified / Bug Post-Mortems</button>
+        </div>
+
+        <div class="table-container">
+          <table id="exp-table">
+            <thead>
+              <tr>
+                <th>Exp ID &amp; Date</th>
+                <th>Hypothesis &amp; Architectural Change</th>
+                <th>37f Primary CV</th>
+                <th>21f Disjoint OOS</th>
+                <th>Worst CV Day</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr data-status="promoted">
+                <td style="font-family: var(--font-mono); font-weight: 700; color: var(--accent-emerald);">EXP-028 (2026-11-08)</td>
+                <td><strong>Conjunctive Anti-Exhaustion Guard &amp; Goldilocks Step-Up (tp=25):</strong> <code>(a_dd &ge; 0.75) | (a_sol &ge; 550.0)</code> + <code>GOLDILOCKS_TP_HIGH_OBI = 25.0</code>. Exempts mega-pools to preserve 100% of disjoint winners while eliminating 10 exhaustion dumps.</td>
+                <td style="font-family: var(--font-mono); font-weight: 700; color: var(--accent-emerald);">+140.62 SOL<br>(Ex-1d: +41.16)</td>
+                <td style="font-family: var(--font-mono); font-weight: 700; color: var(--accent-cyan);">+10.10 SOL<br>(75.0% prec)</td>
+                <td style="font-family: var(--font-mono);">-6.00 SOL</td>
+                <td><span class="pill pill-emerald">ACTIVE CHAMPION</span></td>
+              </tr>
+              <tr data-status="rejected">
+                <td style="font-family: var(--font-mono); font-weight: 700; color: var(--accent-rose);">EXP-027 (2026-11-05)</td>
+                <td><strong>Unconditional Drawdown Floor (<code>min_a_dd &ge; 0.80..0.90</code>):</strong> Tested flat <code>a_dd</code> floor without mega-pool exemption; lost the <code>2026-09-02</code> +3.70 SOL disjoint winner (<code>a_dd = 0.5517</code>, <code>a_sol = 2123.8</code>).</td>
+                <td style="font-family: var(--font-mono);">+133.53 SOL</td>
+                <td style="font-family: var(--font-mono); color: var(--accent-rose);">+6.40 SOL<br>(-3.70 loss)</td>
+                <td style="font-family: var(--font-mono);">-6.00 SOL</td>
+                <td><span class="pill pill-rose">REJECTED (Fixed in 028)</span></td>
+              </tr>
+              <tr data-status="promoted">
+                <td style="font-family: var(--font-mono); font-weight: 700; color: var(--accent-cyan);">EXP-026 (2026-11-04)</td>
+                <td><strong>All 5 Quantum-Leap Multipliers:</strong> Super-Goldilocks <code>tp=32..38</code>, <code>TOP_AMM=32</code> + <code>TOP_CURVE=15</code> with <code>sqrt(sol)</code> &amp; 60d history, Track-C Pure Ballistic Physics (<code>tp=8/12</code>), Curve Fast-Grad <code>+0.015</code> bonus, Continuous Ballistic TP.</td>
+                <td style="font-family: var(--font-mono); font-weight: 700;">+129.45 SOL<br>(Ex-1d: +36.89)</td>
+                <td style="font-family: var(--font-mono);">+10.10 SOL</td>
+                <td style="font-family: var(--font-mono);">+0.00 SOL</td>
+                <td><span class="pill pill-cyan">PINNED ON BOT (v7)</span></td>
+              </tr>
+              <tr data-status="promoted">
+                <td style="font-family: var(--font-mono); font-weight: 700; color: var(--accent-cyan);">EXP-025 (2026-11-04)</td>
+                <td><strong>All 5 Next-Frontier Profit Levers:</strong> <code>tp=21</code> Goldilocks High-OBI, Luo WWW '26 <code>net_hold_ratio &ge; 0.70</code> anti-flip filter, Losavio '26 1-hop burner co-buy propagation, <code>0.05 * rate12</code> bonus, Tier 2 <code>tp=8</code> step-up.</td>
+                <td style="font-family: var(--font-mono);">+129.45 SOL</td>
+                <td style="font-family: var(--font-mono);">+10.10 SOL</td>
+                <td style="font-family: var(--font-mono);">+0.00 SOL</td>
+                <td><span class="pill pill-cyan">MERGED</span></td>
+              </tr>
+              <tr data-status="promoted">
+                <td style="font-family: var(--font-mono); font-weight: 700; color: var(--accent-cyan);">EXP-024 (2026-11-04)</td>
+                <td><strong>Tier 2 Per-Token Adaptive Liquidity Catch &amp; F-08 Fix:</strong> Replaced batch-dependent <code>if len(tp_map) == 0:</code> with per-token <code>if m not in tp_map:</code> for 100% quarter-cut invariance.</td>
+                <td style="font-family: var(--font-mono);">+125.45 SOL</td>
+                <td style="font-family: var(--font-mono);">+10.10 SOL</td>
+                <td style="font-family: var(--font-mono);">+0.00 SOL</td>
+                <td><span class="pill pill-cyan">MERGED</span></td>
+              </tr>
+              <tr data-status="promoted">
+                <td style="font-family: var(--font-mono); font-weight: 700; color: var(--accent-cyan);">EXP-022 (2026-11-02)</td>
+                <td><strong>Grand Council Apex (STRAT-215):</strong> 215-strategy backtest introducing Graham 85 SOL floor, Burry/Munger Exit-Absorption veto, and multi-tier step-ups <code>{5, 8, 11, 15, 20}</code>.</td>
+                <td style="font-family: var(--font-mono);">+120.13 SOL</td>
+                <td style="font-family: var(--font-mono);">+10.10 SOL</td>
+                <td style="font-family: var(--font-mono);">+0.00 SOL</td>
+                <td><span class="pill pill-cyan">MERGED</span></td>
+              </tr>
+              <tr data-status="promoted">
+                <td style="font-family: var(--font-mono); font-weight: 700; color: var(--accent-cyan);">EXP-020 / 021 (Nov 1–2)</td>
+                <td><strong>Multi-Barrier Step-Up (tp=8) &amp; Dual Curve-Exit Gate (0.40 / 0.20):</strong> Pruned post-migration curve dumpers and stepped up on <code>a_sol &ge; 180 SOL</code>.</td>
+                <td style="font-family: var(--font-mono);">+55.13 SOL</td>
+                <td style="font-family: var(--font-mono);">+7.10 SOL</td>
+                <td style="font-family: var(--font-mono);">-1.00 SOL</td>
+                <td><span class="pill pill-cyan">MERGED</span></td>
+              </tr>
+              <tr data-status="promoted">
+                <td style="font-family: var(--font-mono); font-weight: 700; color: var(--accent-cyan);">EXP-018 (2026-10-30)</td>
+                <td><strong>Causal 24h Market Regime Gate (<code>rec_r &ge; 0.04</code>) + Anti-Sybil Bundle Gate (<code>&le; 2.0</code>):</strong> Flipped disjoint 21-fold OOS from <code>-22.79 / -31.29 SOL</code> to <code>+2.40 SOL</code>.</td>
+                <td style="font-family: var(--font-mono);">+26.06 SOL</td>
+                <td style="font-family: var(--font-mono);">+2.40 SOL</td>
+                <td style="font-family: var(--font-mono);">-2.00 SOL</td>
+                <td><span class="pill pill-indigo">CERTIFIED FLOOR</span></td>
+              </tr>
+              <tr data-status="rejected">
+                <td style="font-family: var(--font-mono); font-weight: 700; color: var(--accent-rose);">EXP-011 / 016 (Oct 28–29)</td>
+                <td><strong>Un-Gated Early-Buyer Reputation Policy:</strong> Strong in-window CV (+25.56), but collapsed on truly disjoint earlier 21-fold bear window (<code>2026-08-31..09-20</code>).</td>
+                <td style="font-family: var(--font-mono);">+25.56 SOL</td>
+                <td style="font-family: var(--font-mono); color: var(--accent-rose);">-22.79 SOL</td>
+                <td style="font-family: var(--font-mono);">-8.85 SOL</td>
+                <td><span class="pill pill-rose">REJECTED (F-28)</span></td>
+              </tr>
+              <tr data-status="rejected">
+                <td style="font-family: var(--font-mono); font-weight: 700; color: var(--accent-rose);">EXP-003 / 007 (Oct 28)</td>
+                <td><strong>Unsigned <code>sol &gt; 0</code> Bug &amp; Uncalibrated GBDT Cascade:</strong> Treated unsigned <code>sol</code> as buy/sell sign; fixing bug showed raw token-local GBDT was below break-even without full-breadth causal reputation.</td>
+                <td style="font-family: var(--font-mono); color: var(--accent-rose);">-8.91 SOL</td>
+                <td style="font-family: var(--font-mono); color: var(--accent-rose);">-14.35 SOL</td>
+                <td style="font-family: var(--font-mono);">-10.00 SOL</td>
+                <td><span class="pill pill-rose">REVERTED (Bug Fix)</span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <script>
+    function toggleTheme() {
+      const html = document.documentElement;
+      const current = html.getAttribute('data-theme') || 'dark';
+      html.setAttribute('data-theme', current === 'dark' ? 'light' : 'dark');
+    }
+
+    window.addEventListener('scroll', () => {
+      const winScroll = document.body.scrollTop || document.documentElement.scrollTop;
+      const height = document.documentElement.scrollHeight - document.documentElement.clientHeight;
+      const scrolled = height > 0 ? (winScroll / height) * 100 : 0;
+      const bar = document.getElementById('progress-bar');
+      if (bar) bar.style.width = scrolled + '%';
+    });
+
+    function updateArchSim() {
+      const asol = parseFloat(document.getElementById('sim-asol').value);
+      const add = parseFloat(document.getElementById('sim-add').value);
+      const obi = parseFloat(document.getElementById('sim-obi').value);
+      const exit = parseFloat(document.getElementById('sim-exit').value);
+      const takesPerDay = parseFloat(document.getElementById('sim-takes').value);
+
+      document.getElementById('sim-asol-val').innerText = asol.toFixed(0) + ' SOL';
+      document.getElementById('sim-add-val').innerText = add.toFixed(2);
+      document.getElementById('sim-obi-val').innerText = obi.toFixed(2);
+      document.getElementById('sim-exit-val').innerText = exit.toFixed(2);
+      document.getElementById('sim-takes-val').innerText = takesPerDay.toFixed(1) + ' takes/day';
+      document.getElementById('sim-takes-inline').innerText = takesPerDay.toFixed(1);
+
+      const tierEl = document.getElementById('sim-decision-tier');
+      const reasonEl = document.getElementById('sim-gate-reason');
+      const payoffEl = document.getElementById('sim-hit-payoff');
+      const beEl = document.getElementById('sim-breakeven');
+      const projEl = document.getElementById('sim-14d-proj');
+
+      // Check Graham Reserve Floor
+      if (asol < 85) {
+        tierEl.innerText = 'SKIP (tp = 0.0) — Graham Floor Veto';
+        tierEl.style.color = 'var(--accent-rose)';
+        reasonEl.innerText = '✘ Vetoed: First-60s AMM volume a_sol (' + asol + ' SOL) < 85.0 SOL minimum reserve floor.';
+        payoffEl.innerText = '0.00 SOL';
+        beEl.innerText = 'N/A (Abstained)';
+        return;
+      }
+
+      // Check Burry/Munger Exit Absorption
+      const exitOk = (exit <= 0.25) || (exit <= 0.40 && asol >= 700 && add >= 0.97);
+      if (!exitOk) {
+        tierEl.innerText = 'SKIP (tp = 0.0) — Burry Curve-Exit Veto';
+        tierEl.style.color = 'var(--accent-rose)';
+        reasonEl.innerText = '✘ Vetoed: curve_inventory_exit_share (' + exit.toFixed(2) + ') > 0.25 without mega-pool absorption (a_sol >= 700 & a_dd >= 0.97).';
+        payoffEl.innerText = '0.00 SOL';
+        beEl.innerText = 'N/A (Abstained)';
+        return;
+      }
+
+      // Check EXP-028 Conjunctive Anti-Exhaustion Guard
+      const ddOk = (add >= 0.75) || (asol >= 550.0);
+      if (!ddOk) {
+        tierEl.innerText = 'SKIP (tp = 0.0) — EXP-028 Anti-Exhaustion Veto';
+        tierEl.style.color = 'var(--accent-rose)';
+        reasonEl.innerText = '✘ Vetoed by EXP-028 Guard: a_dd (' + add.toFixed(2) + ') < 0.75 in non-mega pool (a_sol < 550 SOL).';
+        payoffEl.innerText = '0.00 SOL';
+        beEl.innerText = 'N/A (Abstained)';
+        return;
+      }
+
+      // Determine Tier & tp*
+      let tp = 5.0;
+      let tierName = 'Tier 1 Base Runner';
+      const netSol = asol * Math.max(0.25, obi * 0.75);
+      const poolSol = Math.max(120.0, asol * 0.45);
+      const inflowRatio = (1.35 * netSol * (1.0 + obi)) / poolSol;
+      const mStar = Math.pow(1.0 + inflowRatio, 2);
+
+      if (asol >= 200 && asol <= 420 && obi >= 0.72 && exit <= 0.05) {
+        tp = Math.min(38.0, Math.max(32.0, Math.round(mStar * 10) / 10));
+        tierName = 'Super-Goldilocks Ballistic Apex';
+      } else if (asol >= 180 && asol <= 550 && exit <= 0.20) {
+        if (obi >= 0.55) {
+          tp = Math.min(28.0, Math.max(25.0, Math.round(mStar * 10) / 10));
+          tierName = 'EXP-028 Goldilocks High-OBI Step-Up';
+        } else {
+          tp = 11.0;
+          tierName = 'Goldilocks Low-OBI Step-Up';
+        }
+      } else if (asol > 550) {
+        tp = 8.0;
+        tierName = add < 0.75 ? 'Mega-Pool Step-Up (EXP-028 DD-Exempt!)' : 'Mega-Pool Step-Up';
+      } else if (obi >= 0.75 && exit <= 0.05) {
+        tp = 15.0;
+        tierName = 'Simons Hawkes-Breadth Breakout';
+      }
+
+      const netWin = tp - 1.30;
+      const be = (1.0 / (netWin + 1.0)) * 100.0;
+
+      tierEl.innerText = 'BUY @ tp = ' + tp.toFixed(1) + 'x (' + tierName + ')';
+      tierEl.style.color = 'var(--accent-emerald)';
+      reasonEl.innerText = '✔ Passed Graham 85 SOL floor, Burry Exit-Absorption, and EXP-028 Conjunctive DD Guard.';
+      payoffEl.innerText = '+' + netWin.toFixed(2) + ' SOL';
+      beEl.innerText = be.toFixed(2) + '%';
+
+      // Projected 14-day PnL as function of daily take rate (sweet spot 6-12 takes/day)
+      let edgePerTake = 0.52 - Math.max(0, takesPerDay - 8.0) * 0.032;
+      let proj14 = takesPerDay * 14.0 * edgePerTake;
+      let rankLabel = 'Top 20';
+      if (proj14 >= 55.0) rankLabel = 'Top 2–3 Contender';
+      else if (proj14 >= 35.0) rankLabel = 'Top 5 Leaderboard Zone';
+      else if (proj14 >= 12.0) rankLabel = 'Top 10 Gold Medal Zone';
+
+      projEl.innerText = (proj14 >= 0 ? '+' : '') + proj14.toFixed(2) + ' SOL (Projected Standing: ' + rankLabel + ')';
+    }
+
+    function filterExp(mode, btn) {
+      document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      document.querySelectorAll('#exp-table tbody tr').forEach(row => {
+        const st = row.getAttribute('data-status');
+        if (mode === 'all' || st === mode) {
+          row.style.display = '';
+        } else {
+          row.style.display = 'none';
+        }
+      });
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      updateArchSim();
+    });
+  </script>
+</body>
+</html>

@@ -1,9 +1,16 @@
 """Validate a submission CSV file and warn on stale rotating competition CSVs."""
 
+
 from __future__ import annotations
 
-import argparse
+import sys
 from pathlib import Path
+_SRC = Path(__file__).resolve().parents[2] / "src"
+if str(_SRC) not in sys.path:
+    sys.path.insert(0, str(_SRC))
+
+
+import argparse
 
 from qaggle.package import check_data_freshness, validate_submission_file
 from qaggle.repo import data_root, repo_root

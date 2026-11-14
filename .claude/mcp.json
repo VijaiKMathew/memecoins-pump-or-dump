@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "headroom": {
+      "command": "/Users/vijaikm/.local/bin/headroom",
+      "args": [
+        "mcp",
+        "serve"
+      ],
+      "env": {}
+    }
+  }
+}

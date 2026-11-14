@@ -21,9 +21,14 @@ A candidate that fails any check is not promotable; the champion stays all-zero.
 
 from __future__ import annotations
 
-import argparse
 import sys
 from pathlib import Path
+_SRC = Path(__file__).resolve().parents[2] / "src"
+if str(_SRC) not in sys.path:
+    sys.path.insert(0, str(_SRC))
+
+
+import argparse
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 

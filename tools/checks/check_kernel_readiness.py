@@ -17,15 +17,20 @@ Prints a PASS/FAIL table and exits non-zero on any failure.
 
 from __future__ import annotations
 
+import sys
+from pathlib import Path
+_SRC = Path(__file__).resolve().parents[2] / "src"
+if str(_SRC) not in sys.path:
+    sys.path.insert(0, str(_SRC))
+
+
 import argparse
 import csv
 import math
 import os
 import subprocess
-import sys
 import tempfile
 import time
-from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 SRC_DIR = REPO_ROOT / "src"

@@ -1,10 +1,17 @@
 """Pitfall gate: no future leak patterns, no test-rank, no internet, no pre-trained."""
 
+
 from __future__ import annotations
+
+import sys
+from pathlib import Path
+_SRC = Path(__file__).resolve().parents[2] / "src"
+if str(_SRC) not in sys.path:
+    sys.path.insert(0, str(_SRC))
+
 
 import argparse
 import re
-from pathlib import Path
 
 from qaggle.repo import repo_root
 
