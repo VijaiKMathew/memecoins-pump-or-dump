@@ -62,17 +62,32 @@ def scale_invariant_score(df: pl.DataFrame) -> np.ndarray:
 
 def compute_scores(df: pl.DataFrame) -> pl.DataFrame:
     """Add `score` (diluted blend), `score_known` (scale-invariant blend) and
-    `score_blend` (the convex combination used by default)."""
-    r5 = df["rep_buyer_rate5"].cast(pl.Float64).fill_null(0.0).to_numpy()
-    rb = df["rep_best_buyer_rate5"].cast(pl.Float64).fill_null(0.0).to_numpy()
-    r12 = df["rep_buyer_rate12"].cast(pl.Float64).fill_null(0.0).to_numpy()
-    inv = scale_invariant_score(df)
+    `score_blend` (the convex combination used by default).
+
+    A token with NO reputation row (no roster entry, or a day with no history)
+    gets a NULL score, not 0.0. Filling the null with 0.0 conflates "this
+    token's buyers never hit 5x" with "we know nothing about this token", and
+    it silently poisons the training pool: the percentile cut then collapses
+    to 0.0 and admits every token that clears the gates (48 takes and
+    -21.82 SOL on 2026-08-22).
+    """
+    r5_raw = df["rep_buyer_rate5"].cast(pl.Float64).to_numpy()
+    r5 = np.nan_to_num(r5_raw, nan=0.0)
+    rb = np.nan_to_num(df["rep_best_buyer_rate5"].cast(pl.Float64).to_numpy(), nan=0.0)
+    r12 = np.nan_to_num(df["rep_buyer_rate12"].cast(pl.Float64).to_numpy(), nan=0.0)
+    share = np.nan_to_num(df["rep_known_share"].cast(pl.Float64).to_numpy(), nan=0.0)
+    has_rep = np.isfinite(r5_raw)
+
+    inv = np.where(share > KNOWN_SHARE_FLOOR, r5 / np.maximum(share, KNOWN_SHARE_FLOOR), 0.0)
     score = r5 + SCORE_WEIGHTS["best"] * rb + SCORE_WEIGHTS["rate12"] * r12
     score_known = inv + SCORE_WEIGHTS["best"] * rb + SCORE_WEIGHTS["rate12"] * r12
     blended = (
         (1.0 - SCORE_WEIGHTS["known"]) * score
         + SCORE_WEIGHTS["known"] * score_known
     )
+    score = np.where(has_rep, score, np.nan)
+    score_known = np.where(has_rep, score_known, np.nan)
+    blended = np.where(has_rep, blended, np.nan)
     return df.with_columns(
         pl.Series("score", score),
         pl.Series("score_known", score_known),
