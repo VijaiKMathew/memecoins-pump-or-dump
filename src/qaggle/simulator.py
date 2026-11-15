@@ -19,7 +19,16 @@ import numpy as np
 import polars as pl
 
 from qaggle.metric import pnl_vectorized
-from qaggle.policy_core import precision_cut
+from qaggle.policy_core import (
+    DEFAULT_STEP_UP_TP,
+    curve_graduation_bonus,
+    SUPER_GOLDILOCKS_SCORE_OFFSET,
+    assign_core_tp,
+    assign_tier2_tp,
+    calibrated_step_tp,
+    precision_cut,
+    tier2_catch_mask,
+)
 
 DAY = 86400
 
@@ -28,12 +37,14 @@ DAY = 86400
 class PolicyParams:
     """Every knob the policy exposes. All cuts are derived from training data."""
 
-    score_col: str = "score_blend"
+    score_col: str = "score"
     core_quantile: float = 0.9975
     core_tp: float = 5.0
     precision_cut_target: float | None = None
     step_up_quantile: float = 0.9992
     step_up_enabled: bool = True
+    tier2_enabled: bool = True
+    curve_grad_bonus: bool = True
     min_train_tokens: int = 200
     sleeve_enabled: bool = False
     sleeve_target_takes: int = 6
@@ -136,7 +147,23 @@ def simulate_day(frame: pl.DataFrame, day: str, params: PolicyParams) -> DayResu
     rec_r = float((mx[rec] >= 5.0).mean()) if rec.sum() >= 20 else float("nan")
 
     # --- gates ---------------------------------------------------------
+    # The kernel applies the curve fast-graduation bonus to the EVALUATION
+    # day's score only (the cut is derived from the un-bonused training
+    # scores). Reproduced here so the simulator matches the kernel.
+    if params.curve_grad_bonus:
+        c_duration = frame["c_duration"].cast(pl.Float64).to_numpy()
+        c_wallets = frame["c_wallets"].cast(pl.Float64).to_numpy()
+        c_top1 = frame["c_top1_share"].cast(pl.Float64).to_numpy()
+        _exit = frame["curve_inventory_exit_share"].cast(pl.Float64).to_numpy()
+        bonus = curve_graduation_bonus(
+            _nan0(c_duration, 0.0), _nan0(c_wallets, 0.0),
+            _nan0(c_top1, 1.0), _nan0(_exit, 0.0),
+        )
+        score = np.where(np.isfinite(score), score + bonus, np.nan)
+
     a_sol = frame["a_sol"].cast(pl.Float64).to_numpy()
+    a_net_sol = frame["a_net_sol"].cast(pl.Float64).to_numpy()
+    pool_sol = frame["pool_sol_60s"].cast(pl.Float64).to_numpy()
     a_dd = frame["a_dd"].cast(pl.Float64).to_numpy()
     a_top1 = frame["a_top1"].cast(pl.Float64).to_numpy()
     a_late = frame["a_late_buy_share"].cast(pl.Float64).to_numpy()
@@ -144,6 +171,7 @@ def simulate_day(frame: pl.DataFrame, day: str, params: PolicyParams) -> DayResu
     a_wallets = frame["a_wallets"].cast(pl.Float64).to_numpy()
     obi = frame["hawkes_obi_60s"].cast(pl.Float64).to_numpy()
     exit_sh = frame["curve_inventory_exit_share"].cast(pl.Float64).to_numpy()
+    exit_share = exit_sh
     bundles = frame["bundled_buys_count"].cast(pl.Float64).to_numpy()
 
     base = (
@@ -161,51 +189,34 @@ def simulate_day(frame: pl.DataFrame, day: str, params: PolicyParams) -> DayResu
     tp = np.zeros(frame.height, dtype=float)
     regime_ok = (not np.isfinite(rec_r)) or rec_r >= params.regime_min_mkt_hit5_24h
     if regime_ok:
-        tp[base] = params.core_tp
-
+        # The generic step-up tp is calibrated in-run on the TRAINING window.
+        tr_pool = train & np.isfinite(score)
+        step_tp = DEFAULT_STEP_UP_TP
         if params.step_up_enabled:
-            # Mirrors the kernel's EXP-029 tier ladder.
-            step_ok = (
-                base
-                & (score >= thr_step)
-                & (_nan0(a_sol, 0.0) >= 180.0)
-                & (_nan0(bundles, 0.0) <= 2.0)
-                & (_nan0(exit_sh, 0.0) <= 0.20)
+            step_tp = calibrated_step_tp(
+                score[tr_pool], mx[tr_pool], fx[tr_pool], thr_step
             )
-            goldi = step_ok & (_nan0(a_sol, 0.0) <= params.goldilocks_max_sol)
-            high_obi = goldi & (_nan0(obi, 0.0) >= params.goldilocks_obi_cut)
-            low_obi = goldi & ~high_obi
-            mega = (
-                step_ok
-                & (_nan0(a_sol, 0.0) >= params.mega_min_sol)
-                & (_nan0(a_wallets, 0.0) >= params.mega_min_wallets)
-                & (_nan0(obi, 0.0) >= params.goldilocks_obi_cut)
-                & (_nan0(exit_sh, 0.0) <= 0.05)
+        idx = np.where(base)[0]
+        if idx.size:
+            tp[idx] = assign_core_tp(
+                score[idx], a_sol[idx], a_net_sol[idx], pool_sol[idx],
+                a_wallets[idx], a_dd[idx], obi[idx], exit_share[idx], bundles[idx],
+                thr_step=thr_step, thr_super=thr_step + SUPER_GOLDILOCKS_SCORE_OFFSET,
+                step_up_tp=step_tp,
             )
-            other_step = step_ok & ~goldi & ~mega
-            tp[high_obi] = params.goldilocks_tp_high_obi
-            tp[low_obi] = params.goldilocks_tp_low_obi
-            tp[mega] = params.mega_tp
-            tp[other_step] = params.default_step_up_tp
 
-            hawkes = (
-                base
-                & ~step_ok
-                & (_nan0(obi, 0.0) >= params.hawkes_min_obi)
-                & (_nan0(a_wallets, 0.0) >= params.hawkes_min_wallets)
-                & (_nan0(exit_sh, 0.0) <= 0.05)
-            )
-            tp[hawkes] = params.hawkes_tp
-
-            absorb = (
-                base
-                & ~step_ok
-                & ~hawkes
-                & (_nan0(exit_sh, 0.0) > params.max_curve_exit_share)
-                & (_nan0(a_sol, 0.0) >= params.absorption_min_sol)
-                & (_nan0(a_dd, 1.0) >= params.absorption_min_dd)
-            )
-            tp[absorb] = params.absorption_tp
+        # Tier-2 per-token adaptive catch: tokens BELOW the core cut that still
+        # look like balanced-flow liquidity runners. The kernel takes these
+        # even when they do not clear the score cut, which is why the champion
+        # is not completely dormant.
+        if params.tier2_enabled:
+            t2 = tier2_catch_mask(
+                score, a_sol, a_wallets, a_dd, a_buy, a_top1, a_late, obi,
+                exit_share, bundles,
+            ) & ev & ~base
+            idx2 = np.where(t2)[0]
+            if idx2.size:
+                tp[idx2] = assign_tier2_tp(score[idx2], a_sol[idx2], a_wallets[idx2], a_dd[idx2])
 
         if params.sleeve_enabled:
             sleeve = (
@@ -213,6 +224,8 @@ def simulate_day(frame: pl.DataFrame, day: str, params: PolicyParams) -> DayResu
                 & np.isfinite(score)
                 & (score >= params.sleeve_min_score)
                 & (score < cut)
+                & ~base
+                & ~t2
                 & (_nan0(bundles, 0.0) <= params.sleeve_max_bundled_buys)
                 & (_nan0(a_late, 0.0) >= params.min_late_buy_share)
                 & (_nan0(a_sol, 0.0) >= params.min_a_sol + params.sleeve_relaxed_a_sol)
@@ -223,7 +236,6 @@ def simulate_day(frame: pl.DataFrame, day: str, params: PolicyParams) -> DayResu
             # expected number of sleeve takes per day is `sleeve_target_takes`.
             # The cut is a fixed number derived from training days; there is no
             # eval-day ranking and no per-day cap (Rules section 4).
-            tr_pool = train & np.isfinite(score)
             n_pool = int(tr_pool.sum())
             n_days = int(len(np.unique(day_col[train])))
             if n_pool >= 50 and n_days >= 3:
@@ -315,3 +327,49 @@ def labeled_days(frame: pl.DataFrame) -> list[str]:
     """Sorted days in the frame that carry a finite label."""
     ok = frame.filter((pl.col("is_test") == 0) & pl.col("max_x").is_finite())
     return sorted({d for d in ok["day"].to_list() if d is not None})
+
+
+def bootstrap_window(
+    rows: pl.DataFrame,
+    window: int = 14,
+    n_boot: int = 20_000,
+    seed: int = 42,
+) -> dict:
+    """Distribution of the sum of `window` daily PnLs drawn from the observed days.
+
+    The score of record is the SUM over 14 unseen daily windows. The mean daily
+    PnL is only half the story: a policy that trades on 8% of days has a high
+    mean daily PnL but usually scores 0.00 over a 14-day window, while a policy
+    that trades every day at a smaller mean has a much better chance of a
+    non-zero score. Bootstrapping the observed days is the honest way to
+    compare the two.
+
+    The days are drawn WITHOUT replacement in blocks of `window` consecutive
+    days, so the sample preserves the clustering of good and bad days that a
+    uniform i.i.d. draw would destroy.
+    """
+    if rows.height == 0:
+        return {
+            "mean": 0.0, "median": 0.0, "p10": 0.0, "p90": 0.0,
+            "p_negative": 1.0, "p_above_31": 0.0, "n_boot": 0,
+        }
+    pnl = np.asarray(rows["pnl"].to_numpy(), dtype=float)
+    n = pnl.size
+    rng = np.random.default_rng(seed)
+    blocks = max(1, n // window)
+    sums = np.empty(n_boot, dtype=float)
+    for i in range(n_boot):
+        start = rng.integers(0, n - window + 1)
+        block = pnl[start:start + window]
+        if block.size < window:  # pragma: no cover - only when n < window
+            block = np.resize(block, window)
+        sums[i] = float(block.sum())
+    return {
+        "mean": float(sums.mean()),
+        "median": float(np.median(sums)),
+        "p10": float(np.quantile(sums, 0.10)),
+        "p90": float(np.quantile(sums, 0.90)),
+        "p_negative": float((sums < 0).mean()),
+        "p_above_31": float((sums > 31.38).mean()),
+        "n_boot": n_boot,
+    }

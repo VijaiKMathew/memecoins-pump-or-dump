@@ -476,6 +476,7 @@ def main() -> None:
           f"calibrated_step_tp={best_step_tp:.1f} (from {len(train_scores)} training scores, {len(train_days)} days; "
           f"trailing 24h market hit5 rate: {rec_r:.3f})", flush=True)
 
+
     te = test.join(scores, on=["mint", "day"], how="left")
     max_bundles = float(os.environ.get("MAX_BUNDLED_BUYS", "2.0"))
     cre_path = os.path.join(DATA, "pumpfun_token_creation.csv")
@@ -774,6 +775,15 @@ def main() -> None:
             print(f"Borderline regime ({rec_r:.3f} in [0.03, {min_mkt:.3f})): no tokens qualified for Super-Goldilocks bypass.", flush=True)
     else:
         print(f"Market regime inactive ({rec_r:.3f} < 0.030); skipping all tokens.", flush=True)
+
+    if os.environ.get("QAGGLE_DEBUG_DUMP"):
+        # Parity-check hook: dump the per-token decisions so the research
+        # simulator can be diffed against the kernel. Off by default.
+        te.write_csv("debug_te.csv")
+        pl.DataFrame({"mint": list(tp_map.keys()), "tp": list(tp_map.values())}).write_csv("debug_tp.csv")
+        print(f"DEBUG dump: rows={te.height} thr={thr:.8f} thr_step={thr_step:.8f} "
+              f"rec_r={rec_r:.8f} train_scores={len(train_scores)} train_days={len(train_days)} "
+              f"takes={len(tp_map)}", flush=True)
 
     step_cnt = sum(1 for v in tp_map.values() if v > TP)
     print(f"taking {len(tp_map)} of {te.height} test tokens (step_up > {TP:g}: {step_cnt})", flush=True)
