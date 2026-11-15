@@ -4,6 +4,11 @@
 Downloads the small CSVs always, then the tape parquets for the current test day
 (and the day before it, for the rolling-roster history). Every network call has a
 hard timeout: a hung kaggle connection once sat for 2h and blocked the whole loop.
+
+The destination honours `QAGGLE_DATA_ROOT` (via `qaggle.repo.data_root`) so a
+git worktree writes into the shared data tree instead of copying 18 GB. Never
+symlink `data/` into a worktree: `git worktree remove --force` once destroyed
+the shared tree.
 """
 from __future__ import annotations
 
@@ -13,8 +18,10 @@ import sys
 import time
 from pathlib import Path
 
-REPO = Path(__file__).resolve().parents[2]
-DATA = REPO / "data" / "competition"
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+
+from qaggle.repo import data_root
+
 COMP = "memecoins-pump-or-dump"
 SMALL = [
     "train.csv",
@@ -46,7 +53,6 @@ def list_files() -> list[str]:
         if not lines:
             break
         # first line is the header; last line may be a next-page token notice
-        header = lines[0]
         body = [ln for ln in lines[1:] if "," in ln]
         for ln in body:
             names.append(ln.split(",")[0].strip().strip('"'))
@@ -58,20 +64,28 @@ def list_files() -> list[str]:
     return sorted(set(names))
 
 
-def download(name: str) -> bool:
-    dest = DATA / name
+def download(name: str, dest_dir: Path | None = None) -> bool:
+    """Download one competition file. Never raises; returns False on failure."""
+    dest_dir = Path(dest_dir) if dest_dir is not None else data_root()
+    dest = dest_dir / name
     if dest.exists() and dest.stat().st_size > 0:
         print(f"  have {name}")
         return True
-    p = run(["kaggle", "competitions", "download", "-c", COMP, "-f", name, "-p", str(DATA)], timeout=1800)
+    try:
+        p = run(
+            ["kaggle", "competitions", "download", "-c", COMP, "-f", name, "-p", str(dest_dir)],
+            timeout=1800,
+        )
+    except subprocess.TimeoutExpired:
+        print(f"  FAIL {name}: download timed out after 1800s")
+        return False
     if p.returncode != 0:
         print(f"  FAIL {name}: rc={p.returncode} {p.stderr[:300]} {p.stdout[-300:]}")
         return False
-    got = DATA / name
-    if not got.exists():
+    if not dest.exists() or dest.stat().st_size == 0:
         print(f"  FAIL {name}: not on disk after download")
         return False
-    print(f"  got  {name} ({got.stat().st_size} bytes)")
+    print(f"  got  {name} ({dest.stat().st_size} bytes)")
     return True
 
 
@@ -81,7 +95,9 @@ def main() -> int:
     ap.add_argument("--list-only", action="store_true")
     args = ap.parse_args()
 
+    DATA = data_root()
     DATA.mkdir(parents=True, exist_ok=True)
+    print(f"[info] data dir = {DATA}")
     names = list_files()
     print(f"[list] {len(names)} competition files")
     days = sorted({n[4:14] for n in names if n.startswith("day_") and len(n) > 14})
@@ -93,7 +109,7 @@ def main() -> int:
     ok = True
     for name in SMALL:
         if name in names:
-            ok &= download(name)
+            ok &= download(name, DATA)
         else:
             print(f"  skip {name} (not in competition listing)")
 
@@ -111,7 +127,7 @@ def main() -> int:
         for prefix in ("pumpfun", "pumpswap"):
             name = f"day_{d}_{prefix}_all_swaps.parquet"
             if name in names:
-                ok &= download(name)
+                ok &= download(name, DATA)
     print("[done] ok" if ok else "[done] with failures")
     return 0 if ok else 1
 

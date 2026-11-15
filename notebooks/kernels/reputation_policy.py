@@ -166,6 +166,16 @@ DAY_EMBARGO_S = 7200
 WSOL = "So11111111111111111111111111111111111111112"
 
 
+class FeatureExtractionError(RuntimeError):
+    """Raised when a tape feature block cannot be computed.
+
+    Swallowing this error replaced every feature with a default (a_sol=0,
+    a_wallets=0, a_late_buy_share=0). The safety gates then read "nothing
+    qualifies", so the run emitted a valid-looking submission with 0 buys and
+    exit code 0 - a silent 0.0000 scoring day with no error in the log.
+    """
+
+
 def find_data() -> str:
     for p in ("/kaggle/input/competitions/memecoins-pump-or-dump",
               "/kaggle/input/memecoins-pump-or-dump", "data/competition", "data"):
@@ -264,11 +274,23 @@ def load_labels() -> pl.DataFrame:
     parts = []
     for name in ("train_archive.csv", "train.csv"):
         path = os.path.join(DATA, name)
-        if os.path.exists(path):
-            df = pl.read_csv(path).select(["mint", "mt", "max_x", "final_x"])
-            if "finalx" in df.columns:
-                df = df.rename(columns={"finalx": "final_x"})
-            parts.append(df)
+        if not os.path.exists(path):
+            continue
+        df = pl.read_csv(path)
+        # Resolve the label column names BEFORE selecting. Some dumps ship
+        # `finalx` / `maxx`, others `final_x` / `max_x`; selecting first made the
+        # rename below unreachable and raised ColumnNotFoundError on a `finalx` file.
+        rename = {}
+        if "final_x" not in df.columns and "finalx" in df.columns:
+            rename["finalx"] = "final_x"
+        if "max_x" not in df.columns and "maxx" in df.columns:
+            rename["maxx"] = "max_x"
+        if rename:
+            df = df.rename(rename)
+        df = df.select(["mint", "mt", "max_x", "final_x"])
+        parts.append(df)
+    if not parts:
+        raise RuntimeError(f"no label files found in {DATA}")
     df = pl.concat(parts).unique(subset=["mint"], keep="last")
     return df.with_columns(
         pl.from_epoch(pl.col("mt"), time_unit="s").dt.strftime("%Y-%m-%d").alias("day")
@@ -512,27 +534,13 @@ def main() -> None:
                 pl.col("a_late_buy_share").cast(pl.Float64).fill_null(0.0),
                 pl.col("a_top1").cast(pl.Float64).fill_null(1.0),
             )
-        except Exception:
-            te = te.with_columns(
-                pl.lit(0.0).alias("a_sol"),
-                pl.lit(0.0).alias("a_net_sol"),
-                pl.lit(120.0).alias("pool_sol_60s"),
-                pl.lit(0).alias("a_wallets"),
-                pl.lit(0.60).alias("a_buy_share"),
-                pl.lit(1.0).alias("a_dd"),
-                pl.lit(0.0).alias("a_late_buy_share"),
-                pl.lit(1.0).alias("a_top1"),
-            )
+        except Exception as exc:
+            raise FeatureExtractionError(
+                f"AMM feature extraction failed for test day {test_day}: {exc!r}"
+            ) from exc
     else:
-        te = te.with_columns(
-            pl.lit(0.0).alias("a_sol"),
-            pl.lit(0.0).alias("a_net_sol"),
-            pl.lit(120.0).alias("pool_sol_60s"),
-            pl.lit(0).alias("a_wallets"),
-            pl.lit(0.60).alias("a_buy_share"),
-            pl.lit(1.0).alias("a_dd"),
-            pl.lit(0.0).alias("a_late_buy_share"),
-            pl.lit(1.0).alias("a_top1"),
+        raise FeatureExtractionError(
+            f"no pumpswap tape for test day {test_day} in {DATA}"
         )
 
     if os.path.exists(pumpfun_path) and os.path.exists(pumpswap_path):
@@ -615,21 +623,13 @@ def main() -> None:
             te = te.join(hwk, on="mint", how="left").with_columns(
                 pl.col("hawkes_obi_60s").cast(pl.Float64).fill_nan(0.0).fill_null(0.0)
             )
-        except Exception:
-            te = te.with_columns(
-                pl.lit(0.0).alias("curve_inventory_exit_share"),
-                pl.lit(0.0).alias("c_duration"),
-                pl.lit(0).alias("c_wallets"),
-                pl.lit(1.0).alias("c_top1_share"),
-                pl.lit(0.0).alias("hawkes_obi_60s"),
-            )
+        except Exception as exc:
+            raise FeatureExtractionError(
+                f"curve feature extraction failed for test day {test_day}: {exc!r}"
+            ) from exc
     else:
-        te = te.with_columns(
-            pl.lit(0.0).alias("curve_inventory_exit_share"),
-            pl.lit(0.0).alias("c_duration"),
-            pl.lit(0).alias("c_wallets"),
-            pl.lit(1.0).alias("c_top1_share"),
-            pl.lit(0.0).alias("hawkes_obi_60s"),
+        raise FeatureExtractionError(
+            f"no pumpfun tape for test day {test_day} in {DATA}"
         )
 
     # Apply Multiplier 4 Curve Fast-Graduation Bonus per token (100% batch-invariant)
@@ -668,12 +668,8 @@ def main() -> None:
             & (pl.col("hawkes_obi_60s") >= MIN_HAWKES_OBI_FLOOR)
             & (pl.col("hawkes_obi_60s") <= MAX_HAWKES_OBI_SPOOF)
             & (
-                (
-                    (pl.col("a_dd") >= MIN_A_DD_FLOOR)
-                    | ((pl.col("a_sol") >= MIN_A_DD_MEGA_SOL) & (pl.col("a_dd") >= MIN_A_DD_MEGA_FLOOR))
-                )
-                if MIN_A_DD_FLOOR is not None
-                else True
+                (pl.col("a_dd") >= MIN_A_DD_FLOOR)
+                | ((pl.col("a_sol") >= MIN_A_DD_MEGA_SOL) & (pl.col("a_dd") >= MIN_A_DD_MEGA_FLOOR))
             )
         )
         for row in take.to_dicts():
@@ -796,6 +792,16 @@ def main() -> None:
 if __name__ == "__main__":
     try:
         main()
+    except FeatureExtractionError as exc:
+        # A degraded feature extraction must NOT produce a submission. Writing an
+        # all-zero file here would look exactly like a policy decision to take
+        # nothing, and score 0.0000 with no error in the log. Fail loudly instead.
+        import traceback
+        traceback.print_exc()
+        print(f"ABORTED: {exc}", flush=True)
+        print("No submission.csv written: the tape features could not be extracted.",
+              flush=True)
+        raise
     except Exception as exc:  # never crash the bot run: leave a valid file behind
         import traceback
         traceback.print_exc()
