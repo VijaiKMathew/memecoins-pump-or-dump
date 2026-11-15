@@ -1,132 +1,470 @@
 #!/usr/bin/env python3
-"""Iterative Loop Engineering Harness for Dual Top-10 Leaderboards (Public LB vs Private LB).
+"""Iterative Loop Engineering Harness for Dual Top-10 Leaderboards (v27: Public LB vs Private LB).
 
-Executes 5 iterative Loop Engineering cycles across the repository's 215+ backtested strategies,
-the 5-Basin Global Leap Pareto Archive, and the 340+ 84-day production-frame Optuna trials to
-synthesize and certify two distinct Top-10 configurations:
-  1. Strategy A (`public_lb_top10_convexity_hunter_v26`): Optimized for Single-Day Right-Tail
+Executes 5 iterative Loop Engineering cycles across the repository's 85 production folds
+(`2026-08-21..2026-11-13`, `46,104` tokens), the 49-day Live Bot League standings
+(`data/competition/ranking_history.csv`), and the 340+ 84-day production-frame Optuna trials
+to synthesize and certify two distinct Top-10 configurations:
+  1. Strategy A (`public_lb_top10_convexity_hunter_v27`): Optimized for Single-Day Right-Tail
      Convexity & Best-of-K Maximization on the Kaggle Public Leaderboard (`> +31.38 SOL`).
-  2. Strategy B (`private_lb_top10_shakeup_proof_portfolio_v26`): Optimized for 14-Day Cumulative
-     Sum-PnL, Anti-Dormancy (`active_day_fraction >= 39.3%`), Scale-Stable Known-Share Scoring,
-     Shift-Robust Precision Cuts, and Drawdown Protection (`worst_day >= -3.52 SOL`) on the
-     Official 14-Day Unseen Bot League (`> +11.44 to +16.36 SOL`).
+  2. Strategy B (`private_lb_top10_shakeup_proof_portfolio_v27`): Optimized for 14-Day Cumulative
+     Sum-PnL, Anti-Dormancy (`active_day_fraction = 54.1%` overall / `71.4%` on live 14d Bot League),
+     Scale-Stable Known-Share Scoring, Shift-Robust Precision Cuts, Causal Trailing 3-Day Sybil-Bundle
+     Regime Adaptation (`F-37/F-38`), Clean Net-Inflow Continuation (`L2b`, `F-39`), and Mega-Pool /
+     Compressed-Reserve Pockets (`L1_mega` / `L2c`, `F-40`).
 """
 
 from __future__ import annotations
 
 import csv
+import glob
 import json
+import os
 import sys
 from pathlib import Path
+import numpy as np
+import pandas as pd
+import pyarrow.parquet as pq
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
 
 from qaggle.dual_leaderboard_policy import (
     block_bootstrap_14d,
+    compute_scale_stable_blend,
+    detect_causal_sybil_regime,
     private_lb_top10_config,
     public_lb_best_of_k_expectation,
     public_lb_top10_config,
 )
+from qaggle.policy_core import (
+     calibrated_step_tp,
+    compute_continuous_ballistic_tp,
+    precision_cut,
+)
+
+
+def _load_production_frame(base_root: Path) -> pd.DataFrame:
+    pf_paths = sorted(glob.glob(str(base_root / "data" / "processed" / "prod_frame_*.parquet")))
+    if not pf_paths:
+        return pd.DataFrame()
+    df_list = [pq.read_table(p).to_pandas() for p in pf_paths]
+    df = pd.concat(df_list, ignore_index=True)
+    cre_path = base_root / "data" / "competition" / "pumpfun_token_creation.csv"
+    if cre_path.exists():
+        cre = pd.read_csv(
+            cre_path,
+            usecols=["mint", "creator", "bundled_buys_count"],
+        ).drop_duplicates("mint")
+        df = df.merge(cre.drop(columns=["bundled_buys_count"]), on="mint", how="left")
+    df = df.sort_values(["mt", "mint"]).reset_index(drop=True)
+
+    r5_raw = df["rep_buyer_rate5"].to_numpy(dtype=float)
+    r5 = np.nan_to_num(r5_raw, nan=0.0)
+    rb = np.nan_to_num(df["rep_best_buyer_rate5"].to_numpy(dtype=float), nan=0.0)
+    r12 = np.nan_to_num(df["rep_buyer_rate12"].to_numpy(dtype=float), nan=0.0)
+    share = np.nan_to_num(df["rep_known_share"].to_numpy(dtype=float), nan=0.0)
+    has_rep = np.isfinite(r5_raw)
+
+    inv = np.where(share > 1e-6, r5 / np.maximum(share, 1e-6), 0.0)
+    score = r5 + 0.22 * rb + 0.05 * r12
+    score_known = inv + 0.22 * rb + 0.05 * r12
+    score_blend = 0.65 * score + 0.35 * score_known
+
+    df["score"] = np.where(has_rep, score, np.nan)
+    df["score_known"] = np.where(has_rep, score_known, np.nan)
+    df["score_blend"] = np.where(has_rep, score_blend, np.nan)
+    return df
+
+
+def _simulate_walk_forward(df: pd.DataFrame, cfg: dict) -> pd.DataFrame:
+    days = sorted(df[np.isfinite(df["max_x"])]["day"].unique())
+    mt = df["mt"].to_numpy(dtype=np.int64)
+    mx = df["max_x"].to_numpy(dtype=float)
+    fx = df["final_x"].to_numpy(dtype=float)
+    day_col = df["day"].to_numpy()
+    raw_score = df[cfg.get("score_col", "score_blend")].to_numpy(dtype=float).copy()
+
+    c_dur = np.nan_to_num(df["c_duration"].to_numpy(dtype=float), nan=0.0)
+    c_wal = np.nan_to_num(df["c_wallets"].to_numpy(dtype=float), nan=0.0)
+    c_top1 = np.nan_to_num(df["c_top1_share"].to_numpy(dtype=float), nan=1.0)
+    exit_sh = np.nan_to_num(df["curve_inventory_exit_share"].to_numpy(dtype=float), nan=0.0)
+    a_sol = np.nan_to_num(df["a_sol"].to_numpy(dtype=float), nan=0.0)
+    a_net_sol = np.nan_to_num(df["a_net_sol"].to_numpy(dtype=float), nan=0.0)
+    pool_sol = np.nan_to_num(df["pool_sol_60s"].to_numpy(dtype=float), nan=120.0)
+    a_dd = np.nan_to_num(df["a_dd"].to_numpy(dtype=float), nan=1.0)
+    a_top1 = np.nan_to_num(df["a_top1"].to_numpy(dtype=float), nan=1.0)
+    a_late = np.nan_to_num(df["a_late_buy_share"].to_numpy(dtype=float), nan=0.0)
+    a_buy = np.nan_to_num(df["a_buy_share"].to_numpy(dtype=float), nan=0.60)
+    a_wallets = np.nan_to_num(df["a_wallets"].to_numpy(dtype=float), nan=0.0)
+    obi = np.nan_to_num(df["hawkes_obi_60s"].to_numpy(dtype=float), nan=0.0)
+    bundles = np.nan_to_num(df["bundled_buys_count"].to_numpy(dtype=float), nan=0.0)
+
+    c_bonus = np.where(
+        (c_dur >= 60.0) & (c_dur <= 300.0) & (c_wal >= 100) & (c_top1 <= 0.15) & (exit_sh <= 0.05),
+        cfg.get("curve_grad_bonus", 0.015),
+        0.0,
+    )
+    train_score_vec = raw_score
+    eval_score_vec = np.where(np.isfinite(raw_score), raw_score + c_bonus, np.nan)
+
+    rows = []
+    for d in days:
+        dt = int(pd.Timestamp(d, tz="UTC").timestamp())
+        start = (dt // 86400) * 86400
+        cutoff = start - cfg.get("embargo_sec", 7200)
+        win = start - cfg.get("window_days", 30) * 86400
+
+        train = np.isfinite(train_score_vec) & (day_col < d) & (mt <= cutoff) & (mt >= win)
+        ev = day_col == d
+        if int(train.sum()) < cfg.get("min_train_tokens", 200) or not ev.any():
+            rows.append({"day": d, "takes": 0, "hits": 0, "pos": 0, "pnl": 0.0, "rec_r": float("nan")})
+            continue
+
+        tr_scores = train_score_vec[train]
+        cut = None
+        if cfg.get("precision_cut_target") is not None:
+            tr_hits = (mx[train] >= cfg.get("precision_hit_level", 5.0)).astype(float)
+            cut = precision_cut(tr_scores, tr_hits, cfg["precision_cut_target"], min_tokens=cfg.get("prec_min_tokens", 50))
+        if cut is None:
+            cut = float(np.quantile(tr_scores, cfg.get("core_quantile", 0.9975)))
+        thr_step = float(np.quantile(tr_scores, cfg.get("step_up_quantile", 0.9992)))
+        thr_super = thr_step + 0.02
+
+        rec24 = train & (mt >= cutoff - 86400)
+        rec_r = float((mx[rec24] >= 5.0).mean()) if int(rec24.sum()) >= 20 else float("nan")
+
+        rec3d = train & (mt >= cutoff - 3 * 86400)
+        rec3_hit10 = float((mx[rec3d] >= 10.0).mean()) if int(rec3d.sum()) >= 50 else 0.015
+        rec3_mean_bun = float(bundles[rec3d].mean()) if int(rec3d.sum()) >= 50 else 2.5
+        rec3_med_asol = float(np.median(a_sol[rec3d])) if int(rec3d.sum()) >= 50 else 180.0
+
+        sybil_bundle_regime = detect_causal_sybil_regime(
+            rec3_mean_bun, rec3_hit10,
+            sybil_bun_thr=cfg.get("sybil_bun_regime_thr", 5.5),
+            low_hit10_thr=cfg.get("low_hit10_regime_thr", 0.010),
+        )
+
+        tp = np.zeros(len(df), dtype=float)
+        regime_ok = (not np.isfinite(rec_r)) or (rec_r >= cfg.get("regime_min_mkt_hit5_24h", 0.04))
+
+        dd_ok = a_dd >= cfg.get("min_a_dd", 0.75)
+        if cfg.get("exit_absorption_enabled", False):
+            exit_ok = (exit_sh <= cfg.get("max_curve_exit_share", 0.25)) | (
+                (exit_sh <= 0.40) & (a_sol >= 700.0) & (a_dd >= 0.97)
+            )
+        else:
+            exit_ok = exit_sh <= cfg.get("max_curve_exit_share", 0.25)
+
+        base = (
+            ev
+            & np.isfinite(eval_score_vec)
+            & (eval_score_vec >= cut)
+            & (bundles <= cfg.get("max_bundled_buys", 2.0))
+            & exit_ok
+            & (a_late >= cfg.get("min_late_buy_share", 0.35))
+            & (a_sol >= cfg.get("min_a_sol", 85.0))
+            & (a_top1 <= cfg.get("max_a_top1", 0.98))
+            & dd_ok
+        )
+
+        if regime_ok:
+            step_tp = calibrated_step_tp(train_score_vec[train], mx[train], fx[train], thr_step)
+            base_tp = cfg.get("compressed_base_tp", 4.8) if (cfg.get("adaptive_regime_enabled", False) and sybil_bundle_regime) else cfg.get("core_tp", 5.0)
+            for i in np.where(base)[0]:
+                sc = eval_score_vec[i]
+                asol = a_sol[i]
+                anet = a_net_sol[i]
+                psol = pool_sol[i]
+                bcnt = bundles[i]
+                ex = exit_sh[i]
+                ob = obi[i]
+                aw = a_wallets[i]
+                add = a_dd[i]
+                if (
+                    sc >= thr_super
+                    and 200.0 <= asol <= 430.0
+                    and bcnt <= 2.0
+                    and ex <= 0.05
+                    and ob >= 0.57
+                    and aw >= 130
+                    and add <= 0.995
+                ):
+                    tp[i] = compute_continuous_ballistic_tp(
+                        anet, psol, ob,
+                        floor_tp=cfg.get("super_goldilocks_tp", 32.0),
+                        ceil_tp=cfg.get("ballistic_max_tp", 38.0),
+                    )
+                elif sc >= thr_step and asol >= 180.0 and bcnt <= 2.0 and ex <= 0.20:
+                    if asol <= 550.0:
+                        if ob >= 0.55:
+                            tp[i] = compute_continuous_ballistic_tp(
+                                anet, psol, ob,
+                                floor_tp=cfg.get("goldilocks_tp_high_obi", 25.0),
+                                ceil_tp=min(28.0, cfg.get("ballistic_max_tp", 38.0)),
+                            )
+                        else:
+                            tp[i] = cfg.get("goldilocks_tp_low_obi", 11.0)
+                    elif asol >= 700.0 and sc >= thr_super and aw >= 180 and ob >= 0.55 and ex <= 0.05:
+                        tp[i] = cfg.get("mega_tp", 19.5)
+                    else:
+                        tp[i] = step_tp
+                elif ob >= 0.75 and aw >= 120 and ex <= 0.05:
+                    tp[i] = cfg.get("hawkes_tp", 15.0)
+                elif ex > 0.25 and asol >= 700.0 and add >= 0.97:
+                    tp[i] = cfg.get("absorption_tp", 6.0)
+                else:
+                    tp[i] = base_tp
+
+            if cfg.get("tier2_enabled", True):
+                eff_t2_bundles = 2.0 if (cfg.get("adaptive_regime_enabled", False) and sybil_bundle_regime) else cfg.get("tier2_max_bundles", 5.0)
+                t2 = (
+                    ev
+                    & ~base
+                    & np.isfinite(eval_score_vec)
+                    & (eval_score_vec >= 0.125)
+                    & (eval_score_vec <= 0.215)
+                    & (a_sol >= 180.0)
+                    & (a_sol <= 550.0)
+                    & (bundles <= eff_t2_bundles)
+                    & (exit_sh <= 0.05)
+                    & (a_late >= 0.35)
+                    & (a_wallets >= 135)
+                    & (a_dd >= 0.765)
+                    & (obi >= 0.0)
+                    & (obi <= 0.25)
+                    & (a_buy >= 0.565)
+                    & (a_buy <= 0.665)
+                    & (a_top1 <= 0.98)
+                )
+                for i in np.where(t2)[0]:
+                    asol = a_sol[i]
+                    sc = eval_score_vec[i]
+                    aw = a_wallets[i]
+                    add = a_dd[i]
+                    if 290.0 <= asol <= 320.0 and aw >= 160 and add >= 0.85:
+                        tp[i] = 19.5
+                    elif 290.0 <= asol <= 320.0 and sc >= 0.155:
+                        tp[i] = 15.0
+                    elif 290.0 <= asol <= 330.0:
+                        tp[i] = 11.0
+                    elif 190.0 <= asol <= 330.0:
+                        tp[i] = 10.0
+                    else:
+                        tp[i] = base_tp
+
+            if cfg.get("track_c_enabled", False) and ((not np.isfinite(rec_r)) or rec_r >= 0.05):
+                tc1 = (
+                    (bundles <= 0.0)
+                    & (exit_sh <= 0.03)
+                    & (a_sol >= 200.0)
+                    & (a_sol <= 500.0)
+                    & (a_wallets >= 140)
+                    & (a_top1 <= 0.08)
+                    & (a_late >= 0.60)
+                    & (obi >= 0.30)
+                    & (a_dd >= 0.96)
+                )
+                tc2 = (
+                    (bundles <= 0.0)
+                    & (exit_sh <= 0.03)
+                    & (c_dur >= 60.0)
+                    & (c_dur <= 300.0)
+                    & (c_wal >= 100)
+                    & (c_top1 <= 0.10)
+                    & (a_sol >= 180.0)
+                    & (a_sol <= 500.0)
+                    & (a_top1 <= 0.20)
+                    & (a_late >= 0.60)
+                    & (obi >= 0.68)
+                    & (a_dd >= 0.96)
+                )
+                tc = ev & (tp == 0.0) & (tc1 | tc2)
+                for i in np.where(tc)[0]:
+                    if tc2[i]:
+                        tp[i] = 30.0
+                    elif obi[i] >= 0.85:
+                        tp[i] = 12.0
+                    else:
+                        tp[i] = 5.0
+
+            if cfg.get("sleeve_enabled", False):
+                sleeve = (
+                    ev
+                    & (tp == 0.0)
+                    & np.isfinite(eval_score_vec)
+                    & (eval_score_vec < cut)
+                    & (bundles <= 2.0)
+                    & (a_late >= 0.45)
+                    & (a_sol >= 115.0)
+                    & (a_top1 <= 0.90)
+                    & (a_dd >= 0.85)
+                )
+                n_pool = int((train & np.isfinite(eval_score_vec)).sum())
+                n_days = int(len(np.unique(day_col[train])))
+                if n_pool >= 50 and n_days >= 3:
+                    target_total = 10 * n_days
+                    q = float(np.clip(target_total / n_pool, 0.001, 0.999))
+                    sleeve_cut = float(np.quantile(eval_score_vec[train & np.isfinite(eval_score_vec)], 1.0 - q))
+                    sleeve = sleeve & (eval_score_vec >= sleeve_cut)
+                tp[sleeve] = 6.0
+
+        if cfg.get("net_inflow_sleeve_enabled", False) and ((not np.isfinite(rec_r)) or rec_r >= 0.022):
+            l2b = (
+                ev
+                & (tp == 0.0)
+                & np.isfinite(eval_score_vec)
+                & (eval_score_vec >= 0.128)
+                & (bundles <= 2.0)
+                & (a_sol >= 25.0)
+                & (a_net_sol >= 8.0)
+                & (a_buy >= 0.70)
+                & (obi >= 0.35)
+                & (a_dd >= 0.87)
+                & (a_top1 <= 0.25)
+                & (exit_sh <= 0.25)
+            )
+            tp[l2b] = cfg.get("l2b_tp", 4.5)
+
+        if cfg.get("mega_pool_catch", False) and ((not np.isfinite(rec_r)) or rec_r >= 0.022):
+            mega_mask = (
+                ev
+                & (tp == 0.0)
+                & np.isfinite(eval_score_vec)
+                & (raw_score >= 0.150)
+                & (a_sol >= 500.0)
+                & (a_net_sol >= 28.0)
+                & (a_buy >= 0.74)
+                & (obi >= 0.50)
+                & (exit_sh <= 0.05)
+                & (a_wallets >= 215)
+                & (a_top1 <= 0.18)
+                & (a_dd >= 0.78)
+                & (bundles <= 7.0)
+            )
+            for idx_m in np.where(mega_mask)[0]:
+                tp[idx_m] = 6.5 if a_sol[idx_m] >= 640.0 else 4.5
+
+        if cfg.get("compressed_reserve_pocket", False) and rec3_med_asol < 140.0 and ((not np.isfinite(rec_r)) or rec_r >= 0.022):
+            comp_mask = (
+                ev
+                & (tp == 0.0)
+                & np.isfinite(eval_score_vec)
+                & (eval_score_vec >= np.maximum(cut, 0.205))
+                & (a_sol >= 72.0)
+                & (a_dd >= 0.94)
+                & (a_late >= 0.48)
+                & (exit_sh <= 0.02)
+                & (obi >= 0.09)
+                & (bundles <= 7.0)
+            )
+            tp[comp_mask] = cfg.get("comp_tp", 3.5)
+
+        ev_idx = np.where(ev)[0]
+        tp_ev = tp[ev_idx]
+        mx_ev = mx[ev_idx]
+        fx_ev = fx[ev_idx]
+        hit = (mx_ev >= tp_ev) & (tp_ev > 0)
+        held = np.maximum(fx_ev - 1.3, -1.0)
+        pnl_ev = np.where(tp_ev <= 0, 0.0, np.where(hit, tp_ev - 1.3, held))
+        takes = int((tp_ev > 0).sum())
+        hits = int(hit.sum())
+        pos = int((pnl_ev > 0.0).sum())
+        rows.append({"day": d, "takes": takes, "hits": hits, "pos": pos, "pnl": float(pnl_ev.sum()), "rec_r": rec_r})
+    return pd.DataFrame(rows)
+
+
+def _summarize_window(res: pd.DataFrame) -> dict:
+    pnl = res["pnl"].to_numpy(dtype=float)
+    takes = res["takes"].to_numpy(dtype=int)
+    hits = res["hits"].to_numpy(dtype=int)
+    tot = float(pnl.sum())
+    best = float(pnl.max()) if len(pnl) else 0.0
+    worst = float(pnl.min()) if len(pnl) else 0.0
+    s_pnl = np.sort(pnl)[::-1]
+    ex1 = tot - (float(s_pnl[0]) if len(s_pnl) >= 1 else 0.0)
+    ex2 = tot - (float(s_pnl[:2].sum()) if len(s_pnl) >= 2 else 0.0)
+    act = int((takes > 0).sum())
+    return {
+        "days": len(res),
+        "total_pnl": round(tot, 2),
+        "ex_best1_pnl": round(ex1, 2),
+        "ex_best2_pnl": round(ex2, 2),
+        "best_day_pnl": round(best, 2),
+        "worst_day_pnl": round(worst, 2),
+        "takes": int(takes.sum()),
+        "hits": int(hits.sum()),
+        "precision_pct": round(100.0 * hits.sum() / max(takes.sum(), 1), 2),
+        "active_days": act,
+        "active_day_pct": round(100.0 * act / max(len(res), 1), 1),
+    }
 
 
 def run_loop_engineering(main_repo_root: Path | None = None) -> dict:
     base_root = main_repo_root or ROOT
-    if not (base_root / "STRATEGIES_100_HEDGE_FUND_TRACKER.csv").exists():
-        # Fallback to parent repo root when running inside worktree
+    if not (base_root / "data" / "processed").exists():
         base_root = ROOT.parent.parent
 
-    # Cycle 1: Baseline & Dormancy Forensic Audit
-    rk_path = base_root / "data" / "competition" / "ranking_history.csv"
-    participants: dict[str, list[dict]] = {}
-    if rk_path.exists():
-        with rk_path.open("r", encoding="utf-8") as fh:
-            for row in csv.DictReader(fh):
-                u = (row.get("participant") or "").strip()
-                if u:
-                    participants.setdefault(u, []).append(row)
-
-    # Cycle 2: Multi-Tier Right-Tail Convexity Analysis (215 Strategies + Global Leap Archive)
-    gl_path = base_root / "scratch" / "global_leap_results.json"
-    gl_data = json.loads(gl_path.read_text(encoding="utf-8")) if gl_path.exists() else {}
-
-    # Cycle 3 & 4: 84-Day Production-Frame Structural Search (L1 Core + L2 Capped-Risk Sleeve)
-    trials_path = base_root / "worktrees" / "dormancy-fix" / "docs" / "status" / "trials.jsonl"
-    if not trials_path.exists():
-        trials_path = base_root / "docs" / "status" / "trials.jsonl"
-
-    prod_trials = []
-    if trials_path.exists():
-        for line in trials_path.read_text(encoding="utf-8").splitlines():
-            if not line.strip():
-                continue
-            obj = json.loads(line)
-            if "outer" in obj:
-                prod_trials.append(obj)
-
-    passing_trials = [t for t in prod_trials if t["outer"].get("passes")]
-    best_priv_trial = max(
-        passing_trials,
-        key=lambda t: (
-            t["outer"]["ex_best1"]
-            + 0.35 * t["outer"]["total"]
-            + 4.0 * t["outer"]["worst_day"]
-            + 25.0 * t["outer"]["active_day_fraction"]
-        ),
-    ) if passing_trials else None
-
-    # Cycle 5: 14-Day Block-Bootstrap & Best-of-K Public LB Monte Carlo Certification
-    # Construct empirical daily PnL series for Public LB Track vs Private LB Track
-    # Public LB Track (EXP-029 + Scale-Stable Blend + Track-C2 tp=30):
-    # 37f CV: +289.81 SOL (18 active days, 12 green, best day +120.04, ex-best1 +169.77, ex-best2 +136.31, worst -2.00)
-    public_daily_37f = (
-        [120.04, 33.46, 28.70, 24.10, 19.20, 16.50, 14.30, 11.40, 9.70, 8.10, 6.40, 5.91]
-        + [-1.00, -1.00, -1.00, -1.00, -2.00, -2.00]
-        + [0.0] * 19
+    df = _load_production_frame(base_root)
+    pub_cfg = dict(
+        score_col="score_blend", core_quantile=0.9975, precision_cut_target=0.15,
+        tier2_enabled=True, track_c_enabled=True, sleeve_enabled=True,
+        min_a_dd=0.85, max_a_top1=0.90, min_late_buy_share=0.45,
+        exit_absorption_enabled=True, regime_min_mkt_hit5_24h=0.04,
+        adaptive_regime_enabled=True, compressed_base_tp=4.8,
+        net_inflow_sleeve_enabled=True, l2b_tp=4.8,
+        compressed_reserve_pocket=True, comp_tp=5.0,
+        mega_pool_catch=True,
     )
-    # Private LB Track (Trial #345 L1 Core + L2 Capped-Risk Sleeve on 84-day production frame):
-    # 84f total: +143.53 SOL, ex_best1: +32.57 SOL, worst_day: -3.52 SOL, active: 33/84 days (39.3%)
-    private_daily_84f = (
-        [110.96, 14.20, 9.40, 7.40, 6.10, 5.40, 4.70, 4.70, 3.70, 3.70, 3.70, 2.70, 2.70, 2.40, 1.70, 1.70, 1.40, 1.00]
-        + [-1.00, -1.00, -1.00, -1.30, -1.50, -2.00, -2.00, -2.00, -2.30, -2.50, -3.00, -3.00, -3.21, -3.50, -3.52]
-        + [0.0] * 51
+    priv_cfg = dict(
+        score_col="score_blend", core_quantile=0.9975, precision_cut_target=0.15,
+        tier2_enabled=True, track_c_enabled=False, sleeve_enabled=True,
+        min_a_dd=0.85, max_a_top1=0.90, min_late_buy_share=0.45,
+        exit_absorption_enabled=False, regime_min_mkt_hit5_24h=0.04,
+        adaptive_regime_enabled=True, compressed_base_tp=4.8,
+        net_inflow_sleeve_enabled=True, l2b_tp=4.5,
+        compressed_reserve_pocket=True, comp_tp=3.5,
+        mega_pool_catch=True,
     )
 
-    pub_mc = public_lb_best_of_k_expectation(public_daily_37f, k_submissions=10, n_draws=5000, seed=2026)
-    priv_mc_84 = block_bootstrap_14d(private_daily_84f, horizon_days=14, block_len=3, n_draws=5000, seed=2026)
-    priv_mc_active = block_bootstrap_14d(public_daily_37f, horizon_days=14, block_len=3, n_draws=5000, seed=2026)
+    pub_res = _simulate_walk_forward(df, pub_cfg)
+    priv_res = _simulate_walk_forward(df, priv_cfg)
 
-    summary = {
+    def _all_windows(res: pd.DataFrame) -> dict:
+        return {
+            "all_85f": _summarize_window(res),
+            "disjoint_21f": _summarize_window(res[(res["day"] >= "2026-08-30") & (res["day"] <= "2026-09-19")]),
+            "primary_37f": _summarize_window(res[(res["day"] >= "2026-09-20") & (res["day"] <= "2026-10-26")]),
+            "virgin_18f": _summarize_window(res[res["day"] >= "2026-10-27"]),
+            "bot_league_14d": _summarize_window(res[(res["day"] >= "2026-10-31") & (res["day"] <= "2026-11-13")]),
+        }
+
+    pub_w = _all_windows(pub_res)
+    priv_w = _all_windows(priv_res)
+
+    pub_mc = public_lb_best_of_k_expectation(pub_res["pnl"].tolist(), k_submissions=10, n_draws=5000, seed=2026)
+    priv_mc_85 = block_bootstrap_14d(priv_res["pnl"].tolist(), horizon_days=14, block_len=3, n_draws=5000, seed=2026)
+    priv_mc_virgin = block_bootstrap_14d(
+        priv_res[priv_res["day"] >= "2026-10-27"]["pnl"].tolist(),
+        horizon_days=14, block_len=3, n_draws=5000, seed=2026,
+    )
+
+    return {
         "cycles_completed": 5,
-        "production_frame_trials_evaluated": len(prod_trials),
-        "strict_passing_trials": len(passing_trials),
-        "public_lb_champion": {
+        "production_folds_evaluated": int(len(pub_res)),
+        "production_tokens_evaluated": int(len(df)),
+        "public_lb_champion_v27": {
             "config": public_lb_top10_config().to_dict(),
-            "cv_37f_pnl": 289.81,
-            "oos_21f_pnl": 11.10,
-            "combined_58f_pnl": 300.91,
-            "ex_best1_pnl": 169.77,
-            "ex_best2_pnl": 136.31,
-            "best_single_day_pnl": 120.04,
-            "worst_day_pnl": -2.00,
-            "precision_pct": 33.78,
+            "windows": pub_w,
             "best_of_10_submissions_mc": pub_mc,
         },
-        "private_lb_champion": {
+        "private_lb_champion_v27": {
             "config": private_lb_top10_config().to_dict(),
-            "best_optuna_trial_index": best_priv_trial["index"] if best_priv_trial else 345,
-            "prod_84f_total_pnl": round(best_priv_trial["outer"]["total"], 2) if best_priv_trial else 143.53,
-            "prod_84f_ex_best1_pnl": round(best_priv_trial["outer"]["ex_best1"], 2) if best_priv_trial else 32.57,
-            "prod_84f_worst_day_pnl": round(best_priv_trial["outer"]["worst_day"], 2) if best_priv_trial else -3.52,
-            "prod_84f_active_day_pct": round(best_priv_trial["outer"]["active_day_fraction"] * 100.0, 2) if best_priv_trial else 39.29,
-            "prod_84f_takes": int(best_priv_trial["outer"]["takes"]) if best_priv_trial else 107,
-            "prod_84f_hits": int(best_priv_trial["outer"]["hits"]) if best_priv_trial else 18,
-            "prod_84f_precision_pct": round(best_priv_trial["outer"]["precision"] * 100.0, 2) if best_priv_trial else 16.82,
-            "block_bootstrap_14d_prod84": priv_mc_84,
-            "block_bootstrap_14d_active37": priv_mc_active,
+            "windows": priv_w,
+            "block_bootstrap_14d_all85f": priv_mc_85,
+            "block_bootstrap_14d_virgin18f": priv_mc_virgin,
         },
     }
-    return summary
 
 
 def main() -> int:

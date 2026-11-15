@@ -1,28 +1,43 @@
-"""The shared policy core: scale-stable score and shift-robust cut."""
+"""The shared policy core: scale-stable score, shift-robust cut, and v27 dual-track sleeves."""
 
 from __future__ import annotations
 
 import numpy as np
-import polars as pl
+import pandas as pd
 import pytest
+
+try:
+    import polars as pl
+except ImportError:
+    pl = None
 
 from qaggle.policy_core import (
     SCORE_WEIGHTS,
+    compressed_reserve_pocket_mask,
     compute_scores,
+    detect_causal_sybil_regime,
+    mega_pool_catch_mask,
+    net_inflow_sleeve_mask,
     precision_cut,
     scale_invariant_score,
     tail_precision,
 )
 
 
+def _make_df(data: dict):
+    if pl is not None:
+        return pl.DataFrame(data)
+    return pd.DataFrame(data)
+
+
 def test_scale_invariant_score_recovers_the_known_participant_mean() -> None:
     """Two tokens with the same underlying reputation but different roster
     dilution must get the SAME scale-invariant score."""
-    known = pl.DataFrame({
+    known = _make_df({
         "rep_buyer_rate5": [0.20],
         "rep_known_share": [0.5],
     })
-    diluted = pl.DataFrame({
+    diluted = _make_df({
         "rep_buyer_rate5": [0.10],
         "rep_known_share": [0.25],
     })
@@ -31,7 +46,7 @@ def test_scale_invariant_score_recovers_the_known_participant_mean() -> None:
 
 
 def test_compute_scores_emits_both_score_variants() -> None:
-    df = pl.DataFrame({
+    df = _make_df({
         "rep_buyer_rate5": [0.10, 0.20],
         "rep_best_buyer_rate5": [0.05, 0.10],
         "rep_buyer_rate12": [0.01, 0.02],
@@ -39,10 +54,10 @@ def test_compute_scores_emits_both_score_variants() -> None:
     })
     out = compute_scores(df)
     assert "score" in out.columns and "score_known" in out.columns
-    assert out["score"].to_list() == [
+    assert list(out["score"]) == pytest.approx([
         0.10 + SCORE_WEIGHTS["best"] * 0.05 + SCORE_WEIGHTS["rate12"] * 0.01,
         0.20 + SCORE_WEIGHTS["best"] * 0.10 + SCORE_WEIGHTS["rate12"] * 0.02,
-    ]
+    ])
 
 
 def test_precision_cut_finds_the_lowest_score_reaching_target_precision() -> None:
@@ -60,11 +75,6 @@ def test_precision_cut_returns_none_when_the_curve_is_too_flat() -> None:
 
 
 def test_precision_cut_never_splits_a_tied_score_group() -> None:
-    """A cut that splits a tie group admits more tokens than the validated precision.
-
-    Without the group-boundary constraint this case returns 0.19, whose realised
-    precision is 0.80 - below the 0.90 target it was accepted for.
-    """
     scores = np.array([0.20, 0.20, 0.20, 0.19, 0.19])
     hits = np.array([1.0, 1.0, 1.0, 1.0, 0.0])
     cut = precision_cut(scores, hits, target_precision=0.9, min_tokens=2)
@@ -83,14 +93,12 @@ def test_precision_cut_keeps_its_training_precision() -> None:
 def test_percentile_cut_drifts_with_the_distribution_but_precision_cut_does_not() -> None:
     train_scores = np.array([0.10, 0.11, 0.12, 0.20, 0.22, 0.24] * 20)
     train_hits = (train_scores >= 0.20).astype(float)
-    shifted = train_scores * 0.6        # the market's score scale drifts down
+    shifted = train_scores * 0.6
 
     pct_before = float(np.quantile(train_scores, 0.9))
     pct_after = float(np.quantile(shifted, 0.9))
-    assert pct_after < pct_before        # the percentile cut follows the drift
+    assert pct_after < pct_before
 
-    # The precision cut is derived from labels, so it still selects a tail whose
-    # precision meets the target after the shift.
     cut = precision_cut(shifted, train_hits, target_precision=0.9, min_tokens=20)
     assert cut is not None
     assert tail_precision(shifted, train_hits, cut) >= 0.9
@@ -103,3 +111,48 @@ def test_lowering_the_target_lowers_the_cut_monotonically() -> None:
     loose = precision_cut(scores, hits, target_precision=0.5, min_tokens=20)
     assert strict is not None and loose is not None
     assert strict >= loose
+
+
+def test_v27_causal_sybil_regime_and_sleeves() -> None:
+    assert not detect_causal_sybil_regime(3.2, 0.015)
+    assert detect_causal_sybil_regime(6.8, 0.015)
+    assert detect_causal_sybil_regime(3.2, 0.008)
+
+    l2b = net_inflow_sleeve_mask(
+        score=np.array([0.135, 0.110]),
+        a_sol=np.array([30.0, 30.0]),
+        a_net_sol=np.array([12.0, 12.0]),
+        a_buy_share=np.array([0.75, 0.75]),
+        obi=np.array([0.45, 0.45]),
+        a_dd=np.array([0.92, 0.92]),
+        a_top1=np.array([0.18, 0.18]),
+        exit_share=np.array([0.05, 0.05]),
+        bundles=np.array([1.0, 1.0]),
+    )
+    assert list(l2b) == [True, False]
+
+    mega = mega_pool_catch_mask(
+        raw_score=np.array([0.174, 0.120]),
+        a_sol=np.array([1043.9, 1043.9]),
+        a_net_sol=np.array([62.8, 62.8]),
+        a_buy_share=np.array([0.785, 0.785]),
+        obi=np.array([0.528, 0.528]),
+        exit_share=np.array([0.0, 0.0]),
+        a_wallets=np.array([280, 280]),
+        a_top1=np.array([0.157, 0.157]),
+        a_dd=np.array([0.880, 0.880]),
+        bundles=np.array([7.0, 7.0]),
+    )
+    assert list(mega) == [True, False]
+
+    l2c = compressed_reserve_pocket_mask(
+        score=np.array([0.214, 0.180]),
+        cut=0.195,
+        a_sol=np.array([77.6, 77.6]),
+        a_dd=np.array([0.945, 0.945]),
+        a_late_buy_share=np.array([0.599, 0.599]),
+        exit_share=np.array([0.0, 0.0]),
+        obi=np.array([0.099, 0.099]),
+        bundles=np.array([7.0, 7.0]),
+    )
+    assert list(l2c) == [True, False]

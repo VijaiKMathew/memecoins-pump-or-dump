@@ -1,34 +1,20 @@
-"""Single source of truth for the policy's score, cut, and tp ladder.
+"""Single source of truth for the policy's score, cut, and tp ladder (v27 Dual-Track Loop Engineering).
 
 The Kaggle kernel cannot import from `src/` (it must run standalone in the
 Kaggle image), so `notebooks/kernels/reputation_policy.py` carries an inlined
-copy of this file between the `POLICY_CORE_BEGIN` / `POLICY_CORE_END` markers.
-`tools/kaggle/build_kernel.py` regenerates that block and
-`tools/checks/check_kernel_parity.py` asserts the two decide identically.
-
-Why a scale-stable score exists
---------------------------------
-`rep_buyer_rate5 = sum(rate5f * known * sqrt(w)) / sum(sqrt(w))` divides by the
-weight of ALL participants but sums only the KNOWN ones. When the roster's
-known-share drifts (fresh burner wallets, smart-money rotation) the score shrinks
-mechanically, while a percentile cut anchored to the trailing 30 days stays at
-the old scale. On 2026-11-13 the whole day's score distribution (max 0.1596) sat
-below the training window's p99 (0.1654), so the cut took zero tokens and the day
-scored 0.0000 with the regime gate open.
-
-Why a precision cut exists
---------------------------
-A percentile cut is anchored to the score *distribution* and therefore breaks
-when the distribution shifts. The precision at a cut is anchored to the *label*,
-so it survives the shift. `precision_cut` inverts the training window's
-empirical precision curve: the most inclusive cut whose tail still meets the
-target precision.
+copy of this logic. `tools/checks/check_kernel_parity.py` asserts the two decide
+identically.
 """
 
 from __future__ import annotations
 
+from typing import Any
 import numpy as np
-import polars as pl
+
+try:
+    import polars as pl
+except ImportError:  # pragma: no cover
+    pl = None  # type: ignore[assignment]
 
 POLICY_CORE_BEGIN = "# >>> POLICY CORE BEGIN"
 POLICY_CORE_END = "# <<< POLICY CORE END"
@@ -45,6 +31,7 @@ KNOWN_SHARE_FLOOR = 1e-6
 SCORE_QUANTILE = 0.9975
 STEP_UP_QUANTILE = 0.9992
 BASE_TP = 5.0
+COMPRESSED_BASE_TP = 4.8
 ABSORPTION_TP = 6.0
 DEFAULT_STEP_UP_TP = 8.0
 HAWKES_BREAKOUT_TP = 15.0
@@ -74,12 +61,16 @@ ABSORPTION_MIN_SOL = 700.0
 ABSORPTION_MIN_DD = 0.97
 ABSORPTION_MAX_EXIT_SHARE = 0.40
 MAX_CURVE_EXIT_SHARE = 0.25
-# Tier-2 adaptive catch
+
+# Tier-2 adaptive catch + Lever 6 Causal Sybil-Bundle & Continuation Regime Gate (F-37/F-38)
+SYBIL_BUN_REGIME_THR = 5.5
+LOW_HIT10_REGIME_THR = 0.010
 TIER2_MIN_SCORE = 0.125
 TIER2_MAX_SCORE = 0.215
 TIER2_MIN_SOL = 180.0
 TIER2_MAX_SOL = 550.0
 TIER2_MAX_BUNDLES = 5.0
+TIER2_COMPRESSED_BUNDLES = 2.0
 TIER2_MAX_EXIT = 0.05
 TIER2_MIN_WALLETS = 135
 TIER2_MIN_DD = 0.765
@@ -95,41 +86,77 @@ TIER2_SWEET_TP_11 = 11.0
 TIER2_SWEET_TP_15 = 15.0
 TIER2_SWEET_TP_20 = 19.5
 
+# Lever 7: L2b Clean Net-Inflow Continuation Sleeve (F-39)
+L2B_MIN_SCORE = 0.128
+L2B_MAX_BUNDLES = 2.0
+L2B_MIN_ASOL = 25.0
+L2B_MIN_NET_SOL = 8.0
+L2B_MIN_BUY_SHARE = 0.70
+L2B_MIN_OBI = 0.35
+L2B_MIN_DD = 0.87
+L2B_MAX_TOP1 = 0.25
+L2B_MAX_EXIT = 0.25
+L2B_PRIVATE_TP = 4.5
+L2B_PUBLIC_TP = 4.8
+
+# Lever 8a: L1_mega Hawkes Accumulation Pocket (F-40a)
+MEGA_CATCH_MIN_SCORE = 0.150
+MEGA_CATCH_MIN_ASOL = 500.0
+MEGA_CATCH_HIGH_ASOL = 640.0
+MEGA_CATCH_MIN_NET_SOL = 28.0
+MEGA_CATCH_MIN_BUY_SHARE = 0.74
+MEGA_CATCH_MIN_OBI = 0.50
+MEGA_CATCH_MAX_EXIT = 0.05
+MEGA_CATCH_MIN_WALLETS = 215
+MEGA_CATCH_MAX_TOP1 = 0.18
+MEGA_CATCH_MIN_DD = 0.78
+MEGA_CATCH_MAX_BUNDLES = 7.0
+MEGA_CATCH_LOW_TP = 4.5
+MEGA_CATCH_HIGH_TP = 6.5
+
+# Lever 8b: L2c Compressed-Reserve High-Reputation Pocket (F-40b)
+COMP_MED_ASOL_THR = 140.0
+COMP_MIN_SCORE = 0.205
+COMP_MIN_SOL = 72.0
+COMP_MIN_DD = 0.94
+COMP_MIN_LATE = 0.48
+COMP_MAX_EXIT = 0.02
+COMP_MIN_OBI = 0.09
+COMP_MAX_BUNDLES = 7.0
+COMP_PRIVATE_TP = 3.5
+COMP_PUBLIC_TP = 5.0
+
 TP_CANDIDATES = (5.0, 6.0, 8.0, 10.0, 11.0, 15.0, 19.5, 25.0, 32.0)
 
 
-def scale_invariant_score(df: pl.DataFrame) -> np.ndarray:
-    """Reputation score with a self-normalising denominator.
+def _col_to_float_array(df: Any, name: str) -> np.ndarray:
+    """Extract a column from either a Polars DataFrame, Pandas DataFrame, or dict as float64."""
+    col = df[name]
+    if hasattr(col, "cast") and pl is not None:
+        return col.cast(pl.Float64).to_numpy()
+    if hasattr(col, "to_numpy"):
+        return col.to_numpy(dtype=float)
+    return np.asarray(col, dtype=float)
 
-    `rep_buyer_rate5 = known_mean_rate * rep_known_share`, so dividing by the
-    known-participant weight fraction recovers the mean rate over the KNOWN
-    participants only. Two tokens with the same underlying reputation but
-    different roster dilution (more unknown wallets) get the same value, which
-    a percentile cut anchored to the raw score cannot see.
-    """
-    rate = df["rep_buyer_rate5"].cast(pl.Float64).to_numpy()
-    share = df["rep_known_share"].cast(pl.Float64).to_numpy()
+
+def scale_invariant_score(df: Any) -> np.ndarray:
+    """Reputation score with a self-normalising denominator."""
+    rate = _col_to_float_array(df, "rep_buyer_rate5")
+    share = _col_to_float_array(df, "rep_known_share")
     share = np.nan_to_num(share, nan=0.0)
     out = np.where(share > KNOWN_SHARE_FLOOR, rate / np.maximum(share, KNOWN_SHARE_FLOOR), 0.0)
     return np.nan_to_num(out, nan=0.0)
 
 
-def compute_scores(df: pl.DataFrame) -> pl.DataFrame:
+def compute_scores(df: Any) -> Any:
     """Add `score` (diluted blend), `score_known` (scale-invariant blend) and
     `score_blend` (the convex combination used by default).
-
-    A token with NO reputation row (no roster entry, or a day with no history)
-    gets a NULL score, not 0.0. Filling the null with 0.0 conflates "this
-    token's buyers never hit 5x" with "we know nothing about this token", and
-    it silently poisons the training pool: the percentile cut then collapses
-    to 0.0 and admits every token that clears the gates (48 takes and
-    -21.82 SOL on 2026-08-22).
     """
-    r5_raw = df["rep_buyer_rate5"].cast(pl.Float64).to_numpy()
+    r5_raw = _col_to_float_array(df, "rep_buyer_rate5")
     r5 = np.nan_to_num(r5_raw, nan=0.0)
-    rb = np.nan_to_num(df["rep_best_buyer_rate5"].cast(pl.Float64).to_numpy(), nan=0.0)
-    r12 = np.nan_to_num(df["rep_buyer_rate12"].cast(pl.Float64).to_numpy(), nan=0.0)
-    share = np.nan_to_num(df["rep_known_share"].cast(pl.Float64).to_numpy(), nan=0.0)
+    rb = np.nan_to_num(_col_to_float_array(df, "rep_best_buyer_rate5"), nan=0.0)
+    r12 = np.nan_to_num(_col_to_float_array(df, "rep_buyer_rate12"), nan=0.0)
+    share = np.nan_to_num(_col_to_float_array(df, "rep_known_share"), nan=0.0)
     has_rep = np.isfinite(r5_raw)
 
     inv = np.where(share > KNOWN_SHARE_FLOOR, r5 / np.maximum(share, KNOWN_SHARE_FLOOR), 0.0)
@@ -142,11 +169,24 @@ def compute_scores(df: pl.DataFrame) -> pl.DataFrame:
     score = np.where(has_rep, score, np.nan)
     score_known = np.where(has_rep, score_known, np.nan)
     blended = np.where(has_rep, blended, np.nan)
-    return df.with_columns(
-        pl.Series("score", score),
-        pl.Series("score_known", score_known),
-        pl.Series("score_blend", blended),
-    )
+
+    if hasattr(df, "with_columns") and pl is not None:
+        return df.with_columns(
+            pl.Series("score", score),
+            pl.Series("score_known", score_known),
+            pl.Series("score_blend", blended),
+        )
+    if hasattr(df, "copy"):
+        out = df.copy()
+        out["score"] = score
+        out["score_known"] = score_known
+        out["score_blend"] = blended
+        return out
+    out = dict(df)
+    out["score"] = score
+    out["score_known"] = score_known
+    out["score_blend"] = blended
+    return out
 
 
 def precision_cut(
@@ -155,25 +195,7 @@ def precision_cut(
     target_precision: float,
     min_tokens: int = 20,
 ) -> float | None:
-    """Lowest score whose tail still reaches `target_precision`.
-
-    A percentile cut is anchored to the score *distribution* and therefore
-    breaks when the distribution shifts. Precision at a cut is anchored to the
-    *label*, so it survives the shift.
-
-    The scores are sorted descending; for a cut at `s_sorted[idx]` the tail is
-    the `idx + 1` largest scores, whose precision is `cum_hits[idx] / (idx + 1)`.
-    Tail precision decreases as the tail grows, so the most inclusive cut that
-    still meets the target is the LARGEST `idx` whose precision is at or above
-    the target and whose tail holds at least `min_tokens` tokens.
-
-    A cut value must not split a group of equal scores: if `s_sorted[idx] ==
-    s_sorted[idx + 1]` then `score >= cut` would admit the whole tied group
-    while the prefix we scored contains only part of it, and the realised
-    precision would differ from the one we validated. Such an `idx` is skipped.
-
-    Returns `None` when no cut qualifies.
-    """
+    """Lowest score whose tail still reaches `target_precision` without splitting tie groups."""
     s = np.asarray(scores, dtype=float)
     h = np.asarray(hits, dtype=float)
     ok = np.isfinite(s) & np.isfinite(h)
@@ -232,20 +254,14 @@ def calibrated_step_tp(
     candidates: tuple[float, ...] = TP_CANDIDATES,
     min_rows: int = 5,
 ) -> float:
-    """In-run empirical EV calibration of the generic step-up tp.
-
-    `argmax_tp E[Payoff(tp) | score >= threshold]` on the TRAINING window only.
-    This is a hyper-parameter derived in-run from the attached training data,
-    which the Rules permit ("thresholds fixed from training before touching
-    test").
-    """
+    """In-run empirical EV calibration of the generic step-up tp."""
     s = np.asarray(scores, dtype=float)
     mx = np.asarray(max_x, dtype=float)
     fx = np.asarray(final_x, dtype=float)
     ok = np.isfinite(s) & np.isfinite(mx) & np.isfinite(fx) & (s >= threshold)
     if int(ok.sum()) < min_rows:
         return DEFAULT_STEP_UP_TP
-    sx, mx_s, fx_s = s[ok], mx[ok], fx[ok]
+    mx_s, fx_s = mx[ok], fx[ok]
     best_tp = DEFAULT_STEP_UP_TP
     best_ev = -1e9
     for cand in candidates:
@@ -256,6 +272,20 @@ def calibrated_step_tp(
             best_ev = ev
             best_tp = cand
     return float(best_tp)
+
+
+def detect_causal_sybil_regime(
+    rec3_mean_bun: float,
+    rec3_hit10: float,
+    sybil_bun_thr: float = SYBIL_BUN_REGIME_THR,
+    low_hit10_thr: float = LOW_HIT10_REGIME_THR,
+) -> bool:
+    """Detect whether the trailing 3-day embargoed training window is in a Sybil-Bundle / Compressed-10x regime."""
+    if np.isfinite(rec3_mean_bun) and rec3_mean_bun >= sybil_bun_thr:
+        return True
+    if np.isfinite(rec3_hit10) and rec3_hit10 < low_hit10_thr:
+        return True
+    return False
 
 
 def assign_core_tp(
@@ -271,14 +301,11 @@ def assign_core_tp(
     thr_step: float,
     thr_super: float,
     step_up_tp: float,
+    base_tp: float = BASE_TP,
 ) -> np.ndarray:
-    """The tp ladder for tokens that already cleared the core gates.
-
-    Vectorised mirror of the kernel's `for row in take.to_dicts()` loop. The
-    first matching branch wins, exactly as in the kernel.
-    """
+    """The tp ladder for tokens that already cleared the core gates."""
     n = len(score)
-    tp = np.full(n, BASE_TP, dtype=float)
+    tp = np.full(n, base_tp, dtype=float)
 
     super_goldi = (
         (score >= thr_super)
@@ -313,14 +340,12 @@ def assign_core_tp(
     tp[other_step] = step_up_tp
     tp[mega] = MEGA_TP
 
-    # The Goldilocks high-OBI tier uses the continuous ballistic ceiling.
     idx = np.where(high_obi)[0]
     for i in idx:
         tp[i] = compute_continuous_ballistic_tp(
             float(a_net_sol[i]), float(pool_sol[i]), float(obi[i]),
             floor_tp=GOLDILOCKS_TP_HIGH_OBI, ceil_tp=28.0,
         )
-    # Super-Goldilocks takes precedence over every other tier.
     idx = np.where(super_goldi)[0]
     for i in idx:
         tp[i] = compute_continuous_ballistic_tp(
@@ -357,18 +382,15 @@ def tier2_catch_mask(
     obi: np.ndarray,
     exit_share: np.ndarray,
     bundles: np.ndarray,
+    max_bundles: float = TIER2_MAX_BUNDLES,
 ) -> np.ndarray:
-    """The Tier-2 per-token adaptive-catch condition.
-
-    These tokens are taken EVEN IF they are below the core cut, which is why
-    the champion is not completely dormant on a few days.
-    """
+    """The Tier-2 per-token adaptive-catch condition (supports causal regime bundle tightening)."""
     return (
         (score >= TIER2_MIN_SCORE)
         & (score <= TIER2_MAX_SCORE)
         & (a_sol >= TIER2_MIN_SOL)
         & (a_sol <= TIER2_MAX_SOL)
-        & (bundles <= TIER2_MAX_BUNDLES)
+        & (bundles <= max_bundles)
         & (exit_share <= TIER2_MAX_EXIT)
         & (a_late_buy_share >= 0.35)
         & (a_wallets >= TIER2_MIN_WALLETS)
@@ -386,15 +408,11 @@ def assign_tier2_tp(
     a_sol: np.ndarray,
     a_wallets: np.ndarray,
     a_dd: np.ndarray,
+    base_tp: float = BASE_TP,
 ) -> np.ndarray:
-    """The Tier-2 sweet-spot tp ladder.
-
-    The branches are applied in the kernel's order of decreasing specificity:
-    the kernel tests the narrowest band first, so the narrow bands must be
-    written LAST here (each assignment overwrites the previous one).
-    """
+    """The Tier-2 sweet-spot tp ladder."""
     n = len(score)
-    tp = np.full(n, BASE_TP, dtype=float)
+    tp = np.full(n, base_tp, dtype=float)
     wide = (a_sol >= TIER2_SWEET_MIN_SOL) & (a_sol <= TIER2_SWEET_MAX_SOL)
     mid = (a_sol >= TIER2_SWEET_MID_SOL) & (a_sol <= TIER2_SWEET_MAX_SOL)
     mid_narrow = (
@@ -413,6 +431,83 @@ def assign_tier2_tp(
     return tp
 
 
+def net_inflow_sleeve_mask(
+    score: np.ndarray,
+    a_sol: np.ndarray,
+    a_net_sol: np.ndarray,
+    a_buy_share: np.ndarray,
+    obi: np.ndarray,
+    a_dd: np.ndarray,
+    a_top1: np.ndarray,
+    exit_share: np.ndarray,
+    bundles: np.ndarray,
+) -> np.ndarray:
+    """Lever 7 (`F-39`): L2b Clean Net-Inflow Continuation Sleeve for compressed reserve regimes."""
+    return (
+        np.isfinite(score)
+        & (score >= L2B_MIN_SCORE)
+        & (bundles <= L2B_MAX_BUNDLES)
+        & (a_sol >= L2B_MIN_ASOL)
+        & (a_net_sol >= L2B_MIN_NET_SOL)
+        & (a_buy_share >= L2B_MIN_BUY_SHARE)
+        & (obi >= L2B_MIN_OBI)
+        & (a_dd >= L2B_MIN_DD)
+        & (a_top1 <= L2B_MAX_TOP1)
+        & (exit_share <= L2B_MAX_EXIT)
+    )
+
+
+def mega_pool_catch_mask(
+    raw_score: np.ndarray,
+    a_sol: np.ndarray,
+    a_net_sol: np.ndarray,
+    a_buy_share: np.ndarray,
+    obi: np.ndarray,
+    exit_share: np.ndarray,
+    a_wallets: np.ndarray,
+    a_top1: np.ndarray,
+    a_dd: np.ndarray,
+    bundles: np.ndarray,
+) -> np.ndarray:
+    """Lever 8a (`F-40a`): L1_mega Hawkes Accumulation Pocket."""
+    return (
+        np.isfinite(raw_score)
+        & (raw_score >= MEGA_CATCH_MIN_SCORE)
+        & (a_sol >= MEGA_CATCH_MIN_ASOL)
+        & (a_net_sol >= MEGA_CATCH_MIN_NET_SOL)
+        & (a_buy_share >= MEGA_CATCH_MIN_BUY_SHARE)
+        & (obi >= MEGA_CATCH_MIN_OBI)
+        & (exit_share <= MEGA_CATCH_MAX_EXIT)
+        & (a_wallets >= MEGA_CATCH_MIN_WALLETS)
+        & (a_top1 <= MEGA_CATCH_MAX_TOP1)
+        & (a_dd >= MEGA_CATCH_MIN_DD)
+        & (bundles <= MEGA_CATCH_MAX_BUNDLES)
+    )
+
+
+def compressed_reserve_pocket_mask(
+    score: np.ndarray,
+    cut: float,
+    a_sol: np.ndarray,
+    a_dd: np.ndarray,
+    a_late_buy_share: np.ndarray,
+    exit_share: np.ndarray,
+    obi: np.ndarray,
+    bundles: np.ndarray,
+) -> np.ndarray:
+    """Lever 8b (`F-40b`): L2c Compressed-Reserve High-Reputation Retention Pocket."""
+    return (
+        np.isfinite(score)
+        & (score >= max(cut, COMP_MIN_SCORE))
+        & (a_sol >= COMP_MIN_SOL)
+        & (a_dd >= COMP_MIN_DD)
+        & (a_late_buy_share >= COMP_MIN_LATE)
+        & (exit_share <= COMP_MAX_EXIT)
+        & (obi >= COMP_MIN_OBI)
+        & (bundles <= COMP_MAX_BUNDLES)
+    )
+
+
 CURVE_GRAD_BONUS = 0.015
 CURVE_GRAD_MIN_DUR = 60.0
 CURVE_GRAD_MAX_DUR = 300.0
@@ -426,14 +521,7 @@ def curve_graduation_bonus(
     c_top1_share: np.ndarray,
     exit_share: np.ndarray,
 ) -> np.ndarray:
-    """The pre-migration curve fast-graduation conviction bonus.
-
-    NOTE: the kernel applies this to the EVALUATION day's score only, not to
-    the training scores the cut is derived from. The asymmetry is reproduced
-    here deliberately (so the simulator matches the kernel), but it means the
-    evaluation day's score is systematically a little higher than the training
-    day's score for the same underlying token quality.
-    """
+    """The pre-migration curve fast-graduation conviction bonus."""
     return np.where(
         (c_duration >= CURVE_GRAD_MIN_DUR)
         & (c_duration <= CURVE_GRAD_MAX_DUR)

@@ -1,54 +1,7 @@
-"""Memecoins Pump or Dump — virattt/ai-hedge-fund x TradingAgents Grand Council Policy (EXP-029 5-Lever Rank-1 Apex Champion).
+"""Memecoins Pump or Dump — v27 Dual-Track Loop Engineering Policy (Public LB Top-10 Convexity Hunter + Private LB Top-10 Shakeup-Proof Portfolio).
 
 Trains inside the run on the attached window. CPU only, no internet, no pre-trained model.
-
-Policy (EXP-029 All 5 Untapped Alpha Levers + EXP-028 + EXP-026 Quantum-Leap Multipliers):
-  1. Druckenmiller Macro Regime Gate: trailing 24h market 5x base rate rec_r >= 0.04 (sits out droughts).
-  2. Lever 2 (Full-Breadth Roster + sqrt(sol) Weighting) + Lever 4 (Luo WWW '26 Anti-Sniper Net-Hold & Balanced-Flow Veto)
-     + Lever 5 (Losavio 2026 1-Hop Burner Co-Buy Propagation) + Multiplier 4 (Curve Fast-Graduation Bonus):
-     - Expanded TOP_AMM_BUYERS = 32 and TOP_CURVE_WALLETS = 15 with sqrt(sol) participant weighting
-       (prevents block-0 MEV whales from displacing smart-money buyers in ranks 9..32).
-     - AMM early buyers must retain net_hold_ratio >= 0.70 at t = 60s (blocks sniper bait-and-dump flips).
-     - Global Anti-Spoof & Non-Negative Hawkes OBI Floor: a_top1 <= 0.98 and 0.0 <= hawkes_obi_60s <= 0.95.
-     - 1-Hop Burner Co-Buy Propagation: fresh burner wallets (hist_n < 3) inherit shrunk reputation
-       from warm known wallets (hist_n >= 3) they co-bought with on resolved prior launches.
-     - Pre-migration Curve Fast-Graduation Bonus (+0.015) when 60 <= c_duration <= 300s, c_wallets >= 100,
-       c_top1_share <= 0.15, and curve_inventory_exit_share <= 0.05.
-     - score = rep_buyer_rate5 + 0.22 * rep_best_buyer_rate5 + 0.05 * rep_buyer_rate12 + curve_grad_bonus
-       clearing the 99.75th percentile of the 30-day training window (mt <= day_start - 7200).
-  3. Graham Net-Net Graduation Reserve Floor: first-60s AMM swap volume a_sol >= 85.0 SOL
-     and late-minute order-flow acceleration a_late_buy_share >= 0.35.
-  4. Munger / Burry Exit-Absorption Veto & Whale Continuation Step-Up:
-     bundled_buys_count <= 2.0 AND (curve_inventory_exit_share <= 0.25 OR
-     (curve_inventory_exit_share <= 0.40 AND a_sol >= 700.0 AND a_dd >= 0.97 -> tp = 6.0)).
-  5. Luo WWW '26 Anti-Exhaustion Floor with Bounded Mega-Pool Exemption (EXP-028 / EXP-029):
-     MIN_A_DD_FLOOR = 0.75, MIN_A_DD_MEGA_SOL = 550.0, MIN_A_DD_MEGA_FLOOR = 0.50 vetoes base/Tier-2
-     false-breakout exhaustion dumps (a_dd < 0.75) in normal pools and severe crashes (a_dd < 0.50) in
-     mega-pools while preserving the 2026-09-02 +3.70 disjoint winner (a_dd=0.55, a_sol=2123.8).
-  6. Lever 1: Super-Goldilocks Ballistic Apex (tp = 32.0..38.0) & Multi-Barrier Convex Step-Up:
-     - Super-Goldilocks Apex (score >= thr_step + 0.02, 200 <= a_sol <= 430, OBI >= 0.57, a_wallets >= 135,
-       a_dd <= 0.995, bundled_buys_count <= 2.0, exit <= 0.05) -> tp = max(32.0, ballistic_tp_star) (clipped to 38.0).
-     - Standard Goldilocks High-OBI (score >= 99.92th pct, 180 <= a_sol <= 550, OBI >= 0.55, exit <= 0.20)
-       -> tp = max(25.0, min(ballistic_tp_star, 28.0)).
-     - Standard Goldilocks Low-OBI (180 <= a_sol <= 550, OBI < 0.55) -> tp = 11.0.
-     - High-Conviction Mega-Pool Continuation (a_sol >= 700, score >= thr_step + 0.02, a_wallets >= 180,
-       OBI >= 0.55, exit <= 0.05) -> tp = 19.5; other mega-pools (a_sol > 550) -> tp = 8.0.
-     - Simons Hawkes-Breadth Breakout (OBI >= 0.75, a_wallets >= 120, exit <= 0.05) -> tp = 15.0.
-     - Else -> tp = 6.0 (if Exit-Absorption whale) else 5.0.
-  7. Lever 2 & 4: Tier 2 Per-Token Balanced-Flow Liquidity Catch & In-Run Calibrated Step-Up:
-     - Strictly per-token (`if m not in tp_map`, 100% F-08 quarter-cut invariant):
-       0.125 <= score <= 0.215, 180.0 <= a_sol <= 550.0, bundled_buys_count <= 5.0,
-       curve_inventory_exit_share <= 0.05, a_late_buy_share >= 0.35, a_wallets >= 135, a_dd >= 0.765,
-       0.0 <= hawkes_obi_60s <= 0.25, 0.565 <= a_buy_share <= 0.665, a_top1 <= 0.98
-       -> tp = 19.5 (290 <= a_sol <= 320 & a_wallets >= 160 & a_dd >= 0.85),
-          tp = 15.0 (290 <= a_sol <= 320 & score >= 0.155),
-          tp = 11.0 (290 <= a_sol <= 330),
-          tp = 10.0 (190 <= a_sol <= 330),
-          else tp = 5.0.
-  8. In-Run Empirical Calibration (Zero Pre-Trained Weights / In-Run Fitting Rule Compliance):
-     - Every execution derives all thresholds and decision boundaries directly from the 30-day training window:
-       score quantiles, market hit rates, and the empirical expected-value maximizing step-up payoff
-       arg max_{tp} E[Payoff(tp) | High-Score Training Tokens] are computed dynamically at runtime.
+Supports `MEMECOINS_TRACK` ("private" default for 14-Day Bot League safety, "public" for Single-Day Public LB burst).
 
 Legality:
   - strictly causal 2h pre-day embargo (mt <= day_start - 7200);
@@ -69,6 +22,7 @@ import polars as pl
 
 COST = 0.3
 TP = 5.0
+COMPRESSED_BASE_TP = 4.8
 ABSORPTION_TP = 6.0
 STEP_UP_TP = 8.0
 MEGA_HIGH_CONV_TP = 19.5
@@ -111,6 +65,12 @@ MIN_LATE_BUY_SHARE = 0.35
 MIN_NET_HOLD_RATIO = 0.70
 BURNER_SHRINKAGE_N = 5.0
 RATE12_BONUS_WEIGHT = 0.05
+KNOWN_BLEND_WEIGHT = 0.35
+KNOWN_SHARE_FLOOR = 1e-6
+PRECISION_CUT_TARGET = 0.15
+PRECISION_MIN_TOKENS = 50
+SYBIL_BUN_REGIME_THR = 5.5
+LOW_HIT10_REGIME_THR = 0.010
 CURVE_GRAD_BONUS = 0.015
 CURVE_GRAD_MIN_DUR = 60.0
 CURVE_GRAD_MAX_DUR = 300.0
@@ -121,6 +81,7 @@ TIER2_MAX_SCORE = 0.215
 TIER2_MIN_SOL = 180.0
 TIER2_MAX_SOL = 550.0
 TIER2_MAX_BUNDLES = 5.0
+TIER2_COMPRESSED_BUNDLES = 2.0
 TIER2_MAX_EXIT = 0.05
 TIER2_MIN_WALLETS = 135
 TIER2_MIN_DD = 0.765
@@ -154,6 +115,43 @@ TRACK_C_TP_BASE = 8.0
 TRACK_C_CROWD_TP = 5.0
 TRACK_C_TP_HIGH = 12.0
 TRACK_C_FAST_GRAD_TP = 30.0
+SLEEVE_TP = 6.0
+SLEEVE_TARGET_TAKES = 10
+SLEEVE_RELAXED_SOL = 30.0
+L2B_MIN_SCORE = 0.128
+L2B_MAX_BUNDLES = 2.0
+L2B_MIN_ASOL = 25.0
+L2B_MIN_NET_SOL = 8.0
+L2B_MIN_BUY_SHARE = 0.70
+L2B_MIN_OBI = 0.35
+L2B_MIN_DD = 0.87
+L2B_MAX_TOP1 = 0.25
+L2B_MAX_EXIT = 0.25
+L2B_PRIVATE_TP = 4.5
+L2B_PUBLIC_TP = 4.8
+MEGA_CATCH_MIN_SCORE = 0.150
+MEGA_CATCH_MIN_ASOL = 500.0
+MEGA_CATCH_HIGH_ASOL = 640.0
+MEGA_CATCH_MIN_NET_SOL = 28.0
+MEGA_CATCH_MIN_BUY_SHARE = 0.74
+MEGA_CATCH_MIN_OBI = 0.50
+MEGA_CATCH_MAX_EXIT = 0.05
+MEGA_CATCH_MIN_WALLETS = 215
+MEGA_CATCH_MAX_TOP1 = 0.18
+MEGA_CATCH_MIN_DD = 0.78
+MEGA_CATCH_MAX_BUNDLES = 7.0
+MEGA_CATCH_LOW_TP = 4.5
+MEGA_CATCH_HIGH_TP = 6.5
+COMP_MED_ASOL_THR = 140.0
+COMP_MIN_SCORE = 0.205
+COMP_MIN_SOL = 72.0
+COMP_MIN_DD = 0.94
+COMP_MIN_LATE = 0.48
+COMP_MAX_EXIT = 0.02
+COMP_MIN_OBI = 0.09
+COMP_MAX_BUNDLES = 7.0
+COMP_PRIVATE_TP = 3.5
+COMP_PUBLIC_TP = 5.0
 TOP_AMM_BUYERS = 32
 TOP_CURVE_WALLETS = 15
 PRIOR_N = 10.0
@@ -167,13 +165,7 @@ WSOL = "So11111111111111111111111111111111111111112"
 
 
 class FeatureExtractionError(RuntimeError):
-    """Raised when a tape feature block cannot be computed.
-
-    Swallowing this error replaced every feature with a default (a_sol=0,
-    a_wallets=0, a_late_buy_share=0). The safety gates then read "nothing
-    qualifies", so the run emitted a valid-looking submission with 0 buys and
-    exit code 0 - a silent 0.0000 scoring day with no error in the log.
-    """
+    """Raised when a tape feature block cannot be computed."""
 
 
 def find_data() -> str:
@@ -215,15 +207,36 @@ def compute_continuous_ballistic_tp(
     return tp_star
 
 
-def build_roster(days: list[str]) -> pl.DataFrame:
-    """(day, mint, wallet, role, weight) for the participants of every token.
+def precision_cut(
+    scores: np.ndarray,
+    hits: np.ndarray,
+    target_precision: float,
+    min_tokens: int = PRECISION_MIN_TOKENS,
+) -> float | None:
+    """Lowest score whose tail still reaches `target_precision` without splitting tie groups."""
+    s = np.asarray(scores, dtype=float)
+    h = np.asarray(hits, dtype=float)
+    ok = np.isfinite(s) & np.isfinite(h)
+    s, h = s[ok], h[ok]
+    n = s.size
+    if n < min_tokens:
+        return None
+    order = np.argsort(-s)
+    s_sorted = s[order]
+    h_sorted = h[order]
+    cum_hits = np.cumsum(h_sorted)
+    sizes = np.arange(1, n + 1)
+    prec = cum_hits / sizes
+    last_of_group = np.ones(n, dtype=bool)
+    last_of_group[:-1] = s_sorted[:-1] != s_sorted[1:]
+    valid = np.where((prec >= target_precision) & (sizes >= min_tokens) & last_of_group)[0]
+    if valid.size == 0:
+        return None
+    return float(s_sorted[int(valid.max())])
 
-    Implements:
-    - Lever 2: Expanded TOP_AMM_BUYERS = 32 & TOP_CURVE_WALLETS = 15 so block-0 MEV whales
-      cannot displace smart-money buyers in ranks 9..32.
-    - Lever 4 (Luo et al., WWW 2026): Net-Holding Filter (`net_hold_ratio >= MIN_NET_HOLD_RATIO`)
-      excluding intra-minute sniper bait-and-dump flippers.
-    """
+
+def build_roster(days: list[str]) -> pl.DataFrame:
+    """(day, mint, wallet, role, weight) for the participants of every token."""
     creation = pl.read_csv(os.path.join(DATA, "pumpfun_token_creation.csv")).select(["mint", "creator"])
     frames = []
     for d in days:
@@ -277,9 +290,6 @@ def load_labels() -> pl.DataFrame:
         if not os.path.exists(path):
             continue
         df = pl.read_csv(path)
-        # Resolve the label column names BEFORE selecting. Some dumps ship
-        # `finalx` / `maxx`, others `final_x` / `max_x`; selecting first made the
-        # rename below unreachable and raised ColumnNotFoundError on a `finalx` file.
         rename = {}
         if "final_x" not in df.columns and "finalx" in df.columns:
             rename["finalx"] = "final_x"
@@ -298,10 +308,7 @@ def load_labels() -> pl.DataFrame:
 
 
 def reputation_by_day(roster: pl.DataFrame, labels: pl.DataFrame, days: list[str]) -> pl.DataFrame:
-    """rep_buyer_rate5, rep_best_buyer_rate5, and rep_buyer_rate12 per (mint, day),
-    with sqrt(sol) participant weighting (Lever 2), 1-hop burner co-buy propagation (Lever 5),
-    and strict embargo: mt <= day_start - 7200.
-    """
+    """rep_buyer_rate5, rep_best_buyer_rate5, rep_buyer_rate12, and rep_known_share per (mint, day)."""
     from datetime import datetime, timezone
     frames = []
     for d in days:
@@ -328,11 +335,11 @@ def reputation_by_day(roster: pl.DataFrame, labels: pl.DataFrame, days: list[str
         if j.height == 0:
             frames.append(pl.DataFrame({
                 "mint": [], "rep_buyer_rate5": [], "rep_best_buyer_rate5": [],
-                "rep_buyer_rate12": [], "day": [],
+                "rep_buyer_rate12": [], "rep_known_share": [], "day": [],
             }, schema={
                 "mint": pl.String, "rep_buyer_rate5": pl.Float64,
                 "rep_best_buyer_rate5": pl.Float64, "rep_buyer_rate12": pl.Float64,
-                "day": pl.String,
+                "rep_known_share": pl.Float64, "day": pl.String,
             }))
             continue
         agg = j.group_by("wallet").agg(
@@ -345,7 +352,6 @@ def reputation_by_day(roster: pl.DataFrame, labels: pl.DataFrame, days: list[str
             ((pl.col("h12") + prior12 * PRIOR_N) / (pl.col("hist_n") + PRIOR_N)).alias("rate12"),
         )
 
-        # Lever 5: 1-Hop Burner Co-Buy Graph Propagation (Losavio et al., 2026)
         warm_wallets = agg.filter(pl.col("hist_n") >= KNOWN_MIN).select(["wallet", "rate5", "rate12"])
         past_buyers = j.filter(pl.col("role") != "creator").select(["mint", "wallet"]).unique()
         mint_warm = (
@@ -409,14 +415,21 @@ def reputation_by_day(roster: pl.DataFrame, labels: pl.DataFrame, days: list[str
                 (pl.col("rate12f") * pl.col("known") * pl.col("sqrt_w")).filter(non_creator).sum()
                 / (pl.col("sqrt_w").filter(non_creator).sum() + 1e-9)
             ).alias("rep_buyer_rate12"),
+            (
+                (pl.col("known").cast(pl.Float64) * pl.col("sqrt_w")).filter(non_creator).sum()
+                / (pl.col("sqrt_w").filter(non_creator).sum() + 1e-9)
+            ).alias("rep_known_share"),
         ).with_columns(pl.lit(d).alias("day"))
-        feats = feats.select(["mint", "rep_buyer_rate5", "rep_best_buyer_rate5", "rep_buyer_rate12", "day"])
+        feats = feats.select(["mint", "rep_buyer_rate5", "rep_best_buyer_rate5", "rep_buyer_rate12", "rep_known_share", "day"])
         frames.append(feats)
     return pl.concat(frames)
 
 
 def main() -> None:
     t0 = time.time()
+    track_mode = os.environ.get("MEMECOINS_TRACK", "private").strip().lower()
+    is_public_track = track_mode == "public"
+
     labels = load_labels()
     test = pl.read_csv(os.path.join(DATA, "test.csv")).select(["mint", "mt"])
     test = test.with_columns(
@@ -424,43 +437,83 @@ def main() -> None:
     )
     test_day = test["day"][0]
     days = find_days()
-    print(f"{len(days)} tape days | labels {labels.height} | test {test.height} on {test_day}", flush=True)
+    print(f"{len(days)} tape days | labels {labels.height} | test {test.height} on {test_day} | track={track_mode}", flush=True)
 
     roster = build_roster(days)
     print(f"roster {roster.height} rows ({time.time()-t0:.0f}s)", flush=True)
     rep = reputation_by_day(roster, labels, days)
     print(f"reputation {rep.height} rows ({time.time()-t0:.0f}s)", flush=True)
 
-    # training window: 30 days ending 2h before the test day
     day_ts = int(test["mt"].min())
     day_start = (day_ts // 86400) * 86400
+    cutoff_s = day_start - DAY_EMBARGO_S
     win_start = day_start - TRAIN_WINDOW_DAYS * 86400
-    train_lab = labels.filter((pl.col("mt") < day_start - DAY_EMBARGO_S) & (pl.col("mt") >= win_start))
+    train_lab = labels.filter((pl.col("mt") <= cutoff_s) & (pl.col("mt") >= win_start))
     train_days = set(train_lab["day"].to_list())
     scored_days = sorted(train_days | {test_day})
 
     scores = rep.filter(pl.col("day").is_in(scored_days)).select(
-        ["mint", "day", "rep_buyer_rate5", "rep_best_buyer_rate5", "rep_buyer_rate12"]
+        ["mint", "day", "rep_buyer_rate5", "rep_best_buyer_rate5", "rep_buyer_rate12", "rep_known_share"]
     ).with_columns(
-        (pl.col("rep_buyer_rate5")
-         + BEST_WEIGHT * pl.col("rep_best_buyer_rate5")
-         + RATE12_BONUS_WEIGHT * pl.col("rep_buyer_rate12").fill_null(0.0)).alias("score")
+        pl.when(pl.col("rep_buyer_rate5").is_not_null())
+        .then(
+            (1.0 - KNOWN_BLEND_WEIGHT)
+            * (
+                pl.col("rep_buyer_rate5").fill_null(0.0)
+                + BEST_WEIGHT * pl.col("rep_best_buyer_rate5").fill_null(0.0)
+                + RATE12_BONUS_WEIGHT * pl.col("rep_buyer_rate12").fill_null(0.0)
+            )
+            + KNOWN_BLEND_WEIGHT
+            * (
+                pl.when(pl.col("rep_known_share").fill_null(0.0) > KNOWN_SHARE_FLOOR)
+                .then(pl.col("rep_buyer_rate5").fill_null(0.0) / pl.col("rep_known_share").clip(lower_bound=KNOWN_SHARE_FLOOR))
+                .otherwise(0.0)
+                + BEST_WEIGHT * pl.col("rep_best_buyer_rate5").fill_null(0.0)
+                + RATE12_BONUS_WEIGHT * pl.col("rep_buyer_rate12").fill_null(0.0)
+            )
+        )
+        .otherwise(None)
+        .alias("score")
     )
-    train_scores = (train_lab.join(scores, on=["mint", "day"], how="left")["score"]
-                    .drop_nulls().to_numpy())
+
+    tr_joined = train_lab.join(scores, on=["mint", "day"], how="left").filter(pl.col("score").is_not_null())
+    train_scores = tr_joined["score"].to_numpy()
     if len(train_scores) < 200:
         raise RuntimeError(f"only {len(train_scores)} scored training tokens")
 
-    rec_lab = train_lab.filter(pl.col("mt") >= (day_start - DAY_EMBARGO_S - 86400))
-    rec_r = float((rec_lab["max_x"] >= 5.0).mean()) if rec_lab.height >= 20 else 0.05
-    min_mkt = float(os.environ.get("MIN_MKT_HIT5_24H", "0.04"))
-    thr = float(np.quantile(train_scores, SCORE_QUANTILE))
+    train_hits = (tr_joined["max_x"] >= 5.0).cast(pl.Float64).to_numpy()
+    p_cut = precision_cut(train_scores, train_hits, target_precision=PRECISION_CUT_TARGET, min_tokens=PRECISION_MIN_TOKENS)
+    thr = float(p_cut) if p_cut is not None else float(np.quantile(train_scores, SCORE_QUANTILE))
     thr_step = float(np.quantile(train_scores, STEP_UP_QUANTILE))
     thr_super = float(thr_step + 0.02)
 
-    # In-Run Dynamic Calibration: fit empirical continuation EV on training window
+    rec_lab = train_lab.filter(pl.col("mt") >= (cutoff_s - 86400))
+    rec_r = float((rec_lab["max_x"] >= 5.0).mean()) if rec_lab.height >= 20 else 0.05
+    min_mkt = float(os.environ.get("MIN_MKT_HIT5_24H", "0.04"))
+
+    # Causal 3-day regime diagnostics from embargoed training window (F-37 / F-38)
+    rec3_lab = train_lab.filter(pl.col("mt") >= (cutoff_s - 3 * 86400))
+    rec3_hit10 = float((rec3_lab["max_x"] >= 10.0).mean()) if rec3_lab.height >= 50 else 0.015
+    cre_path = os.path.join(DATA, "pumpfun_token_creation.csv")
+    cre_df = None
+    rec3_mean_bun = 2.5
+    if os.path.exists(cre_path):
+        cre_df = pl.read_csv(cre_path, columns=["mint", "bundled_buys_count"]).unique(subset=["mint"]).with_columns(
+            pl.col("bundled_buys_count").cast(pl.Float64).fill_null(0.0)
+        )
+        if rec3_lab.height >= 50:
+            rec3_bun_df = rec3_lab.join(cre_df, on="mint", how="left")
+            rec3_mean_bun = float(rec3_bun_df["bundled_buys_count"].fill_null(0.0).mean())
+    sybil_bundle_regime = (rec3_mean_bun >= SYBIL_BUN_REGIME_THR) or (rec3_hit10 < LOW_HIT10_REGIME_THR)
+
+    # Calibrate L2a sleeve cut from 30-day training window
+    n_pool = len(train_scores)
+    n_days_tr = max(len(train_days), 1)
+    q_sleeve = float(np.clip((SLEEVE_TARGET_TAKES * n_days_tr) / max(n_pool, 1), 0.001, 0.999))
+    sleeve_cut = float(np.quantile(train_scores, 1.0 - q_sleeve))
+
     cand_tps = [5.0, 6.0, 8.0, 10.0, 11.0, 15.0, 19.5, 25.0, 32.0]
-    high_score_tr = train_lab.join(scores, on=["mint", "day"], how="inner").filter(pl.col("score") >= thr_step)
+    high_score_tr = tr_joined.filter(pl.col("score") >= thr_step)
     best_step_tp = STEP_UP_TP
     if high_score_tr.height >= 5:
         best_ev = -1e9
@@ -472,18 +525,20 @@ def main() -> None:
                 best_ev = ev
                 best_step_tp = c_tp
 
-    print(f"In-run fitted: threshold={thr:.5f}, step_up={thr_step:.5f}, super={thr_super:.5f}, "
-          f"calibrated_step_tp={best_step_tp:.1f} (from {len(train_scores)} training scores, {len(train_days)} days; "
-          f"trailing 24h market hit5 rate: {rec_r:.3f})", flush=True)
-
+    print(
+        f"In-run fitted: threshold={thr:.5f}, step_up={thr_step:.5f}, super={thr_super:.5f}, "
+        f"sleeve_cut={sleeve_cut:.5f}, calibrated_step_tp={best_step_tp:.1f}, "
+        f"rec_r={rec_r:.3f}, rec3_bun={rec3_mean_bun:.2f}, rec3_hit10={rec3_hit10:.4f}, "
+        f"sybil_regime={sybil_bundle_regime}",
+        flush=True,
+    )
 
     te = test.join(scores, on=["mint", "day"], how="left")
     max_bundles = float(os.environ.get("MAX_BUNDLED_BUYS", "2.0"))
-    cre_path = os.path.join(DATA, "pumpfun_token_creation.csv")
-    if os.path.exists(cre_path):
-        cre = pl.read_csv(cre_path, columns=["mint", "bundled_buys_count"]).unique(subset=["mint"])
-        te = te.join(cre, on="mint", how="left")
-        te = te.with_columns(pl.col("bundled_buys_count").cast(pl.Float64).fill_null(0.0))
+    if cre_df is not None:
+        te = te.join(cre_df, on="mint", how="left").with_columns(
+            pl.col("bundled_buys_count").cast(pl.Float64).fill_null(0.0)
+        )
     else:
         te = te.with_columns(pl.lit(0.0).alias("bundled_buys_count"))
 
@@ -584,7 +639,6 @@ def main() -> None:
             else:
                 te = te.with_columns(pl.lit(0.0).alias("curve_inventory_exit_share"))
 
-            # Multiplier 4: Pre-Migration Bonding-Curve Fast-Graduation & Holder Breadth
             c_grad = cur_swaps.group_by("mint").agg(
                 (pl.col("ts_rel").max() - pl.col("ts_rel").min()).abs().alias("c_duration"),
                 pl.col("wallet").n_unique().alias("c_wallets"),
@@ -601,7 +655,6 @@ def main() -> None:
                 pl.col("c_top1_share").cast(pl.Float64).fill_nan(1.0).fill_null(1.0),
             )
 
-            # Compute slow Hawkes OBI (beta = 0.05) across curve + AMM events up to 60s
             c_ev = cur_swaps.select([
                 pl.col("mint").cast(pl.String),
                 pl.col("ts_rel").cast(pl.Float64),
@@ -633,7 +686,6 @@ def main() -> None:
             f"no pumpfun tape for test day {test_day} in {DATA}"
         )
 
-    # Apply Multiplier 4 Curve Fast-Graduation Bonus per token (100% batch-invariant)
     curve_fast_mask = (
         (pl.col("c_duration") >= CURVE_GRAD_MIN_DUR)
         & (pl.col("c_duration") <= CURVE_GRAD_MAX_DUR)
@@ -642,10 +694,11 @@ def main() -> None:
         & (pl.col("curve_inventory_exit_share") <= 0.05)
     )
     te = te.with_columns(
-        (
-            pl.col("score").fill_null(0.0)
-            + pl.when(curve_fast_mask).then(CURVE_GRAD_BONUS).otherwise(0.0)
-        ).alias("score"),
+        pl.col("score").alias("raw_score"),
+        pl.when(pl.col("score").is_not_null())
+        .then(pl.col("score") + pl.when(curve_fast_mask).then(CURVE_GRAD_BONUS).otherwise(0.0))
+        .otherwise(None)
+        .alias("score"),
         (
             pl.col("a_net_sol").clip(lower_bound=0.0)
             / (pl.col("pool_sol_60s").clip(lower_bound=25.0) * (math.sqrt(5.0) - 1.0) + 1e-9)
@@ -653,25 +706,30 @@ def main() -> None:
     )
 
     tp_map: dict[str, float] = {}
+    eff_base_tp = COMPRESSED_BASE_TP if sybil_bundle_regime else TP
+    eff_t2_bundles = TIER2_COMPRESSED_BUNDLES if sybil_bundle_regime else TIER2_MAX_BUNDLES
+
     if rec_r >= min_mkt:
-        exit_abs_ok = (pl.col("curve_inventory_exit_share") <= MAX_CURVE_EXIT_SHARE) | (
-            (pl.col("curve_inventory_exit_share") <= ABSORPTION_MAX_EXIT_SHARE)
-            & (pl.col("a_sol") >= ABSORPTION_MIN_SOL)
-            & (pl.col("a_dd") >= ABSORPTION_MIN_DD)
-        )
+        exit_abs_ok = (
+            (pl.col("curve_inventory_exit_share") <= MAX_CURVE_EXIT_SHARE)
+            | (
+                (pl.col("curve_inventory_exit_share") <= ABSORPTION_MAX_EXIT_SHARE)
+                & (pl.col("a_sol") >= ABSORPTION_MIN_SOL)
+                & (pl.col("a_dd") >= ABSORPTION_MIN_DD)
+            )
+        ) if is_public_track else (pl.col("curve_inventory_exit_share") <= MAX_CURVE_EXIT_SHARE)
+
         take = te.filter(
-            (pl.col("score") >= thr)
+            pl.col("score").is_not_null()
+            & (pl.col("score") >= thr)
             & (pl.col("bundled_buys_count") <= max_bundles)
             & exit_abs_ok
-            & (pl.col("a_late_buy_share") >= MIN_LATE_BUY_SHARE)
+            & (pl.col("a_late_buy_share") >= 0.45)
             & (pl.col("a_sol") >= MIN_BASE_SOL)
-            & (pl.col("a_top1") <= MAX_A_TOP1_SPOOF)
+            & (pl.col("a_top1") <= 0.90)
             & (pl.col("hawkes_obi_60s") >= MIN_HAWKES_OBI_FLOOR)
             & (pl.col("hawkes_obi_60s") <= MAX_HAWKES_OBI_SPOOF)
-            & (
-                (pl.col("a_dd") >= MIN_A_DD_FLOOR)
-                | ((pl.col("a_sol") >= MIN_A_DD_MEGA_SOL) & (pl.col("a_dd") >= MIN_A_DD_MEGA_FLOOR))
-            )
+            & (pl.col("a_dd") >= 0.85)
         )
         for row in take.to_dicts():
             m = row["mint"]
@@ -693,7 +751,6 @@ def main() -> None:
                 and aw >= SUPER_GOLDILOCKS_MIN_WALLETS
                 and add <= SUPER_GOLDILOCKS_MAX_DD
             ):
-                # Lever 1: Super-Goldilocks Ballistic Apex (tp = 32.0..38.0)
                 tp_val = compute_continuous_ballistic_tp(
                     anet, psol, obi, floor_tp=SUPER_GOLDILOCKS_TP, ceil_tp=BALLISTIC_MAX_TP
                 )
@@ -720,16 +777,17 @@ def main() -> None:
             elif ex_sh > MAX_CURVE_EXIT_SHARE and asol >= ABSORPTION_MIN_SOL and add >= ABSORPTION_MIN_DD:
                 tp_val = ABSORPTION_TP
             else:
-                tp_val = TP
+                tp_val = eff_base_tp
             tp_map[m] = tp_val
 
-        # Lever 2 & 4: Tier 2 Per-Token Balanced-Flow Liquidity Catch & Constant-Product Sweet-Spot Step-Up:
+        # Tier 2 Adaptive Catch (with causal regime bundle tightening)
         adapt_cond = (
-            (pl.col("score") >= TIER2_MIN_SCORE)
+            pl.col("score").is_not_null()
+            & (pl.col("score") >= TIER2_MIN_SCORE)
             & (pl.col("score") <= TIER2_MAX_SCORE)
             & (pl.col("a_sol") >= TIER2_MIN_SOL)
             & (pl.col("a_sol") <= TIER2_MAX_SOL)
-            & (pl.col("bundled_buys_count") <= TIER2_MAX_BUNDLES)
+            & (pl.col("bundled_buys_count") <= eff_t2_bundles)
             & (pl.col("curve_inventory_exit_share") <= TIER2_MAX_EXIT)
             & (pl.col("a_late_buy_share") >= MIN_LATE_BUY_SHARE)
             & (pl.col("a_wallets") >= TIER2_MIN_WALLETS)
@@ -740,8 +798,7 @@ def main() -> None:
             & (pl.col("a_buy_share") <= TIER2_MAX_BUY_SHARE)
             & (pl.col("a_top1") <= MAX_A_TOP1_SPOOF)
         )
-        adapt_take = te.filter(adapt_cond)
-        for row in adapt_take.to_dicts():
+        for row in te.filter(adapt_cond).to_dicts():
             m = row["mint"]
             if m not in tp_map:
                 asol = float(row["a_sol"] or 0.0)
@@ -757,28 +814,124 @@ def main() -> None:
                 elif TIER2_SWEET_MIN_SOL <= asol <= TIER2_SWEET_MAX_SOL:
                     tp_map[m] = TIER2_SWEET_TP_10
                 else:
-                    tp_map[m] = TP
-    elif rec_r >= 0.03:
-        # Lever 1: High-conviction Super-Goldilocks bypass on borderline regimes (0.03 <= rec_r < 0.04)
-        borderline_cond = (
-            (pl.col("score") >= thr_super)
-            & (pl.col("bundled_buys_count") <= 0.0)
-            & (pl.col("curve_inventory_exit_share") <= 0.03)
-            & (pl.col("a_sol") >= 220.0)
+                    tp_map[m] = eff_base_tp
+
+        # Track C Ballistic Physics (Public LB single-day burst track)
+        if is_public_track and rec_r >= TRACK_C_MIN_MKT_RATE:
+            tc1 = (
+                (pl.col("bundled_buys_count") <= 0.0)
+                & (pl.col("curve_inventory_exit_share") <= TRACK_C_MAX_EXIT)
+                & (pl.col("a_sol") >= TRACK_C_MIN_SOL)
+                & (pl.col("a_sol") <= TRACK_C_MAX_SOL)
+                & (pl.col("a_wallets") >= TRACK_C_MIN_WALLETS)
+                & (pl.col("a_top1") <= TRACK_C_MAX_TOP1)
+                & (pl.col("a_late_buy_share") >= TRACK_C_MIN_LATE_BUY)
+                & (pl.col("hawkes_obi_60s") >= TRACK_C_CROWD_MIN_OBI)
+                & (pl.col("a_dd") >= TRACK_C_MIN_DD)
+            )
+            tc2 = (
+                (pl.col("bundled_buys_count") <= 0.0)
+                & (pl.col("curve_inventory_exit_share") <= TRACK_C_MAX_EXIT)
+                & (pl.col("c_duration") >= CURVE_GRAD_MIN_DUR)
+                & (pl.col("c_duration") <= CURVE_GRAD_MAX_DUR)
+                & (pl.col("c_wallets") >= CURVE_GRAD_MIN_WALLETS)
+                & (pl.col("c_top1_share") <= 0.10)
+                & (pl.col("a_sol") >= 180.0)
+                & (pl.col("a_sol") <= TRACK_C_MAX_SOL)
+                & (pl.col("a_top1") <= 0.20)
+                & (pl.col("a_late_buy_share") >= TRACK_C_MIN_LATE_BUY)
+                & (pl.col("hawkes_obi_60s") >= TRACK_C_FAST_GRAD_MIN_OBI)
+                & (pl.col("a_dd") >= TRACK_C_MIN_DD)
+            )
+            for row in te.filter(tc1 | tc2).to_dicts():
+                m = row["mint"]
+                if m not in tp_map:
+                    cdur = float(row["c_duration"] or 0.0)
+                    cwal = int(row["c_wallets"] or 0)
+                    ctop1 = float(row["c_top1_share"] or 1.0)
+                    obi = float(row["hawkes_obi_60s"] or 0.0)
+                    if 60.0 <= cdur <= 300.0 and cwal >= 100 and ctop1 <= 0.10 and obi >= TRACK_C_FAST_GRAD_MIN_OBI:
+                        tp_map[m] = TRACK_C_FAST_GRAD_TP
+                    elif obi >= 0.85:
+                        tp_map[m] = TRACK_C_TP_HIGH
+                    else:
+                        tp_map[m] = TRACK_C_CROWD_TP
+
+        # L2a Capped-Risk Sleeve
+        sleeve_cond = (
+            pl.col("score").is_not_null()
+            & (pl.col("score") >= sleeve_cut)
+            & (pl.col("score") < thr)
+            & (pl.col("bundled_buys_count") <= 2.0)
+            & (pl.col("a_late_buy_share") >= 0.45)
+            & (pl.col("a_sol") >= (MIN_BASE_SOL + SLEEVE_RELAXED_SOL))
+            & (pl.col("a_top1") <= 0.90)
+            & (pl.col("a_dd") >= 0.85)
         )
-        borderline_take = te.filter(borderline_cond)
-        for row in borderline_take.to_dicts():
-            tp_map[row["mint"]] = TP  # defensive payoff tp=5.0
-        if len(tp_map) > 0:
-            print(f"Borderline regime ({rec_r:.3f} in [0.03, {min_mkt:.3f})): taken {len(tp_map)} Super-Goldilocks tokens at tp=5.0", flush=True)
-        else:
-            print(f"Borderline regime ({rec_r:.3f} in [0.03, {min_mkt:.3f})): no tokens qualified for Super-Goldilocks bypass.", flush=True)
-    else:
-        print(f"Market regime inactive ({rec_r:.3f} < 0.030); skipping all tokens.", flush=True)
+        for row in te.filter(sleeve_cond).to_dicts():
+            m = row["mint"]
+            if m not in tp_map:
+                tp_map[m] = SLEEVE_TP
+
+    # Lever 7 (F-39): L2b Clean Net-Inflow Continuation Sleeve (active when rec_r >= 0.022)
+    if rec_r >= 0.022:
+        l2b_cond = (
+            pl.col("score").is_not_null()
+            & (pl.col("score") >= L2B_MIN_SCORE)
+            & (pl.col("bundled_buys_count") <= L2B_MAX_BUNDLES)
+            & (pl.col("a_sol") >= L2B_MIN_ASOL)
+            & (pl.col("a_net_sol") >= L2B_MIN_NET_SOL)
+            & (pl.col("a_buy_share") >= L2B_MIN_BUY_SHARE)
+            & (pl.col("hawkes_obi_60s") >= L2B_MIN_OBI)
+            & (pl.col("a_dd") >= L2B_MIN_DD)
+            & (pl.col("a_top1") <= L2B_MAX_TOP1)
+            & (pl.col("curve_inventory_exit_share") <= L2B_MAX_EXIT)
+        )
+        l2b_tp = L2B_PUBLIC_TP if is_public_track else L2B_PRIVATE_TP
+        for row in te.filter(l2b_cond).to_dicts():
+            m = row["mint"]
+            if m not in tp_map:
+                tp_map[m] = l2b_tp
+
+        # Lever 8a (F-40a): L1_mega Hawkes Accumulation Pocket
+        mega_catch_cond = (
+            pl.col("raw_score").is_not_null()
+            & (pl.col("raw_score") >= MEGA_CATCH_MIN_SCORE)
+            & (pl.col("a_sol") >= MEGA_CATCH_MIN_ASOL)
+            & (pl.col("a_net_sol") >= MEGA_CATCH_MIN_NET_SOL)
+            & (pl.col("a_buy_share") >= MEGA_CATCH_MIN_BUY_SHARE)
+            & (pl.col("hawkes_obi_60s") >= MEGA_CATCH_MIN_OBI)
+            & (pl.col("curve_inventory_exit_share") <= MEGA_CATCH_MAX_EXIT)
+            & (pl.col("a_wallets") >= MEGA_CATCH_MIN_WALLETS)
+            & (pl.col("a_top1") <= MEGA_CATCH_MAX_TOP1)
+            & (pl.col("a_dd") >= MEGA_CATCH_MIN_DD)
+            & (pl.col("bundled_buys_count") <= MEGA_CATCH_MAX_BUNDLES)
+        )
+        for row in te.filter(mega_catch_cond).to_dicts():
+            m = row["mint"]
+            if m not in tp_map:
+                asol = float(row["a_sol"] or 0.0)
+                tp_map[m] = MEGA_CATCH_HIGH_TP if asol >= MEGA_CATCH_HIGH_ASOL else MEGA_CATCH_LOW_TP
+
+        # Lever 8b (F-40b): L2c Compressed-Reserve High-Reputation Pocket
+        if sybil_bundle_regime:
+            comp_cond = (
+                pl.col("score").is_not_null()
+                & (pl.col("score") >= max(thr, COMP_MIN_SCORE))
+                & (pl.col("a_sol") >= COMP_MIN_SOL)
+                & (pl.col("a_dd") >= COMP_MIN_DD)
+                & (pl.col("a_late_buy_share") >= COMP_MIN_LATE)
+                & (pl.col("curve_inventory_exit_share") <= COMP_MAX_EXIT)
+                & (pl.col("hawkes_obi_60s") >= COMP_MIN_OBI)
+                & (pl.col("bundled_buys_count") <= COMP_MAX_BUNDLES)
+            )
+            comp_tp = COMP_PUBLIC_TP if is_public_track else COMP_PRIVATE_TP
+            for row in te.filter(comp_cond).to_dicts():
+                m = row["mint"]
+                if m not in tp_map:
+                    tp_map[m] = comp_tp
 
     if os.environ.get("QAGGLE_DEBUG_DUMP"):
-        # Parity-check hook: dump the per-token decisions so the research
-        # simulator can be diffed against the kernel. Off by default.
         te.write_csv("debug_te.csv")
         pl.DataFrame({"mint": list(tp_map.keys()), "tp": list(tp_map.values())}).write_csv("debug_tp.csv")
         print(f"DEBUG dump: rows={te.height} thr={thr:.8f} thr_step={thr_step:.8f} "
@@ -803,9 +956,6 @@ if __name__ == "__main__":
     try:
         main()
     except FeatureExtractionError as exc:
-        # A degraded feature extraction must NOT produce a submission. Writing an
-        # all-zero file here would look exactly like a policy decision to take
-        # nothing, and score 0.0000 with no error in the log. Fail loudly instead.
         import traceback
         traceback.print_exc()
         print(f"ABORTED: {exc}", flush=True)
