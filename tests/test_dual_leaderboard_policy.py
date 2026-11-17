@@ -1,4 +1,4 @@
-"""Unit tests for dual_leaderboard_policy (Public LB Top-10 vs Private LB Top-10 v27)."""
+"""Unit tests for dual_leaderboard_policy (Public LB Top-10 vs Private LB Top-10 v28 Swarm Command)."""
 
 from __future__ import annotations
 
@@ -23,19 +23,36 @@ class TestDualLeaderboardPolicy(unittest.TestCase):
     def test_configs_are_distinct_and_targeted(self) -> None:
         pub = public_lb_top10_config()
         priv = private_lb_top10_config()
+        self.assertEqual(pub.track_name, "public_lb_top10_convexity_hunter_v28")
+        self.assertEqual(priv.track_name, "private_lb_top10_shakeup_proof_portfolio_v28")
         self.assertEqual(pub.objective, "public_lb_max_burst")
         self.assertEqual(priv.objective, "private_lb_14d_sum")
         self.assertTrue(pub.track_c_ballistic_enabled)
         self.assertTrue(pub.tier2_sweet_spot_enabled)
         self.assertTrue(pub.exit_absorption_enabled)
         self.assertFalse(priv.track_c_ballistic_enabled)
+        self.assertTrue(priv.exit_absorption_enabled)
         self.assertTrue(priv.sleeve_enabled)
         self.assertTrue(priv.adaptive_regime_enabled)
         self.assertTrue(priv.net_inflow_sleeve_enabled)
         self.assertTrue(priv.mega_pool_catch_enabled)
         self.assertTrue(priv.compressed_reserve_pocket_enabled)
+        self.assertTrue(priv.zero_bundle_fast_curve_enabled)
+        self.assertTrue(priv.decentralized_r12_step_enabled)
+        self.assertEqual(priv.sleeve_min_a_sol, 180.0)
+        self.assertEqual(priv.sleeve_min_r5, 0.080)
+        self.assertEqual(priv.sleeve_tp, 5.8)
+        self.assertEqual(priv.l2b_min_asol, 26.5)
+        self.assertEqual(priv.l2b_max_asol, 85.0)
+        self.assertEqual(priv.mega_catch_min_score, 0.135)
+        self.assertEqual(priv.mega_catch_min_r12, 0.021)
+        self.assertEqual(priv.mega_catch_min_net_sol, 45.0)
+        self.assertEqual(priv.mega_catch_min_obi, 0.525)
+        self.assertEqual(priv.mega_catch_max_top1, 0.171)
+        self.assertEqual(priv.comp_max_late_unless_r12, 0.552)
+        self.assertEqual(priv.comp_min_known_share, 0.790)
         self.assertGreaterEqual(priv.min_a_dd, 0.85)
-        self.assertLessEqual(priv.max_a_top1, 0.90)
+        self.assertLessEqual(priv.max_a_top1, 0.80)
 
     def test_scale_stable_blend_survives_burner_dilution(self) -> None:
         s_undiluted = compute_scale_stable_blend(
