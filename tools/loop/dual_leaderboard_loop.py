@@ -401,9 +401,14 @@ def _summarize_window(res: pd.DataFrame) -> dict:
 
 
 def run_loop_engineering(main_repo_root: Path | None = None) -> dict:
-    base_root = main_repo_root or ROOT
+    base_root = main_repo_root or (Path(os.environ["QAGGLE_DATA_ROOT"]).parent if os.environ.get("QAGGLE_DATA_ROOT") else ROOT)
     if not (base_root / "data" / "processed").exists():
-        base_root = ROOT.parent.parent
+        # Fallback to main repo root if running from a worktree
+        candidate = ROOT.parent / "memecoins-pump-or-dump"
+        if (candidate / "data" / "processed").exists():
+            base_root = candidate
+        else:
+            base_root = ROOT.parent.parent
 
     df = _load_production_frame(base_root)
     pub_cfg = dict(
