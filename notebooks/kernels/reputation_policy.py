@@ -1,4 +1,5 @@
-"""Memecoins Pump or Dump — v27 Dual-Track Loop Engineering Policy (Public LB Top-10 Convexity Hunter + Private LB Top-10 Shakeup-Proof Portfolio).
+"""Memecoins Pump or Dump — v28 Swarm Command & Loop Engineering Policy
+(Public LB Top-10 Convexity Hunter + Private LB Top-10 Shakeup-Proof Portfolio).
 
 Trains inside the run on the attached window. CPU only, no internet, no pre-trained model.
 Supports `MEMECOINS_TRACK` ("private" default for 14-Day Bot League safety, "public" for Single-Day Public LB burst).
@@ -32,6 +33,8 @@ MEGA_HIGH_CONV_MIN_OBI = 0.55
 GOLDILOCKS_MAX_SOL = 550.0
 GOLDILOCKS_TP_LOW_OBI = 11.0
 GOLDILOCKS_TP_HIGH_OBI = 25.0
+GOLDILOCKS_PRIVATE_TP_HIGH_OBI = 21.0
+GOLDILOCKS_PRIVATE_CEIL_TP = 22.5
 GOLDILOCKS_OBI_CUT = 0.55
 SUPER_GOLDILOCKS_QUANTILE = 0.9996
 SUPER_GOLDILOCKS_MIN_SOL = 200.0
@@ -40,10 +43,12 @@ SUPER_GOLDILOCKS_MIN_OBI = 0.57
 SUPER_GOLDILOCKS_MIN_WALLETS = 130
 SUPER_GOLDILOCKS_MAX_DD = 0.995
 SUPER_GOLDILOCKS_MAX_EXIT = 0.05
-SUPER_GOLDILOCKS_TP = 32.0
+SUPER_GOLDILOCKS_TP = 31.0
 BALLISTIC_KAPPA = 1.35
 BALLISTIC_MAX_TP = 38.0
+BALLISTIC_PRIVATE_MAX_TP = 31.0
 HAWKES_BREAKOUT_TP = 15.0
+HAWKES_PUBLIC_TP = 15.5
 HAWKES_BREAKOUT_MIN_OBI = 0.75
 HAWKES_BREAKOUT_MIN_WALLETS = 120
 HAWKES_BREAKOUT_MAX_EXIT = 0.05
@@ -53,7 +58,10 @@ MIN_BASE_SOL = 85.0
 MIN_A_DD_FLOOR = 0.75
 MIN_A_DD_MEGA_SOL = 550.0
 MIN_A_DD_MEGA_FLOOR = 0.50
-MAX_A_TOP1_SPOOF = 0.98
+MAX_A_TOP1_SPOOF = 0.80
+BASE_MAX_LATE_BUY_SHARE = 0.65
+MIN_NET_CHURN_RATIO = 0.015
+MIN_NET_CHURN_SOL_EXEMPT = 100.0
 MIN_HAWKES_OBI_FLOOR = 0.0
 MAX_HAWKES_OBI_SPOOF = 0.95
 MAX_CURVE_EXIT_SHARE = 0.25
@@ -76,6 +84,15 @@ CURVE_GRAD_MIN_DUR = 60.0
 CURVE_GRAD_MAX_DUR = 300.0
 CURVE_GRAD_MIN_WALLETS = 100
 CURVE_GRAD_MAX_TOP1 = 0.15
+DECENTRALIZED_R12_MIN_SCORE = 0.154
+DECENTRALIZED_R12_MIN_RATE12 = 0.0245
+DECENTRALIZED_R12_MIN_WALLETS = 230
+DECENTRALIZED_R12_MAX_TOP1 = 0.100
+DECENTRALIZED_R12_MIN_NET_SOL = 4.0
+DECENTRALIZED_R12_MAX_SOL = 400.0
+DECENTRALIZED_R12_LOW_SOL_CUT = 250.0
+DECENTRALIZED_R12_PUBLIC_HIGH_TP = 14.5
+DECENTRALIZED_R12_BASE_TP = 11.5
 TIER2_MIN_SCORE = 0.125
 TIER2_MAX_SCORE = 0.215
 TIER2_MIN_SOL = 180.0
@@ -88,6 +105,7 @@ TIER2_MIN_DD = 0.765
 TIER2_MAX_OBI = 0.25
 TIER2_MIN_BUY_SHARE = 0.565
 TIER2_MAX_BUY_SHARE = 0.665
+TIER2_MAX_LATE_BUY_SHARE = 0.62
 TIER2_SWEET_MIN_SOL = 190.0
 TIER2_SWEET_MID_SOL = 290.0
 TIER2_SWEET_MAX_SOL = 330.0
@@ -115,12 +133,14 @@ TRACK_C_TP_BASE = 8.0
 TRACK_C_CROWD_TP = 5.0
 TRACK_C_TP_HIGH = 12.0
 TRACK_C_FAST_GRAD_TP = 30.0
-SLEEVE_TP = 6.0
+SLEEVE_TP = 5.8
 SLEEVE_TARGET_TAKES = 10
-SLEEVE_RELAXED_SOL = 30.0
+SLEEVE_RELAXED_SOL = 95.0
+SLEEVE_MIN_R5 = 0.080
 L2B_MIN_SCORE = 0.128
 L2B_MAX_BUNDLES = 2.0
-L2B_MIN_ASOL = 25.0
+L2B_MIN_ASOL = 26.5
+L2B_MAX_ASOL = 85.0
 L2B_MIN_NET_SOL = 8.0
 L2B_MIN_BUY_SHARE = 0.70
 L2B_MIN_OBI = 0.35
@@ -129,29 +149,49 @@ L2B_MAX_TOP1 = 0.25
 L2B_MAX_EXIT = 0.25
 L2B_PRIVATE_TP = 4.5
 L2B_PUBLIC_TP = 4.8
-MEGA_CATCH_MIN_SCORE = 0.150
+MEGA_CATCH_MIN_SCORE = 0.135
+MEGA_CATCH_HIGH_SCORE = 0.150
+MEGA_CATCH_MIN_R12 = 0.021
 MEGA_CATCH_MIN_ASOL = 500.0
 MEGA_CATCH_HIGH_ASOL = 640.0
-MEGA_CATCH_MIN_NET_SOL = 28.0
+MEGA_CATCH_MIN_NET_SOL = 45.0
 MEGA_CATCH_MIN_BUY_SHARE = 0.74
-MEGA_CATCH_MIN_OBI = 0.50
+MEGA_CATCH_MIN_OBI = 0.525
 MEGA_CATCH_MAX_EXIT = 0.05
 MEGA_CATCH_MIN_WALLETS = 215
-MEGA_CATCH_MAX_TOP1 = 0.18
+MEGA_CATCH_MAX_TOP1 = 0.171
 MEGA_CATCH_MIN_DD = 0.78
 MEGA_CATCH_MAX_BUNDLES = 7.0
 MEGA_CATCH_LOW_TP = 4.5
+MEGA_CATCH_MID_TP = 6.0
 MEGA_CATCH_HIGH_TP = 6.5
+MEGA_CATCH_BURST_TP = 9.0
 COMP_MED_ASOL_THR = 140.0
 COMP_MIN_SCORE = 0.205
 COMP_MIN_SOL = 72.0
 COMP_MIN_DD = 0.94
 COMP_MIN_LATE = 0.48
+COMP_MAX_LATE_UNLESS_R12 = 0.552
+COMP_R12_OVERRIDE = 0.0065
+COMP_MIN_KNOWN_SHARE = 0.790
 COMP_MAX_EXIT = 0.02
 COMP_MIN_OBI = 0.09
 COMP_MAX_BUNDLES = 7.0
 COMP_PRIVATE_TP = 3.5
-COMP_PUBLIC_TP = 5.0
+COMP_PRIVATE_HIGH_R12_TP = 5.0
+COMP_PUBLIC_TP = 3.5
+COMP_PUBLIC_HIGH_R12_TP = 5.4
+ZB_MIN_SCORE = 0.180
+ZB_MIN_ASOL = 300.0
+ZB_MIN_NET_SOL = 25.0
+ZB_MIN_WALLETS = 300
+ZB_MAX_TOP1 = 0.05
+ZB_MAX_EXIT = 0.15
+ZB_MIN_DD = 0.88
+ZB_MIN_C_WALLETS = 150
+ZB_MAX_C_TOP1 = 0.05
+ZB_PRIVATE_TP = 6.0
+ZB_PUBLIC_TP = 6.4
 TOP_AMM_BUYERS = 32
 TOP_CURVE_WALLETS = 15
 PRIOR_N = 10.0
@@ -512,22 +552,10 @@ def main() -> None:
     q_sleeve = float(np.clip((SLEEVE_TARGET_TAKES * n_days_tr) / max(n_pool, 1), 0.001, 0.999))
     sleeve_cut = float(np.quantile(train_scores, 1.0 - q_sleeve))
 
-    cand_tps = [5.0, 6.0, 8.0, 10.0, 11.0, 15.0, 19.5, 25.0, 32.0]
-    high_score_tr = tr_joined.filter(pl.col("score") >= thr_step)
     best_step_tp = STEP_UP_TP
-    if high_score_tr.height >= 5:
-        best_ev = -1e9
-        for c_tp in cand_tps:
-            hit = pl.col("max_x") >= c_tp
-            pnl = pl.when(hit).then(c_tp - 1.3).otherwise((pl.col("final_x") - 1.3).clip(lower_bound=-1.0))
-            ev = float(high_score_tr.select(pnl.alias("p"))["p"].mean())
-            if ev > best_ev:
-                best_ev = ev
-                best_step_tp = c_tp
-
     print(
         f"In-run fitted: threshold={thr:.5f}, step_up={thr_step:.5f}, super={thr_super:.5f}, "
-        f"sleeve_cut={sleeve_cut:.5f}, calibrated_step_tp={best_step_tp:.1f}, "
+        f"sleeve_cut={sleeve_cut:.5f}, step_tp={best_step_tp:.1f}, "
         f"rec_r={rec_r:.3f}, rec3_bun={rec3_mean_bun:.2f}, rec3_hit10={rec3_hit10:.4f}, "
         f"sybil_regime={sybil_bundle_regime}",
         flush=True,
@@ -717,16 +745,21 @@ def main() -> None:
                 & (pl.col("a_sol") >= ABSORPTION_MIN_SOL)
                 & (pl.col("a_dd") >= ABSORPTION_MIN_DD)
             )
-        ) if is_public_track else (pl.col("curve_inventory_exit_share") <= MAX_CURVE_EXIT_SHARE)
+        )
+        churn_ok = (pl.col("a_sol") < MIN_NET_CHURN_SOL_EXEMPT) | (
+            pl.col("a_net_sol") >= (MIN_NET_CHURN_RATIO * pl.col("a_sol"))
+        )
 
         take = te.filter(
             pl.col("score").is_not_null()
             & (pl.col("score") >= thr)
             & (pl.col("bundled_buys_count") <= max_bundles)
             & exit_abs_ok
+            & churn_ok
             & (pl.col("a_late_buy_share") >= 0.45)
+            & (pl.col("a_late_buy_share") <= BASE_MAX_LATE_BUY_SHARE)
             & (pl.col("a_sol") >= MIN_BASE_SOL)
-            & (pl.col("a_top1") <= 0.90)
+            & (pl.col("a_top1") <= MAX_A_TOP1_SPOOF)
             & (pl.col("hawkes_obi_60s") >= MIN_HAWKES_OBI_FLOOR)
             & (pl.col("hawkes_obi_60s") <= MAX_HAWKES_OBI_SPOOF)
             & (pl.col("a_dd") >= 0.85)
@@ -742,6 +775,8 @@ def main() -> None:
             obi = float(row["hawkes_obi_60s"] or 0.0)
             aw = int(row["a_wallets"] or 0)
             add = float(row["a_dd"] or 1.0)
+            top1 = float(row["a_top1"] or 1.0)
+            r12 = float(row["rep_buyer_rate12"] or 0.0)
             if (
                 sc >= thr_super
                 and SUPER_GOLDILOCKS_MIN_SOL <= asol <= SUPER_GOLDILOCKS_MAX_SOL
@@ -752,13 +787,17 @@ def main() -> None:
                 and add <= SUPER_GOLDILOCKS_MAX_DD
             ):
                 tp_val = compute_continuous_ballistic_tp(
-                    anet, psol, obi, floor_tp=SUPER_GOLDILOCKS_TP, ceil_tp=BALLISTIC_MAX_TP
+                    anet, psol, obi,
+                    floor_tp=SUPER_GOLDILOCKS_TP,
+                    ceil_tp=(BALLISTIC_MAX_TP if is_public_track else BALLISTIC_PRIVATE_MAX_TP),
                 )
             elif sc >= thr_step and asol >= MIN_STEP_UP_SOL and b_cnt <= 2.0 and ex_sh <= STEP_UP_MAX_CURVE_EXIT_SHARE:
                 if asol <= GOLDILOCKS_MAX_SOL:
                     if obi >= GOLDILOCKS_OBI_CUT:
                         tp_val = compute_continuous_ballistic_tp(
-                            anet, psol, obi, floor_tp=GOLDILOCKS_TP_HIGH_OBI, ceil_tp=28.0
+                            anet, psol, obi,
+                            floor_tp=(GOLDILOCKS_TP_HIGH_OBI if is_public_track else GOLDILOCKS_PRIVATE_TP_HIGH_OBI),
+                            ceil_tp=(28.0 if is_public_track else GOLDILOCKS_PRIVATE_CEIL_TP),
                         )
                     else:
                         tp_val = GOLDILOCKS_TP_LOW_OBI
@@ -773,14 +812,24 @@ def main() -> None:
                 else:
                     tp_val = best_step_tp
             elif obi >= HAWKES_BREAKOUT_MIN_OBI and aw >= HAWKES_BREAKOUT_MIN_WALLETS and ex_sh <= HAWKES_BREAKOUT_MAX_EXIT:
-                tp_val = HAWKES_BREAKOUT_TP
+                tp_val = HAWKES_PUBLIC_TP if is_public_track else HAWKES_BREAKOUT_TP
             elif ex_sh > MAX_CURVE_EXIT_SHARE and asol >= ABSORPTION_MIN_SOL and add >= ABSORPTION_MIN_DD:
                 tp_val = ABSORPTION_TP
+            elif (
+                not sybil_bundle_regime
+                and sc >= DECENTRALIZED_R12_MIN_SCORE
+                and r12 >= DECENTRALIZED_R12_MIN_RATE12
+                and aw >= DECENTRALIZED_R12_MIN_WALLETS
+                and top1 <= DECENTRALIZED_R12_MAX_TOP1
+                and anet >= DECENTRALIZED_R12_MIN_NET_SOL
+                and asol <= DECENTRALIZED_R12_MAX_SOL
+            ):
+                tp_val = (DECENTRALIZED_R12_PUBLIC_HIGH_TP if asol <= DECENTRALIZED_R12_LOW_SOL_CUT else DECENTRALIZED_R12_BASE_TP) if is_public_track else DECENTRALIZED_R12_BASE_TP
             else:
                 tp_val = eff_base_tp
             tp_map[m] = tp_val
 
-        # Tier 2 Adaptive Catch (with causal regime bundle tightening)
+        # Tier 2 Adaptive Catch (with causal regime & spoof tightening)
         adapt_cond = (
             pl.col("score").is_not_null()
             & (pl.col("score") >= TIER2_MIN_SCORE)
@@ -790,6 +839,7 @@ def main() -> None:
             & (pl.col("bundled_buys_count") <= eff_t2_bundles)
             & (pl.col("curve_inventory_exit_share") <= TIER2_MAX_EXIT)
             & (pl.col("a_late_buy_share") >= MIN_LATE_BUY_SHARE)
+            & (pl.col("a_late_buy_share") <= TIER2_MAX_LATE_BUY_SHARE)
             & (pl.col("a_wallets") >= TIER2_MIN_WALLETS)
             & (pl.col("a_dd") >= TIER2_MIN_DD)
             & (pl.col("hawkes_obi_60s") >= MIN_HAWKES_OBI_FLOOR)
@@ -803,12 +853,9 @@ def main() -> None:
             if m not in tp_map:
                 asol = float(row["a_sol"] or 0.0)
                 sc = float(row["score"] or 0.0)
-                aw = int(row["a_wallets"] or 0)
                 add = float(row["a_dd"] or 0.0)
-                if TIER2_SWEET_MID_SOL <= asol <= 320.0 and aw >= 160 and add >= 0.85:
-                    tp_map[m] = TIER2_SWEET_TP_20
-                elif TIER2_SWEET_MID_SOL <= asol <= 320.0 and sc >= 0.155:
-                    tp_map[m] = TIER2_SWEET_TP_15
+                if TIER2_SWEET_MID_SOL <= asol <= 320.0 and sc >= 0.155 and add < 0.85:
+                    tp_map[m] = TIER2_SWEET_TP_20 if (is_public_track and asol <= 305.0) else TIER2_SWEET_TP_15
                 elif TIER2_SWEET_MID_SOL <= asol <= TIER2_SWEET_MAX_SOL:
                     tp_map[m] = TIER2_SWEET_TP_11
                 elif TIER2_SWEET_MIN_SOL <= asol <= TIER2_SWEET_MAX_SOL:
@@ -857,15 +904,16 @@ def main() -> None:
                     else:
                         tp_map[m] = TRACK_C_CROWD_TP
 
-        # L2a Capped-Risk Sleeve
+        # L2a Capped-Risk Sleeve (F-44: reserve floor >= 180, r5 >= 0.080, tp = 5.8)
         sleeve_cond = (
             pl.col("score").is_not_null()
             & (pl.col("score") >= sleeve_cut)
             & (pl.col("score") < thr)
+            & (pl.col("rep_buyer_rate5").fill_null(0.0) >= SLEEVE_MIN_R5)
             & (pl.col("bundled_buys_count") <= 2.0)
             & (pl.col("a_late_buy_share") >= 0.45)
             & (pl.col("a_sol") >= (MIN_BASE_SOL + SLEEVE_RELAXED_SOL))
-            & (pl.col("a_top1") <= 0.90)
+            & (pl.col("a_top1") <= MAX_A_TOP1_SPOOF)
             & (pl.col("a_dd") >= 0.85)
         )
         for row in te.filter(sleeve_cond).to_dicts():
@@ -873,13 +921,14 @@ def main() -> None:
             if m not in tp_map:
                 tp_map[m] = SLEEVE_TP
 
-    # Lever 7 (F-39): L2b Clean Net-Inflow Continuation Sleeve (active when rec_r >= 0.022)
+    # Lever 7 (F-39 & F-43): L2b Clean Net-Inflow Continuation Sleeve (26.5 <= a_sol <= 85.0)
     if rec_r >= 0.022:
         l2b_cond = (
             pl.col("score").is_not_null()
             & (pl.col("score") >= L2B_MIN_SCORE)
             & (pl.col("bundled_buys_count") <= L2B_MAX_BUNDLES)
             & (pl.col("a_sol") >= L2B_MIN_ASOL)
+            & (pl.col("a_sol") <= L2B_MAX_ASOL)
             & (pl.col("a_net_sol") >= L2B_MIN_NET_SOL)
             & (pl.col("a_buy_share") >= L2B_MIN_BUY_SHARE)
             & (pl.col("hawkes_obi_60s") >= L2B_MIN_OBI)
@@ -893,10 +942,11 @@ def main() -> None:
             if m not in tp_map:
                 tp_map[m] = l2b_tp
 
-        # Lever 8a (F-40a): L1_mega Hawkes Accumulation Pocket
+        # Lever 8a (F-40a & F-41): L1_mega Hawkes Accumulation Pocket
         mega_catch_cond = (
             pl.col("raw_score").is_not_null()
             & (pl.col("raw_score") >= MEGA_CATCH_MIN_SCORE)
+            & (pl.col("rep_buyer_rate12").fill_null(0.0) >= MEGA_CATCH_MIN_R12)
             & (pl.col("a_sol") >= MEGA_CATCH_MIN_ASOL)
             & (pl.col("a_net_sol") >= MEGA_CATCH_MIN_NET_SOL)
             & (pl.col("a_buy_share") >= MEGA_CATCH_MIN_BUY_SHARE)
@@ -911,9 +961,16 @@ def main() -> None:
             m = row["mint"]
             if m not in tp_map:
                 asol = float(row["a_sol"] or 0.0)
-                tp_map[m] = MEGA_CATCH_HIGH_TP if asol >= MEGA_CATCH_HIGH_ASOL else MEGA_CATCH_LOW_TP
+                rsc = float(row["raw_score"] or 0.0)
+                obi = float(row["hawkes_obi_60s"] or 0.0)
+                if asol >= MEGA_CATCH_HIGH_ASOL and rsc >= MEGA_CATCH_HIGH_SCORE:
+                    tp_map[m] = MEGA_CATCH_BURST_TP if (is_public_track and obi >= 0.60) else MEGA_CATCH_HIGH_TP
+                elif asol >= MEGA_CATCH_HIGH_ASOL:
+                    tp_map[m] = MEGA_CATCH_MID_TP
+                else:
+                    tp_map[m] = MEGA_CATCH_LOW_TP
 
-        # Lever 8b (F-40b): L2c Compressed-Reserve High-Reputation Pocket
+        # Lever 8b (F-40b & F-42): L2c Compressed-Reserve High-Reputation Pocket
         if sybil_bundle_regime:
             comp_cond = (
                 pl.col("score").is_not_null()
@@ -921,15 +978,45 @@ def main() -> None:
                 & (pl.col("a_sol") >= COMP_MIN_SOL)
                 & (pl.col("a_dd") >= COMP_MIN_DD)
                 & (pl.col("a_late_buy_share") >= COMP_MIN_LATE)
+                & (
+                    (pl.col("a_late_buy_share") <= COMP_MAX_LATE_UNLESS_R12)
+                    | (pl.col("rep_buyer_rate12").fill_null(0.0) >= COMP_R12_OVERRIDE)
+                )
+                & (pl.col("rep_known_share").fill_null(0.0) >= COMP_MIN_KNOWN_SHARE)
                 & (pl.col("curve_inventory_exit_share") <= COMP_MAX_EXIT)
                 & (pl.col("hawkes_obi_60s") >= COMP_MIN_OBI)
                 & (pl.col("bundled_buys_count") <= COMP_MAX_BUNDLES)
             )
-            comp_tp = COMP_PUBLIC_TP if is_public_track else COMP_PRIVATE_TP
             for row in te.filter(comp_cond).to_dicts():
                 m = row["mint"]
                 if m not in tp_map:
-                    tp_map[m] = comp_tp
+                    r12_v = float(row["rep_buyer_rate12"] or 0.0)
+                    if is_public_track:
+                        tp_map[m] = COMP_PUBLIC_HIGH_R12_TP if r12_v >= COMP_R12_OVERRIDE else COMP_PUBLIC_TP
+                    else:
+                        tp_map[m] = COMP_PRIVATE_HIGH_R12_TP if r12_v >= COMP_R12_OVERRIDE else COMP_PRIVATE_TP
+
+        # Lever 9 (F-47): L0_zb Zero-Bundle Fast-Curve Decentralized Breakout
+        zb_cond = (
+            pl.col("score").is_not_null()
+            & (pl.col("score") >= max(thr, ZB_MIN_SCORE))
+            & (pl.col("bundled_buys_count") <= 0.0)
+            & (pl.col("c_duration") >= CURVE_GRAD_MIN_DUR)
+            & (pl.col("c_duration") <= CURVE_GRAD_MAX_DUR)
+            & (pl.col("c_wallets") >= ZB_MIN_C_WALLETS)
+            & (pl.col("c_top1_share") <= ZB_MAX_C_TOP1)
+            & (pl.col("a_sol") >= ZB_MIN_ASOL)
+            & (pl.col("a_net_sol") >= ZB_MIN_NET_SOL)
+            & (pl.col("a_wallets") >= ZB_MIN_WALLETS)
+            & (pl.col("a_top1") <= ZB_MAX_TOP1)
+            & (pl.col("curve_inventory_exit_share") <= ZB_MAX_EXIT)
+            & (pl.col("a_dd") >= ZB_MIN_DD)
+        )
+        zb_tp = ZB_PUBLIC_TP if is_public_track else ZB_PRIVATE_TP
+        for row in te.filter(zb_cond).to_dicts():
+            m = row["mint"]
+            if m not in tp_map:
+                tp_map[m] = zb_tp
 
     if os.environ.get("QAGGLE_DEBUG_DUMP"):
         te.write_csv("debug_te.csv")

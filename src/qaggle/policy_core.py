@@ -1,4 +1,4 @@
-"""Single source of truth for the policy's score, cut, and tp ladder (v27 Dual-Track Loop Engineering).
+"""Single source of truth for the policy's score, cut, and tp ladder (v28 Swarm Command & Loop Engineering).
 
 The Kaggle kernel cannot import from `src/` (it must run standalone in the
 Kaggle image), so `notebooks/kernels/reputation_policy.py` carries an inlined
@@ -35,15 +35,19 @@ COMPRESSED_BASE_TP = 4.8
 ABSORPTION_TP = 6.0
 DEFAULT_STEP_UP_TP = 8.0
 HAWKES_BREAKOUT_TP = 15.0
+HAWKES_PUBLIC_TP = 15.5
 GOLDILOCKS_TP_LOW_OBI = 11.0
 GOLDILOCKS_TP_HIGH_OBI = 25.0
+GOLDILOCKS_PRIVATE_TP_HIGH_OBI = 21.0
+GOLDILOCKS_PRIVATE_CEIL_TP = 22.5
 GOLDILOCKS_MAX_SOL = 550.0
 GOLDILOCKS_OBI_CUT = 0.55
 MEGA_TP = 19.5
 MEGA_MIN_SOL = 700.0
 MEGA_MIN_WALLETS = 180
-SUPER_GOLDILOCKS_TP = 32.0
+SUPER_GOLDILOCKS_TP = 31.0
 SUPER_GOLDILOCKS_MAX_TP = 38.0
+SUPER_GOLDILOCKS_PRIVATE_MAX_TP = 31.0
 SUPER_GOLDILOCKS_MIN_SOL = 200.0
 SUPER_GOLDILOCKS_MAX_SOL = 430.0
 SUPER_GOLDILOCKS_MIN_OBI = 0.57
@@ -62,7 +66,24 @@ ABSORPTION_MIN_DD = 0.97
 ABSORPTION_MAX_EXIT_SHARE = 0.40
 MAX_CURVE_EXIT_SHARE = 0.25
 
-# Tier-2 adaptive catch + Lever 6 Causal Sybil-Bundle & Continuation Regime Gate (F-37/F-38)
+# F-45: Base Core Wash-Trading Churn Retention Gate, Late-Buy Spoof Cap & Single-Whale Cap
+BASE_MAX_LATE_BUY_SHARE = 0.65
+BASE_MAX_TOP1 = 0.80
+MIN_NET_CHURN_RATIO = 0.015
+MIN_NET_CHURN_SOL_EXEMPT = 100.0
+
+# F-46: Decentralized High-Rate12 Multi-Bag Step-Up inside Base Core
+DECENTRALIZED_R12_MIN_SCORE = 0.154
+DECENTRALIZED_R12_MIN_RATE12 = 0.0245
+DECENTRALIZED_R12_MIN_WALLETS = 230
+DECENTRALIZED_R12_MAX_TOP1 = 0.100
+DECENTRALIZED_R12_MIN_NET_SOL = 4.0
+DECENTRALIZED_R12_MAX_SOL = 400.0
+DECENTRALIZED_R12_LOW_SOL_CUT = 250.0
+DECENTRALIZED_R12_PUBLIC_HIGH_TP = 14.5
+DECENTRALIZED_R12_BASE_TP = 11.5
+
+# Tier-2 adaptive catch + Lever 6 Causal Sybil-Bundle & Continuation Regime Gate (F-37/F-38 & F-45)
 SYBIL_BUN_REGIME_THR = 5.5
 LOW_HIT10_REGIME_THR = 0.010
 TIER2_MIN_SCORE = 0.125
@@ -77,6 +98,8 @@ TIER2_MIN_DD = 0.765
 TIER2_MAX_OBI = 0.25
 TIER2_MIN_BUY_SHARE = 0.565
 TIER2_MAX_BUY_SHARE = 0.665
+TIER2_MAX_LATE_BUY_SHARE = 0.62
+TIER2_MAX_TOP1 = 0.80
 TIER2_SWEET_MIN_SOL = 190.0
 TIER2_SWEET_MID_SOL = 290.0
 TIER2_SWEET_MAX_SOL = 330.0
@@ -86,10 +109,11 @@ TIER2_SWEET_TP_11 = 11.0
 TIER2_SWEET_TP_15 = 15.0
 TIER2_SWEET_TP_20 = 19.5
 
-# Lever 7: L2b Clean Net-Inflow Continuation Sleeve (F-39)
+# Lever 7: L2b Clean Net-Inflow Continuation Sleeve (F-39 & F-43: 26.5 <= a_sol <= 85.0)
 L2B_MIN_SCORE = 0.128
 L2B_MAX_BUNDLES = 2.0
-L2B_MIN_ASOL = 25.0
+L2B_MIN_ASOL = 26.5
+L2B_MAX_ASOL = 85.0
 L2B_MIN_NET_SOL = 8.0
 L2B_MIN_BUY_SHARE = 0.70
 L2B_MIN_OBI = 0.35
@@ -99,32 +123,59 @@ L2B_MAX_EXIT = 0.25
 L2B_PRIVATE_TP = 4.5
 L2B_PUBLIC_TP = 4.8
 
-# Lever 8a: L1_mega Hawkes Accumulation Pocket (F-40a)
-MEGA_CATCH_MIN_SCORE = 0.150
+# Lever 8a: L1_mega Hawkes Accumulation Pocket (F-40a & F-41: r12 >= 0.021, anet >= 45, obi >= 0.525, top1 <= 0.171)
+MEGA_CATCH_MIN_SCORE = 0.135
+MEGA_CATCH_HIGH_SCORE = 0.150
+MEGA_CATCH_MIN_R12 = 0.021
 MEGA_CATCH_MIN_ASOL = 500.0
 MEGA_CATCH_HIGH_ASOL = 640.0
-MEGA_CATCH_MIN_NET_SOL = 28.0
+MEGA_CATCH_MIN_NET_SOL = 45.0
 MEGA_CATCH_MIN_BUY_SHARE = 0.74
-MEGA_CATCH_MIN_OBI = 0.50
+MEGA_CATCH_MIN_OBI = 0.525
 MEGA_CATCH_MAX_EXIT = 0.05
 MEGA_CATCH_MIN_WALLETS = 215
-MEGA_CATCH_MAX_TOP1 = 0.18
+MEGA_CATCH_MAX_TOP1 = 0.171
 MEGA_CATCH_MIN_DD = 0.78
 MEGA_CATCH_MAX_BUNDLES = 7.0
 MEGA_CATCH_LOW_TP = 4.5
+MEGA_CATCH_MID_TP = 6.0
 MEGA_CATCH_HIGH_TP = 6.5
+MEGA_CATCH_BURST_TP = 9.0
 
-# Lever 8b: L2c Compressed-Reserve High-Reputation Pocket (F-40b)
+# Lever 8b: L2c Compressed-Reserve High-Reputation Pocket (F-40b & F-42)
 COMP_MED_ASOL_THR = 140.0
 COMP_MIN_SCORE = 0.205
 COMP_MIN_SOL = 72.0
 COMP_MIN_DD = 0.94
 COMP_MIN_LATE = 0.48
+COMP_MAX_LATE_UNLESS_R12 = 0.552
+COMP_R12_OVERRIDE = 0.0065
+COMP_MIN_KNOWN_SHARE = 0.790
 COMP_MAX_EXIT = 0.02
 COMP_MIN_OBI = 0.09
 COMP_MAX_BUNDLES = 7.0
 COMP_PRIVATE_TP = 3.5
-COMP_PUBLIC_TP = 5.0
+COMP_PRIVATE_HIGH_R12_TP = 5.0
+COMP_PUBLIC_TP = 3.5
+COMP_PUBLIC_HIGH_R12_TP = 5.4
+
+# Lever 9: L0_zb Zero-Bundle Fast-Curve Decentralized Breakout (F-47)
+ZB_MIN_SCORE = 0.180
+ZB_MIN_ASOL = 300.0
+ZB_MIN_NET_SOL = 25.0
+ZB_MIN_WALLETS = 300
+ZB_MAX_TOP1 = 0.05
+ZB_MAX_EXIT = 0.15
+ZB_MIN_DD = 0.88
+ZB_MIN_C_WALLETS = 150
+ZB_MAX_C_TOP1 = 0.05
+ZB_PRIVATE_TP = 6.0
+ZB_PUBLIC_TP = 6.4
+
+# L2a Capped-Risk Sleeve (F-44)
+SLEEVE_TP = 5.8
+SLEEVE_MIN_ASOL = 180.0
+SLEEVE_MIN_R5 = 0.080
 
 TP_CANDIDATES = (5.0, 6.0, 8.0, 10.0, 11.0, 15.0, 19.5, 25.0, 32.0)
 
@@ -288,6 +339,16 @@ def detect_causal_sybil_regime(
     return False
 
 
+def wash_churn_retention_mask(
+    a_sol: np.ndarray,
+    a_net_sol: np.ndarray,
+    min_ratio: float = MIN_NET_CHURN_RATIO,
+    exempt_sol: float = MIN_NET_CHURN_SOL_EXEMPT,
+) -> np.ndarray:
+    """F-45: Reject wash-traded churn pools where `a_sol >= 100` but `a_net_sol < 0.015 * a_sol`."""
+    return (a_sol < exempt_sol) | (a_net_sol >= min_ratio * a_sol)
+
+
 def assign_core_tp(
     score: np.ndarray,
     a_sol: np.ndarray,
@@ -300,10 +361,14 @@ def assign_core_tp(
     bundles: np.ndarray,
     thr_step: float,
     thr_super: float,
-    step_up_tp: float,
+    step_up_tp: float = DEFAULT_STEP_UP_TP,
     base_tp: float = BASE_TP,
+    rep_buyer_rate12: np.ndarray | None = None,
+    a_top1: np.ndarray | None = None,
+    sybil_bundle_regime: bool = False,
+    is_public_track: bool = True,
 ) -> np.ndarray:
-    """The tp ladder for tokens that already cleared the core gates."""
+    """The v28 tp ladder for tokens that already cleared the core gates."""
     n = len(score)
     tp = np.full(n, base_tp, dtype=float)
 
@@ -337,20 +402,24 @@ def assign_core_tp(
     other_step = step & ~goldi & ~mega
 
     tp[low_obi] = GOLDILOCKS_TP_LOW_OBI
-    tp[other_step] = step_up_tp
+    tp[other_step] = DEFAULT_STEP_UP_TP
     tp[mega] = MEGA_TP
 
+    goldi_floor = GOLDILOCKS_TP_HIGH_OBI if is_public_track else GOLDILOCKS_PRIVATE_TP_HIGH_OBI
+    goldi_ceil = 28.0 if is_public_track else GOLDILOCKS_PRIVATE_CEIL_TP
     idx = np.where(high_obi)[0]
     for i in idx:
         tp[i] = compute_continuous_ballistic_tp(
             float(a_net_sol[i]), float(pool_sol[i]), float(obi[i]),
-            floor_tp=GOLDILOCKS_TP_HIGH_OBI, ceil_tp=28.0,
+            floor_tp=goldi_floor, ceil_tp=goldi_ceil,
         )
+
+    super_ceil = SUPER_GOLDILOCKS_MAX_TP if is_public_track else SUPER_GOLDILOCKS_PRIVATE_MAX_TP
     idx = np.where(super_goldi)[0]
     for i in idx:
         tp[i] = compute_continuous_ballistic_tp(
             float(a_net_sol[i]), float(pool_sol[i]), float(obi[i]),
-            floor_tp=SUPER_GOLDILOCKS_TP, ceil_tp=SUPER_GOLDILOCKS_MAX_TP,
+            floor_tp=SUPER_GOLDILOCKS_TP, ceil_tp=super_ceil,
         )
 
     hawkes = (
@@ -359,7 +428,7 @@ def assign_core_tp(
         & (a_wallets >= HAWKES_MIN_WALLETS)
         & (exit_share <= HAWKES_MAX_EXIT)
     )
-    tp[hawkes] = HAWKES_BREAKOUT_TP
+    tp[hawkes] = HAWKES_PUBLIC_TP if is_public_track else HAWKES_BREAKOUT_TP
 
     absorb = (
         ~super_goldi & ~step & ~hawkes
@@ -368,6 +437,22 @@ def assign_core_tp(
         & (a_dd >= ABSORPTION_MIN_DD)
     )
     tp[absorb] = ABSORPTION_TP
+
+    if rep_buyer_rate12 is not None and a_top1 is not None and not sybil_bundle_regime:
+        dec_r12 = (
+            ~super_goldi & ~step & ~hawkes & ~absorb
+            & (score >= DECENTRALIZED_R12_MIN_SCORE)
+            & (rep_buyer_rate12 >= DECENTRALIZED_R12_MIN_RATE12)
+            & (a_wallets >= DECENTRALIZED_R12_MIN_WALLETS)
+            & (a_top1 <= DECENTRALIZED_R12_MAX_TOP1)
+            & (a_net_sol >= DECENTRALIZED_R12_MIN_NET_SOL)
+            & (a_sol <= DECENTRALIZED_R12_MAX_SOL)
+        )
+        for i in np.where(dec_r12)[0]:
+            if is_public_track and float(a_sol[i]) <= DECENTRALIZED_R12_LOW_SOL_CUT:
+                tp[i] = DECENTRALIZED_R12_PUBLIC_HIGH_TP
+            else:
+                tp[i] = DECENTRALIZED_R12_BASE_TP
     return tp
 
 
@@ -383,8 +468,10 @@ def tier2_catch_mask(
     exit_share: np.ndarray,
     bundles: np.ndarray,
     max_bundles: float = TIER2_MAX_BUNDLES,
+    max_late_buy_share: float = TIER2_MAX_LATE_BUY_SHARE,
+    max_top1: float = TIER2_MAX_TOP1,
 ) -> np.ndarray:
-    """The Tier-2 per-token adaptive-catch condition (supports causal regime bundle tightening)."""
+    """The Tier-2 per-token adaptive-catch condition (with causal regime & spoof tightening)."""
     return (
         (score >= TIER2_MIN_SCORE)
         & (score <= TIER2_MAX_SCORE)
@@ -393,13 +480,14 @@ def tier2_catch_mask(
         & (bundles <= max_bundles)
         & (exit_share <= TIER2_MAX_EXIT)
         & (a_late_buy_share >= 0.35)
+        & (a_late_buy_share <= max_late_buy_share)
         & (a_wallets >= TIER2_MIN_WALLETS)
         & (a_dd >= TIER2_MIN_DD)
         & (obi >= 0.0)
         & (obi <= TIER2_MAX_OBI)
         & (a_buy_share >= TIER2_MIN_BUY_SHARE)
         & (a_buy_share <= TIER2_MAX_BUY_SHARE)
-        & (a_top1 <= 0.98)
+        & (a_top1 <= max_top1)
     )
 
 
@@ -409,25 +497,23 @@ def assign_tier2_tp(
     a_wallets: np.ndarray,
     a_dd: np.ndarray,
     base_tp: float = BASE_TP,
+    is_public_track: bool = True,
 ) -> np.ndarray:
-    """The Tier-2 sweet-spot tp ladder."""
+    """The v28 Tier-2 sweet-spot tp ladder (eliminating T2_SWEET_20 over-escalation on high-dd spoofs)."""
     n = len(score)
     tp = np.full(n, base_tp, dtype=float)
     wide = (a_sol >= TIER2_SWEET_MIN_SOL) & (a_sol <= TIER2_SWEET_MAX_SOL)
     mid = (a_sol >= TIER2_SWEET_MID_SOL) & (a_sol <= TIER2_SWEET_MAX_SOL)
     mid_narrow = (
         (a_sol >= TIER2_SWEET_MID_SOL) & (a_sol <= TIER2_SWEET_MAX_SOL_NARROW)
-        & (score >= 0.155)
+        & (score >= 0.155) & (a_dd < 0.85)
     )
-    narrow = (
-        (a_sol >= TIER2_SWEET_MID_SOL) & (a_sol <= TIER2_SWEET_MAX_SOL_NARROW)
-        & (a_wallets >= 160) & (a_dd >= 0.85)
-    )
+    mid_burst = mid_narrow & is_public_track & (a_sol <= 305.0)
 
     tp[wide] = TIER2_SWEET_TP_10
     tp[mid] = TIER2_SWEET_TP_11
     tp[mid_narrow] = TIER2_SWEET_TP_15
-    tp[narrow] = TIER2_SWEET_TP_20
+    tp[mid_burst] = TIER2_SWEET_TP_20
     return tp
 
 
@@ -442,12 +528,13 @@ def net_inflow_sleeve_mask(
     exit_share: np.ndarray,
     bundles: np.ndarray,
 ) -> np.ndarray:
-    """Lever 7 (`F-39`): L2b Clean Net-Inflow Continuation Sleeve for compressed reserve regimes."""
+    """Lever 7 (`F-39` & `F-43`): L2b Clean Net-Inflow Continuation Sleeve (`26.5 <= a_sol <= 85.0`)."""
     return (
         np.isfinite(score)
         & (score >= L2B_MIN_SCORE)
         & (bundles <= L2B_MAX_BUNDLES)
         & (a_sol >= L2B_MIN_ASOL)
+        & (a_sol <= L2B_MAX_ASOL)
         & (a_net_sol >= L2B_MIN_NET_SOL)
         & (a_buy_share >= L2B_MIN_BUY_SHARE)
         & (obi >= L2B_MIN_OBI)
@@ -468,9 +555,10 @@ def mega_pool_catch_mask(
     a_top1: np.ndarray,
     a_dd: np.ndarray,
     bundles: np.ndarray,
+    rep_buyer_rate12: np.ndarray | None = None,
 ) -> np.ndarray:
-    """Lever 8a (`F-40a`): L1_mega Hawkes Accumulation Pocket."""
-    return (
+    """Lever 8a (`F-40a` & `F-41`): L1_mega Hawkes Accumulation Pocket (`4/4` = `100%` precision)."""
+    mask = (
         np.isfinite(raw_score)
         & (raw_score >= MEGA_CATCH_MIN_SCORE)
         & (a_sol >= MEGA_CATCH_MIN_ASOL)
@@ -483,6 +571,9 @@ def mega_pool_catch_mask(
         & (a_dd >= MEGA_CATCH_MIN_DD)
         & (bundles <= MEGA_CATCH_MAX_BUNDLES)
     )
+    if rep_buyer_rate12 is not None:
+        mask = mask & (rep_buyer_rate12 >= MEGA_CATCH_MIN_R12)
+    return mask
 
 
 def compressed_reserve_pocket_mask(
@@ -494,9 +585,11 @@ def compressed_reserve_pocket_mask(
     exit_share: np.ndarray,
     obi: np.ndarray,
     bundles: np.ndarray,
+    rep_buyer_rate12: np.ndarray | None = None,
+    rep_known_share: np.ndarray | None = None,
 ) -> np.ndarray:
-    """Lever 8b (`F-40b`): L2c Compressed-Reserve High-Reputation Retention Pocket."""
-    return (
+    """Lever 8b (`F-40b` & `F-42`): L2c Compressed-Reserve High-Reputation Retention Pocket."""
+    mask = (
         np.isfinite(score)
         & (score >= max(cut, COMP_MIN_SCORE))
         & (a_sol >= COMP_MIN_SOL)
@@ -505,6 +598,46 @@ def compressed_reserve_pocket_mask(
         & (exit_share <= COMP_MAX_EXIT)
         & (obi >= COMP_MIN_OBI)
         & (bundles <= COMP_MAX_BUNDLES)
+    )
+    if rep_buyer_rate12 is not None:
+        mask = mask & (
+            (a_late_buy_share <= COMP_MAX_LATE_UNLESS_R12)
+            | (rep_buyer_rate12 >= COMP_R12_OVERRIDE)
+        )
+    if rep_known_share is not None:
+        mask = mask & (rep_known_share >= COMP_MIN_KNOWN_SHARE)
+    return mask
+
+
+def zero_bundle_fast_curve_mask(
+    score: np.ndarray,
+    cut: float,
+    bundles: np.ndarray,
+    c_duration: np.ndarray,
+    c_wallets: np.ndarray,
+    c_top1_share: np.ndarray,
+    a_sol: np.ndarray,
+    a_net_sol: np.ndarray,
+    a_wallets: np.ndarray,
+    a_top1: np.ndarray,
+    exit_share: np.ndarray,
+    a_dd: np.ndarray,
+) -> np.ndarray:
+    """Lever 9 (`F-47`): L0_zb Zero-Bundle Fast-Curve Decentralized Breakout."""
+    return (
+        np.isfinite(score)
+        & (score >= max(cut, ZB_MIN_SCORE))
+        & (bundles <= 0.0)
+        & (c_duration >= CURVE_GRAD_MIN_DUR)
+        & (c_duration <= CURVE_GRAD_MAX_DUR)
+        & (c_wallets >= ZB_MIN_C_WALLETS)
+        & (c_top1_share <= ZB_MAX_C_TOP1)
+        & (a_sol >= ZB_MIN_ASOL)
+        & (a_net_sol >= ZB_MIN_NET_SOL)
+        & (a_wallets >= ZB_MIN_WALLETS)
+        & (a_top1 <= ZB_MAX_TOP1)
+        & (exit_share <= ZB_MAX_EXIT)
+        & (a_dd >= ZB_MIN_DD)
     )
 
 

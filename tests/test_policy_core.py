@@ -1,4 +1,4 @@
-"""The shared policy core: scale-stable score, shift-robust cut, and v27 dual-track sleeves."""
+"""The shared policy core: scale-stable score, shift-robust cut, and v28 Swarm Command dual-track sleeves."""
 
 from __future__ import annotations
 
@@ -21,6 +21,7 @@ from qaggle.policy_core import (
     precision_cut,
     scale_invariant_score,
     tail_precision,
+    zero_bundle_fast_curve_mask,
 )
 
 
@@ -113,46 +114,65 @@ def test_lowering_the_target_lowers_the_cut_monotonically() -> None:
     assert strict >= loose
 
 
-def test_v27_causal_sybil_regime_and_sleeves() -> None:
+def test_v28_causal_sybil_regime_and_sleeves() -> None:
     assert not detect_causal_sybil_regime(3.2, 0.015)
     assert detect_causal_sybil_regime(6.8, 0.015)
     assert detect_causal_sybil_regime(3.2, 0.008)
 
     l2b = net_inflow_sleeve_mask(
-        score=np.array([0.135, 0.110]),
-        a_sol=np.array([30.0, 30.0]),
-        a_net_sol=np.array([12.0, 12.0]),
-        a_buy_share=np.array([0.75, 0.75]),
-        obi=np.array([0.45, 0.45]),
-        a_dd=np.array([0.92, 0.92]),
-        a_top1=np.array([0.18, 0.18]),
-        exit_share=np.array([0.05, 0.05]),
-        bundles=np.array([1.0, 1.0]),
+        score=np.array([0.135, 0.135, 0.110]),
+        a_sol=np.array([30.0, 678.0, 30.0]),
+        a_net_sol=np.array([12.0, 12.0, 12.0]),
+        a_buy_share=np.array([0.75, 0.75, 0.75]),
+        obi=np.array([0.45, 0.45, 0.45]),
+        a_dd=np.array([0.92, 0.92, 0.92]),
+        a_top1=np.array([0.18, 0.18, 0.18]),
+        exit_share=np.array([0.05, 0.05, 0.05]),
+        bundles=np.array([1.0, 1.0, 1.0]),
     )
-    assert list(l2b) == [True, False]
+    assert list(l2b) == [True, False, False]
 
     mega = mega_pool_catch_mask(
-        raw_score=np.array([0.174, 0.120]),
-        a_sol=np.array([1043.9, 1043.9]),
-        a_net_sol=np.array([62.8, 62.8]),
-        a_buy_share=np.array([0.785, 0.785]),
-        obi=np.array([0.528, 0.528]),
-        exit_share=np.array([0.0, 0.0]),
-        a_wallets=np.array([280, 280]),
-        a_top1=np.array([0.157, 0.157]),
-        a_dd=np.array([0.880, 0.880]),
-        bundles=np.array([7.0, 7.0]),
+        raw_score=np.array([0.1373, 0.155, 0.120]),
+        rep_buyer_rate12=np.array([0.0248, 0.018, 0.025]),
+        a_sol=np.array([902.8, 1043.9, 1043.9]),
+        a_net_sol=np.array([47.1, 62.8, 62.8]),
+        a_buy_share=np.array([0.785, 0.785, 0.785]),
+        obi=np.array([0.550, 0.528, 0.528]),
+        exit_share=np.array([0.0, 0.0, 0.0]),
+        a_wallets=np.array([282, 280, 280]),
+        a_top1=np.array([0.123, 0.157, 0.157]),
+        a_dd=np.array([0.880, 0.880, 0.880]),
+        bundles=np.array([7.0, 7.0, 7.0]),
     )
-    assert list(mega) == [True, False]
+    assert list(mega) == [True, False, False]
 
     l2c = compressed_reserve_pocket_mask(
-        score=np.array([0.214, 0.180]),
+        score=np.array([0.214, 0.214, 0.180]),
         cut=0.195,
-        a_sol=np.array([77.6, 77.6]),
-        a_dd=np.array([0.945, 0.945]),
-        a_late_buy_share=np.array([0.599, 0.599]),
-        exit_share=np.array([0.0, 0.0]),
-        obi=np.array([0.099, 0.099]),
-        bundles=np.array([7.0, 7.0]),
+        a_sol=np.array([77.6, 77.6, 77.6]),
+        a_dd=np.array([0.945, 0.945, 0.945]),
+        a_late_buy_share=np.array([0.599, 0.599, 0.500]),
+        rep_buyer_rate12=np.array([0.0080, 0.0020, 0.0080]),
+        rep_known_share=np.array([0.85, 0.85, 0.85]),
+        exit_share=np.array([0.0, 0.0, 0.0]),
+        obi=np.array([0.099, 0.099, 0.099]),
+        bundles=np.array([7.0, 7.0, 7.0]),
     )
-    assert list(l2c) == [True, False]
+    assert list(l2c) == [True, False, False]
+
+    zb = zero_bundle_fast_curve_mask(
+        score=np.array([0.195, 0.150]),
+        cut=0.175,
+        bundles=np.array([0.0, 0.0]),
+        c_duration=np.array([150.0, 150.0]),
+        c_wallets=np.array([210.0, 210.0]),
+        c_top1_share=np.array([0.03, 0.03]),
+        a_sol=np.array([450.0, 450.0]),
+        a_net_sol=np.array([35.0, 35.0]),
+        a_wallets=np.array([400.0, 400.0]),
+        a_top1=np.array([0.04, 0.04]),
+        exit_share=np.array([0.10, 0.10]),
+        a_dd=np.array([0.92, 0.92]),
+    )
+    assert list(zb) == [True, False]
