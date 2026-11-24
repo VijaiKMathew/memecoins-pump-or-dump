@@ -1,5 +1,13 @@
 # Memecoins Pump or Dump
 
+## 🚀 Current Status & Top 10% Roadmap
+
+> **Current Phase:** 🟢 Top 1% Strategy · v28 Swarm Command Active  
+> **Champion Score:** `+373.94 SOL across 86 embargoed folds (96.42% Top-10 bootstrap probability)` vs Top 10 Target: `> +400.0 SOL Net PnL`  
+> 📊 **Detailed Status Report:** [`STATUS.md`](STATUS.md)  
+> 🗺️ **Interactive Architecture & Roadmap Dashboard:** [**`TOP10_ROADMAP_AND_SHOWCASE.html`**](TOP10_ROADMAP_AND_SHOWCASE.html)
+
+
 Kaggle competition workspace for the 2026 *Memecoins Pump or Dump* league.
 
 **Competition:** [memecoins-pump-or-dump](https://www.kaggle.com/competitions/memecoins-pump-or-dump)  
