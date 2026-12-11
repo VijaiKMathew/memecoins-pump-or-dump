@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="840" height="240" viewBox="0 0 840 240">
+  <rect width="840" height="240" rx="14" fill="#f8fafc" stroke="#e2e8f0"/>
+  <text x="32" y="40" font-family="Inter, -apple-system, sans-serif" font-size="18" font-weight="700" fill="#0f172a">Memecoins Pump or Dump — 37-Fold Embargoed CV Progression (SOL)</text>
+  <text x="32" y="62" font-family="Inter, -apple-system, sans-serif" font-size="12" fill="#64748b">Cumulative Simulated PnL across 37 unseen embargoed daily folds</text>
+  <rect x="32" y="90" width="128" height="32" rx="6" fill="#94a3b8"/>
+  <text x="172" y="111" font-family="JetBrains Mono, monospace" font-size="13" fill="#334155">+26.06 SOL  (EXP-018 Baseline)</text>
+  <rect x="32" y="138" width="585" height="32" rx="6" fill="#3b82f6"/>
+  <text x="628" y="159" font-family="JetBrains Mono, monospace" font-size="13" fill="#1e293b">+120.13 SOL (EXP-022 Multi-Barrier)</text>
+  <rect x="32" y="186" width="630" height="32" rx="6" fill="#059669"/>
+  <text x="674" y="207" font-family="JetBrains Mono, monospace" font-size="13" font-weight="700" fill="#065f46">+129.45 SOL (EXP-026 Apex · 0.00 Max DD)</text>
+</svg>
