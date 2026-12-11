@@ -43,6 +43,8 @@
 
 ## 📊 Empirical Evaluation Visuals
 
+![Hero Banner](images/hero_banner.jpg)
+
 ![Score Progression](images/score_progression.svg)
 
 ---
