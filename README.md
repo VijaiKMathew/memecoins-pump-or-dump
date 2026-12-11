@@ -5,8 +5,8 @@ Quantitative trading agent and ballistic PnL strategy for the 2026 Kaggle **Meme
 - **Competition:** [memecoins-pump-or-dump](https://www.kaggle.com/competitions/memecoins-pump-or-dump)
 - **Metric:** Sum of simulated PnL (SOL) across 14 unseen daily windows
 - **Solution Writeup:** [`WRITEUP.md`](WRITEUP.md)
-- **Interactive Architecture Diagram:** [`docs/architecture.archify.html`](docs/architecture.archify.html)
-- **Interactive Showcase:** [`index.html`](index.html)
+- **Interactive Architecture Diagram:** [View Live Diagram](https://vijaikmathew.github.io/memecoins-pump-or-dump/docs/architecture.archify.html)
+- **Interactive Showcase:** [View Live Showcase](https://vijaikmathew.github.io/memecoins-pump-or-dump/)
 
 ## Architecture Overview
 
