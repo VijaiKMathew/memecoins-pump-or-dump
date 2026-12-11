@@ -92,7 +92,7 @@ graph TD
     end
 
     subgraph EvalPipelines["tools/eval/ (Modeling & Walk-Forward)"]
-        E1["train_initial.py\nCreation-only LGBM (Champion: LB +2.70)"]
+        E1["train_initial.py\nCreation-only LGBM (Best: LB +2.70)"]
         E2["exp003_train_eval.py\n8-day tape + EV (LB -3.65)"]
         E3["exp004_rep.py\nTape + daily rep (Broken is_test & leak)"]
         E4["starter2_features.py + starter2_model.py\n42d Tape + 1h Wallet Rep + Cascade (WF +19.0)"]

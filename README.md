@@ -11,7 +11,7 @@
 
 > Complete, leak-free, reproducible quantitative trading agent & ballistic PnL pipeline for the **[Kaggle Memecoins Pump or Dump](https://www.kaggle.com/competitions/memecoins-pump-or-dump)** simulation league.
 >
-> 🌐 **[View Live GitHub Pages Showcase](https://vijaikmathew.github.io/memecoins-pump-or-dump/)** | 📖 **[Read the Full Champion Writeup (WRITEUP.md)](WRITEUP.md)** | 🗺️ **[Interactive Architecture Diagram](https://vijaikmathew.github.io/memecoins-pump-or-dump/docs/architecture.archify.html)**
+> 🌐 **[View Live GitHub Pages Showcase](https://vijaikmathew.github.io/memecoins-pump-or-dump/)** | 📖 **[Read the Full Writeup (WRITEUP.md)](WRITEUP.md)** | 🗺️ **[Interactive Architecture Diagram](https://vijaikmathew.github.io/memecoins-pump-or-dump/docs/architecture.archify.html)**
 
 ---
 
@@ -37,7 +37,7 @@
 | Baseline (`EXP-018`) | Initial reputation policy | `+26.06` | — |
 | Multi-Barrier (`EXP-022`) | Step-up take-profit barriers | `+120.13` | — |
 | All-Levers (`EXP-025`) | Reserve floor + exit absorption | `+129.45` | `0.00 SOL` |
-| **Champion (`EXP-026`)** | **Super-Goldilocks + Track-C + GPD** | **`+129.45+`** | **`0.00 SOL`** |
+| **Best (`EXP-026`)** | **Super-Goldilocks + Track-C + GPD** | **`+129.45+`** | **`0.00 SOL`** |
 
 ---
 

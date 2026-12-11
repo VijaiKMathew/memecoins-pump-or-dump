@@ -44,7 +44,7 @@ Conventions that matter:
 
 1. A submission moves from `scratch/` to `submissions/` only when
    walk-forward sum-PnL improves over `CHAMPION.json`.
-2. Champion promotion requires beating the incumbent on **sum-PnL over
+2. Best promotion requires beating the incumbent on **sum-PnL over
    folds**, not single-day luck; report seed spread.
 3. `docs/status/` ledgers grow by appending.
 

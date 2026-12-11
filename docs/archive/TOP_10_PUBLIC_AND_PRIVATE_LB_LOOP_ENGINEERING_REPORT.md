@@ -18,7 +18,7 @@ $$\text{PnL}_i(a_i, \text{tp}_i) = \begin{cases} 0 & \text{if } a_i = 0 \\ (\tex
 | **Competition Aggregation Metric** | **Best Single-Day Burst**: $\max_{k \in \{1..K\}} \text{PnL}(d_k)$ across rotated daily test slices | **14-Day Cumulative Sum**: $\sum_{d=1}^{14} \text{PnL}(d)$ across the unseen 14-day Bot League (`2026-12-01..2026-12-14`) |
 | **Top-10 Target Cutoff** | **`> +31.38 SOL`** (Rank #10 Public LB; Rank #1 `+199.27 SOL`; prior team best `+9.10 SOL`) | **`> +9.44 SOL` to `> +12.83 SOL`** (Trailing 14d Rank #10 cutoff; Rank #1 `+19.26 SOL` on `11-01..11-14` / `+31.86 SOL` on `10-31..11-13`) |
 | **Downside Penalty Structure** | **Zero cross-day downside penalty**: a `-1.00 SOL` or `-2.00 SOL` day is discarded by the $\max_k$ operator once a higher-scoring burst day occurs | **Every `-1.00 SOL` miss directly subtracts from the 14-day cumulative sum**: avoiding wash-trading churn traps and late-window sniper spoofs is critical |
-| **Champion Policy (`v28`)** | **`public_lb_top10_convexity_hunter_v28`** | **`private_lb_top10_shakeup_proof_portfolio_v28`** |
+| **Best Policy (`v28`)** | **`public_lb_top10_convexity_hunter_v28`** | **`private_lb_top10_shakeup_proof_portfolio_v28`** |
 | **All 86 Folds (`2026-08-21..2026-11-14`)** | **`+373.94 SOL`** (`ex1 = +253.28`, `ex2 = +219.56`, `31.33%` precision, `150` takes, `47` hits) | **`+321.60 SOL`** (`ex1 = +207.54`, `ex2 = +188.14`, `33.11%` precision, `148` takes, `49` hits) |
 | **Disjoint Earlier 21f (`2026-08-30..2026-09-19`)** | **`+27.87 SOL`** (`ex1 = +18.87`, `worst = 0.00 SOL`, `75.00%` precision, `6/8` hits) | **`+27.47 SOL`** (`ex1 = +18.47`, `worst = 0.00 SOL`, `75.00%` precision, `6/8` hits) |
 | **Primary 37f (`2026-09-20..2026-10-26`)** | **`+303.95 SOL`** (`ex1 = +183.29`, `worst = -2.00 SOL`, `26.19%` precision, `33/126` hits) | **`+255.31 SOL`** (`ex1 = +141.26`, `worst = -2.00 SOL`, `28.23%` precision, `35/124` hits) |
@@ -85,7 +85,7 @@ We executed `tools/loop/dual_leaderboard_loop.py --command swarm --track both` a
 
 | Cycle / Swarm Worker | Lever & Architectural Change | Public 86f PnL | Private 86f PnL | Virgin 19f (Pub / Priv) | Bot League 14d (Pub / Priv) | Disjoint 21f (Pub / Priv) | Worst Day (86f / OOS) |
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| **Baseline (`v27`)** | Prior 85f Champion evaluated on full 86f rebuild | `+268.65 SOL` | `+224.44 SOL` | `+27.72 / +24.64` | `+26.07 / +23.00` | `+14.67 / +9.97` | `-5.00 / -2.00` |
+| **Baseline (`v27`)** | Prior 85f Best evaluated on full 86f rebuild | `+268.65 SOL` | `+224.44 SOL` | `+27.72 / +24.64` | `+26.07 / +23.00` | `+14.67 / +9.97` | `-5.00 / -2.00` |
 | **Cycle 1 (`W1_mega`)** | **`F-41`**: `L1_mega` 12x-buyer (`r12 >= 0.021`), `net_sol >= 45`, `obi >= 0.525`, `top1 <= 0.171` (`4/4` hits) | `+276.85 SOL` | `+230.14 SOL` | `+35.92 / +30.34` | `+34.27 / +28.70` | `+14.67 / +9.97` | `-5.00 / -2.00` |
 | **Cycle 2 (`W2_l2c`)** | **`F-42`**: `L2c` late-buy spoof filter (`late <= 0.552 \| r12 >= 0.0065`) & `known_share >= 0.790` (`6/6` hits) | `+282.85 SOL` | `+238.42 SOL` | `+41.92 / +38.62` | `+40.27 / +36.98` | `+14.67 / +9.97` | `-5.00 / -2.00` |
 | **Cycle 3 (`W3_l2b_l2a`)** | **`F-43` + `F-44`**: `L2b` `26.5 <= a_sol <= 85.0` & `L2a` `a_sol >= 180, r5 >= 0.080, tp = 5.8` | `+293.67 SOL` | `+249.24 SOL` | `+44.64 / +41.34` | `+43.00 / +39.70` | `+23.77 / +19.07` | `-5.00 / 0.00` |

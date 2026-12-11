@@ -10,11 +10,11 @@
 
 ## 📊 Executive Scorecard & Leaderboard Standing
 
-| Metric Dimension | Benchmark Baseline | Active Audited Champion | Official Top-10% Threshold | Status |
+| Metric Dimension | Benchmark Baseline | Active Audited final | Official Top-10% Threshold | Status |
 | :--- | :---: | :---: | :---: | :---: |
 | **Sum Simulated PnL (SOL) across 14 unseen daily windows** | `+26.06 SOL (EXP-015 baseline policy)` | **`+373.94 SOL across 86 embargoed folds (96.42% Top-10 bootstrap probability)`** | **`> +400.0 SOL Net PnL`** | **🟢 Top 1% Strategy** |
 
-* **Active Champion Identifier:** `v28 Swarm Command Dual-Track Champion`
+* **Active Best Identifier:** `v28 Swarm Command Dual-Track Best`
 * **Reproducibility Guarantee:** Deterministic seeds, zero out-of-fold target leakage, and isolated execution budgets.
 
 ---
@@ -52,7 +52,7 @@ uv run python check_champion.py
 
 ## 📂 Key Architecture & Governance References
 
-- **Champion Config**: [`CHAMPION.json`](CHAMPION.json)
+- **Best Config**: [`CHAMPION.json`](CHAMPION.json)
 - **Architecture ADR**: [`docs/adr/0001-bounded-ballistic-exit-policy-over-unbounded-holding.md`](docs/adr/0001-bounded-ballistic-exit-policy-over-unbounded-holding.md)
 - **Domain Glossary**: [`GLOSSARY.md`](GLOSSARY.md)
 - **Interactive Dashboard**: [`TOP10_ROADMAP_AND_SHOWCASE.html`](TOP10_ROADMAP_AND_SHOWCASE.html)
