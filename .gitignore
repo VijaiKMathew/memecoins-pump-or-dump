@@ -54,3 +54,4 @@ CREDENTIALS_AUDIT.md
 tasks/
 tools/
 *.zip
+.archify/
