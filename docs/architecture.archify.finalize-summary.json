@@ -1,0 +1,67 @@
+{
+  "schemaVersion": 1,
+  "ok": true,
+  "command": "finalize",
+  "status": "pass",
+  "type": "architecture",
+  "quality": "showcase",
+  "specification": {
+    "path": "/Users/vijaikm/Documents/Other-AI-stuff/3-kaggle/archive/memecoins-pump-or-dump/.archify/architecture-memecoins-20261211-154500/candidate.json",
+    "sha256": "45222b22a82682ae8bbb15f254c1d77ae561ab9ff2033bb729f468337064e03e",
+    "bytes": 2211
+  },
+  "artifact": {
+    "path": "/Users/vijaikm/Documents/Other-AI-stuff/3-kaggle/archive/memecoins-pump-or-dump/docs/architecture.archify.html",
+    "sha256": "679eb46fb47c7c004e879534d6b724bd426788aba6125e87b6894abf7cc8b1ed",
+    "bytes": 937483
+  },
+  "gates": {
+    "validate": "pass",
+    "deliver": "pass",
+    "check": "pass",
+    "browser-check": "pass"
+  },
+  "diagnostics": [],
+  "diagnosticSummary": {
+    "total": 0,
+    "shown": 0,
+    "truncated": false
+  },
+  "evidence": {
+    "receipt": "/Users/vijaikm/Documents/Other-AI-stuff/3-kaggle/archive/memecoins-pump-or-dump/docs/architecture.archify.finalize.json",
+    "summaryReceipt": "/Users/vijaikm/Documents/Other-AI-stuff/3-kaggle/archive/memecoins-pump-or-dump/docs/architecture.archify.finalize-summary.json",
+    "browserCheckReceipt": "/Users/vijaikm/Documents/Other-AI-stuff/3-kaggle/archive/memecoins-pump-or-dump/docs/architecture.archify.browser-check.json"
+  },
+  "repositoryReferences": {
+    "status": "not-declared",
+    "count": 0,
+    "guidance": "For a repository diagram, pin meta.repository and cite the source ranges on its primary elements, then rerun finalize."
+  },
+  "codeAnalysisOffer": {
+    "action": "offer-code-analysis",
+    "reason": "Archify’s built-in Architecture Diagnosis adds component findings, a radial star map, and a rotatable 3D view of repository dependencies.",
+    "instruction": "Use the referenced pitch once per repository and wait for consent before starting.",
+    "dependencies": "installed",
+    "diagramButton": false,
+    "quality": "showcase",
+    "start": {
+      "argv": [
+        "/opt/homebrew/Cellar/node/26.12.1_1/bin/node",
+        "/Users/vijaikm/.agents/skills/archify/bin/archify.mjs",
+        "start",
+        "/Users/vijaikm/Documents/Other-AI-stuff/3-kaggle/archive/memecoins-pump-or-dump",
+        "--ir",
+        "/Users/vijaikm/Documents/Other-AI-stuff/3-kaggle/archive/memecoins-pump-or-dump/.archify/architecture-memecoins-20261211-154500/candidate.json",
+        "--quality",
+        "showcase"
+      ]
+    },
+    "reference": "references/delivery-contract.md#architecture-diagnosis-offer"
+  },
+  "visualReview": "not-requested",
+  "durationMs": 29935,
+  "browserCheck": {
+    "requested": true,
+    "ran": true
+  }
+}

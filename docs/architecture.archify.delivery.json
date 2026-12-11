@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "db7edc4e-8e66-4c7a-b408-98dd60c25800",
+  "status": "current",
+  "command": "deliver",
+  "type": "architecture",
+  "input": "/Users/vijaikm/Documents/Other-AI-stuff/3-kaggle/archive/memecoins-pump-or-dump/.archify/architecture-memecoins-20261211-154500/candidate.json",
+  "output": "/Users/vijaikm/Documents/Other-AI-stuff/3-kaggle/archive/memecoins-pump-or-dump/docs/architecture.archify.html",
+  "specification": {
+    "sha256": "45222b22a82682ae8bbb15f254c1d77ae561ab9ff2033bb729f468337064e03e",
+    "bytes": 2211
+  },
+  "artifact": {
+    "sha256": "679eb46fb47c7c004e879534d6b724bd426788aba6125e87b6894abf7cc8b1ed",
+    "bytes": 937483
+  }
+}
