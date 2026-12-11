@@ -108,7 +108,7 @@ footer.site p{margin:0 0 6px}
 <h1>Memecoins: a trading agent that follows informed wallets</h1>
 <p class="lead">A trading agent for the Kaggle Memecoins Pump or Dump league. It weights traders by their history, scales take-profit targets to pool liquidity, and is validated with embargoed walk-forward folds.</p>
 <ul class="metrics" aria-label="Key results"><li><span class="metric">+129.45 SOL</span><span class="metric-label"><a href="https://github.com/VijaiKMathew/memecoins-pump-or-dump/blob/main/README.md">Local walk-forward CV, 37 daily folds</a></span></li><li><span class="metric">0.00 SOL</span><span class="metric-label"><a href="https://github.com/VijaiKMathew/memecoins-pump-or-dump/blob/main/README.md">Worst-day drawdown, local CV</a></span></li><li><span class="metric">75.0%</span><span class="metric-label"><a href="https://github.com/VijaiKMathew/memecoins-pump-or-dump/blob/main/README.md">Precision on 21 early folds, local</a></span></li></ul>
-<p class="tools">Python · uv · Polars · pytest</p>
+<p class="tools">Python · uv · Polars</p>
 </div></div>
 <section aria-labelledby="problem"><div class="wrap">
 <h2 id="problem">The problem</h2>
@@ -140,13 +140,12 @@ footer.site p{margin:0 0 6px}
 <pre><code>git clone https://github.com/VijaiKMathew/memecoins-pump-or-dump.git
 cd memecoins-pump-or-dump
 make setup
-make all
-uv run pytest</code></pre>
+make all   # environment, entry point and config checks</code></pre>
 </div></section>
 </main>
 <footer class="site"><div class="wrap">
 <p>Vijai K. Mathew · Senior Machine Learning Engineer · <a href="https://vijaikmathew.github.io/">Website</a> · <a href="https://github.com/VijaiKMathew">GitHub</a> · <a href="https://in.linkedin.com/in/vijaikmathew">LinkedIn</a> · <a href="https://www.kaggle.com/vijaikm">Kaggle</a></p>
-<p>Code released under the MIT license. Every number on this page links to the file or leaderboard it comes from.</p>
+<p>Code released under the MIT license. Each headline metric links to the file or leaderboard it comes from.</p>
 </div></footer>
 </body>
 </html>

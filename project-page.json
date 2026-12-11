@@ -24,8 +24,7 @@
   "tools": [
     "Python",
     "uv",
-    "Polars",
-    "pytest"
+    "Polars"
   ],
   "problem": "Trade newly launched tokens on Pump.fun and PumpSwap tapes. Most bot-league teams lose money: wash trading hides real demand, and fixed take-profit levels revert before they fill on thin pools.",
   "figure": {
@@ -57,6 +56,6 @@
   "not_again": [
     "Fixed high take-profit levels: they reverted before filling on thin pools."
   ],
-  "reproduce": "git clone https://github.com/VijaiKMathew/memecoins-pump-or-dump.git\ncd memecoins-pump-or-dump\nmake setup\nmake all\nuv run pytest",
+  "reproduce": "git clone https://github.com/VijaiKMathew/memecoins-pump-or-dump.git\ncd memecoins-pump-or-dump\nmake setup\nmake all   # environment, entry point and config checks",
   "license": "MIT"
 }
