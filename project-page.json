@@ -1,0 +1,62 @@
+{
+  "repo": "memecoins-pump-or-dump",
+  "out": "index.html",
+  "title": "Memecoins: a trading agent that follows informed wallets",
+  "eyebrow": "Kaggle simulation league · 2026",
+  "lead": "A trading agent for the Kaggle Memecoins Pump or Dump league. It weights traders by their history, scales take-profit targets to pool liquidity, and is validated with embargoed walk-forward folds.",
+  "metrics": [
+    {
+      "value": "+129.45 SOL",
+      "label": "Local walk-forward CV, 37 daily folds",
+      "source": "https://github.com/VijaiKMathew/memecoins-pump-or-dump/blob/main/README.md"
+    },
+    {
+      "value": "0.00 SOL",
+      "label": "Worst-day drawdown, local CV",
+      "source": "https://github.com/VijaiKMathew/memecoins-pump-or-dump/blob/main/README.md"
+    },
+    {
+      "value": "75.0%",
+      "label": "Precision on 21 early folds, local",
+      "source": "https://github.com/VijaiKMathew/memecoins-pump-or-dump/blob/main/README.md"
+    }
+  ],
+  "tools": [
+    "Python",
+    "uv",
+    "Polars",
+    "pytest"
+  ],
+  "problem": "Trade newly launched tokens on Pump.fun and PumpSwap tapes. Most bot-league teams lose money: wash trading hides real demand, and fixed take-profit levels revert before they fill on thin pools.",
+  "figure": {
+    "src": "images/score_progression.svg",
+    "alt": "Chart of walk-forward profit across experiments.",
+    "caption": "Walk-forward profit across experiments."
+  },
+  "decisions": [
+    [
+      "Weight wallets by the square root of their volume over 60 days",
+      "Separates informed buyers from wash trades; new wallets get no credit."
+    ],
+    [
+      "Scale take-profit with pool reserves and order-book imbalance",
+      "Captures long runs instead of exiting early, with more complex exits to test."
+    ],
+    [
+      "Add a separate path for viral tokens with no known wallets",
+      "Catches runners the reputation filter misses, at some extra risk."
+    ]
+  ],
+  "result": "Local embargoed walk-forward CV of +129.45 SOL over 37 daily folds with no losing day. These are local validation numbers; see the [writeup](https://github.com/VijaiKMathew/memecoins-pump-or-dump/blob/main/WRITEUP.md) for the leaderboard context.",
+  "links": {
+    "writeup": "https://github.com/VijaiKMathew/memecoins-pump-or-dump/blob/main/WRITEUP.md",
+    "code": "https://github.com/VijaiKMathew/memecoins-pump-or-dump",
+    "kaggle": "https://www.kaggle.com/competitions/memecoins-pump-or-dump",
+    "diagram": "docs/architecture.archify.html"
+  },
+  "not_again": [
+    "Fixed high take-profit levels: they reverted before filling on thin pools."
+  ],
+  "reproduce": "git clone https://github.com/VijaiKMathew/memecoins-pump-or-dump.git\ncd memecoins-pump-or-dump\nmake setup\nmake all\nuv run pytest",
+  "license": "MIT"
+}

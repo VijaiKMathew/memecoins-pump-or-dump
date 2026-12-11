@@ -1,27 +1,20 @@
-# 📈 Memecoins Pump or Dump: Quantitative Trading Agent
+# Memecoins Pump or Dump: Quantitative Trading Agent
 
 [![CI](https://github.com/VijaiKMathew/memecoins-pump-or-dump/actions/workflows/ci.yml/badge.svg)](https://github.com/VijaiKMathew/memecoins-pump-or-dump/actions/workflows/ci.yml)
-[![GitHub Pages](https://img.shields.io/badge/GitHub%20Pages-Live%20Showcase-38bdf8.svg?style=flat&logo=github)](https://vijaikmathew.github.io/memecoins-pump-or-dump/)
-[![Python 3.12+](https://img.shields.io/badge/python-3.12+-blue.svg)](https://www.python.org/downloads/)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-[![Package Manager: uv](https://img.shields.io/badge/managed%20by-uv-261230.svg?style=flat&logo=python)](https://github.com/astral-sh/uv)
-[![Kaggle](https://img.shields.io/badge/Kaggle-Simulation%20League-20BEFF?logo=kaggle&logoColor=white)](https://www.kaggle.com/competitions/memecoins-pump-or-dump)
-[![Evaluation Metric](https://img.shields.io/badge/37--Fold%20CV-%2B129.45%20SOL-success.svg)](#score-journey--validation)
-[![GitHub Stars](https://img.shields.io/github/stars/VijaiKMathew/memecoins-pump-or-dump?style=social)](https://github.com/VijaiKMathew/memecoins-pump-or-dump)
 
 > Complete, leak-free, reproducible quantitative trading agent & ballistic PnL pipeline for the **[Kaggle Memecoins Pump or Dump](https://www.kaggle.com/competitions/memecoins-pump-or-dump)** simulation league.
 >
-> 🌐 **[View Live GitHub Pages Showcase](https://vijaikmathew.github.io/memecoins-pump-or-dump/)** | 📖 **[Read the Full Writeup (WRITEUP.md)](WRITEUP.md)** | 🗺️ **[Interactive Architecture Diagram](https://vijaikmathew.github.io/memecoins-pump-or-dump/docs/architecture.archify.html)**
+> **[Project page](https://vijaikmathew.github.io/memecoins-pump-or-dump/)** | 📖 **[Read the Full Writeup (WRITEUP.md)](WRITEUP.md)** | 🗺️ **[Interactive Architecture Diagram](https://vijaikmathew.github.io/memecoins-pump-or-dump/docs/architecture.archify.html)**
 
 ---
 
-## 🌟 Executive Overview
+## Summary
 
 - **Domain:** On-chain DEX quantitative trading & participant reputation modeling across Pump.fun and PumpSwap tapes.
 - **Architecture:** Modular `src/qaggle/` pipeline combining cross-venue microstructure features, `sqrt(sol)`-weighted participant reputation graphs, continuous ballistic take-profit scaling, and dual-leaderboard risk hedging.
 - **Validation Strategy:** Strict embargoed walk-forward cross-validation across 37 primary daily folds (`+129.45 SOL`) and 21 disjoint early folds (`+10.10 SOL`, `75.00%` precision).
 
-## 📌 Executive Summary
+## Key points
 
 ### Core Breakthroughs
 1. **Participant Reputation Graph (`reputation.py`):** Applies `sqrt(sol)` participant weighting over 60-day rolling windows with net-holding filters (`net_hold_ratio >= 0.70`) and 1-hop co-buy propagation.
@@ -30,7 +23,7 @@
 
 ---
 
-## 📈 Score Journey & Validation
+## Score Journey & Validation
 
 | Milestone | Strategy | Embargoed 37-Fold CV (SOL) | Worst Day Drawdown |
 |---|---|---:|---:|
@@ -41,7 +34,7 @@
 
 ---
 
-## 📊 Empirical Evaluation Visuals
+## Empirical Evaluation Visuals
 
 ![Hero Banner](images/hero_banner.jpg)
 
@@ -49,7 +42,7 @@
 
 ---
 
-## 🏗️ System Architecture
+## System Architecture
 
 Interactive diagram: **[Open Architecture Explorer](https://vijaikmathew.github.io/memecoins-pump-or-dump/docs/architecture.archify.html)**
 
@@ -63,20 +56,20 @@ Interactive diagram: **[Open Architecture Explorer](https://vijaikmathew.github.
 
 ---
 
-## 🛠️ Tech Stack & Engineering
+## Tech Stack & Engineering
 
 - **Languages:** Python 3.12+
 - **Frameworks:** LightGBM, XGBoost, Scikit-Learn, Optuna, SciPy
 - **Data Processing:** Polars, PyArrow, NumPy, Pandas
 - **Package Management:** `uv`
 
-### 📊 Key Highlights
+### Key Highlights
 - **Zero Leakage:** All participant reputation tables and feature statistics are computed strictly inside embargoed walk-forward folds.
 - **Reproducibility:** Deterministic evaluation via `simulator.py`, `Makefile`, and `run.sh`.
 
 ---
 
-## 🚀 Quickstart & Replication
+## Quickstart & Replication
 
 ```bash
 # 1. Install dependencies
@@ -91,7 +84,7 @@ uv run pytest
 
 ---
 
-## 📖 Citation & Community Support
+## Citation & Community Support
 
 If you find this repository helpful, please consider giving it a ⭐ on GitHub!
 
