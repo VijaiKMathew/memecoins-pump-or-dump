@@ -38,3 +38,19 @@ graphify-out/
 
 # Local reference clone of google-research/harness2 (see global golden)
 harness2-upstream/
+harness2/
+
+# Agent / IDE / internal harness configs
+.agents/
+.claude/
+.cursor/
+.opencode/
+.lintstagedrc
+.prettierrc
+AGENTS.md
+CLAUDE.md
+GEMINI.md
+CREDENTIALS_AUDIT.md
+tasks/
+tools/
+*.zip
