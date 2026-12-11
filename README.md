@@ -3,6 +3,8 @@
 [![CI](https://github.com/VijaiKMathew/memecoins-pump-or-dump/actions/workflows/ci.yml/badge.svg)](https://github.com/VijaiKMathew/memecoins-pump-or-dump/actions/workflows/ci.yml)
 [![Python 3.12+](https://img.shields.io/badge/python-3.12+-blue.svg)](https://www.python.org/downloads/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![Package Manager: uv](https://img.shields.io/badge/managed%20by-uv-261230.svg?style=flat&logo=python)](https://github.com/astral-sh/uv)
+[![Evaluation Metric](https://img.shields.io/badge/37--Fold%20CV-%2B129.45%20SOL-success.svg)](#key-metrics--highlights)
 [![Kaggle](https://img.shields.io/badge/Kaggle-Simulation%20League-20BEFF?logo=kaggle&logoColor=white)](https://www.kaggle.com/competitions/memecoins-pump-or-dump)
 [![Architecture](https://img.shields.io/badge/Architecture-Interactive%20Diagram-7c3aed)](https://vijaikmathew.github.io/memecoins-pump-or-dump/docs/architecture.archify.html)
 [![GitHub Stars](https://img.shields.io/github/stars/VijaiKMathew/memecoins-pump-or-dump?style=social)](https://github.com/VijaiKMathew/memecoins-pump-or-dump)
